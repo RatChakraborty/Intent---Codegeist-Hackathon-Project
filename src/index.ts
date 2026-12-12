@@ -20,6 +20,8 @@ define('getState', h.getState);
 define('findGaps', h.findGaps);
 define('saveSpec', h.saveSpec);
 define('proposeRule', h.proposeRule);
+define('listRules', h.listRules);
+define('updateRule', h.updateRule);
 define('getContext', h.getContext);
 define('setContext', h.setContext);
 

@@ -5,7 +5,7 @@ import * as store from './adapters/store';
 import { findGaps as coreFindGaps } from './core/gaps';
 import { buildSpec } from './core/spec';
 import { newContext } from './core/context';
-import { decideRule, MAX_RULE_LENGTH, newRule, usableRules } from './core/rules';
+import { decideRule, MAX_RULE_LENGTH, newRule, reviewRule, usableRules } from './core/rules';
 import { matchesSpec, parseCheckReport } from './core/results';
 import type { Answer, CheckReport, Gap, IntentSpec, ProjectContext, Rule, Ticket } from './core/types';
 
@@ -129,6 +129,27 @@ export async function proposeRule(req: Req): Promise<{ proposed: boolean; rule?:
   }
   const ticket = await readTicket(key);
   return propose(ticket, text.trim(), accountId);
+}
+
+export async function listRules(req: Req): Promise<Rule[]> {
+  return store.listRules(projectKeyOf(req));
+}
+
+/** Approve, disable or edit a rule. Reachable only from the Jira UI: no action exposes it. */
+export async function updateRule(req: Req): Promise<Rule> {
+  const projectKey = projectKeyOf(req);
+  const accountId = accountIdOf(req);
+  const p = req.payload ?? {};
+  if (typeof p.id !== 'string' || p.id === '' || p.id.length > 100) throw new UserError('Unknown rule.');
+  if (!['approve', 'disable', 'edit'].includes(p.action)) throw new UserError('Unknown rule action.');
+  if (p.action === 'edit' && (typeof p.text !== 'string' || p.text.trim() === '' || p.text.trim().length > MAX_RULE_LENGTH)) {
+    throw new UserError(`A rule must be non-blank and at most ${MAX_RULE_LENGTH} characters.`);
+  }
+  const rule = await store.getRule(projectKey, p.id);
+  if (!rule) throw new UserError('That rule no longer exists.');
+  const updated = reviewRule(rule, p.action === 'edit' ? { action: 'edit', text: p.text } : { action: p.action }, accountId);
+  await store.saveRule(updated);
+  return updated;
 }
 
 // ---------- Rovo actions (MCP tools) ----------

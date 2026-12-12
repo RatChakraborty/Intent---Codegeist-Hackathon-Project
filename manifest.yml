@@ -7,6 +7,13 @@ modules:
       resolver:
         function: resolver
       render: native
+  jira:projectPage:
+    - key: intent-rules
+      title: Intent rules
+      resource: rules
+      resolver:
+        function: resolver
+      render: native
   llm:
     - key: intent-llm
       model:
@@ -82,6 +89,8 @@ modules:
 resources:
   - key: panel
     path: src/frontend/panel.tsx
+  - key: rules
+    path: src/frontend/rulesPage.tsx
 permissions:
   scopes:
     - read:jira-work

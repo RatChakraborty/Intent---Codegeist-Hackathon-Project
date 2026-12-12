@@ -1,0 +1,29 @@
+modules:
+  jira:issuePanel:
+    - key: intent-panel
+      title: Intent
+      icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
+      resource: panel
+      resolver:
+        function: resolver
+      render: native
+  llm:
+    - key: intent-llm
+      model:
+        - claude
+  function:
+    - key: resolver
+      handler: index.handler
+resources:
+  - key: panel
+    path: src/frontend/panel.tsx
+permissions:
+  scopes:
+    - read:jira-work
+    - storage:app
+app:
+  runtime:
+    name: nodejs22.x
+    memoryMB: 256
+    architecture: arm64
+  id: ari:cloud:ecosystem::app/REPLACE-WITH-forge-register

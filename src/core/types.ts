@@ -1,0 +1,22 @@
+export type Gap = { question: string; options: string[]; why: string };
+export type Answer = { question: string; answer: string };
+export type Ticket = { key: string; project: string; summary: string; description: string; comments: string[] };
+export type Rule = {
+  id: string; projectKey: string; text: string;
+  scope: 'personal' | 'project'; owner: string;
+  status: 'proposed' | 'approved' | 'disabled';
+  sourceIssue: string; createdAt: string; reviewedBy?: string;
+};
+export type Decision = { id: string; text: string; source: string };
+export type IntentSpec = { issueKey: string; createdAt: string; spec: string; decisions: Decision[] };
+export type Verdict = 'followed' | 'violated' | 'unsure';
+export type CheckResult = { id: string; verdict: Verdict; evidence: string };
+export type CheckReport = {
+  issueKey: string; specCreatedAt: string; model: string;
+  checkedAt: string; results: CheckResult[];
+};
+export type AskJson = (model: string, system: string, user: string, name: string, schema: object) => Promise<any>;
+export type ProjectContext = {
+  projectKey: string; text: string; updatedAt: string;
+  updatedBy: string; source: 'agent' | 'person';
+};

@@ -2,19 +2,18 @@
 
 Updated 2026-12-12.
 
-All code for phases 0 to 5 and ADDENDUM part A is written and checked locally. **None of it has run in Forge yet.** The build container had no Atlassian login, no registered Forge app, no Jira site, no Ollama, and no push access to GitHub. Every item under "Untested" needs a person to deploy first. Phase 6 (Rovo agent) is not started: it is only for after phases 0 to 5 are verified on a real site.
+All code for phases 0 to 5 and ADDENDUM part A is written and checked locally. **None of it has run in Forge yet.** The build container had no Atlassian login, no registered Forge app, no Jira site, and no Ollama. Every item under "Untested" needs a person to deploy first. Phase 6 (Rovo agent) is not started: it is only for after phases 0 to 5 are verified on a real site.
 
 ## Blocked: a person needs to do these, in order
 
-1. **Push access.** `git push` to `RatChakraborty/Intent---Codegeist-Hackathon-Project` returned 403: the Claude GitHub App has no access to the repository. The commits are on branch `claude/magical-ramanujan-fvh67o` in the build session only. Install the app on the repository (or reconnect GitHub in claude.ai settings) so the branch can be pushed.
-2. **SPEC section 2 setup.** `forge login`, a development site with Rovo and a Jira project `INT` with one ticket, Ollama with `qwen3.5:4b`, and the Forge MCP server for Claude Code.
-3. **Register the app.** No `forge create` output existed, so `manifest.yml` has a placeholder `app.id`. Run this in the repository. It writes the real id.
+1. **SPEC section 2 setup.** `forge login`, a development site with Rovo and a Jira project `INT` with one ticket, Ollama with `qwen3.5:4b`, and the Forge MCP server for Claude Code.
+2. **Register the app.** No `forge create` output existed, so `manifest.yml` has a placeholder `app.id`. Run this in the repository. It writes the real id.
 
    ```bash
    forge register intent
    ```
 
-4. **Deploy and install (development).**
+3. **Deploy and install (development).**
 
    ```bash
    npm install
@@ -32,10 +31,10 @@ All code for phases 0 to 5 and ADDENDUM part A is written and checked locally. *
    forge install --non-interactive --confirm-scopes --site "$FORGE_SITE" --product jira -e development
    ```
 
-5. **Web trigger token.** Follow "Development environment" in README.md: generate `INTENT_TOKEN`, set it encrypted, redeploy, and run `forge webtrigger create -f check-results ...`. Then check that a wrong token gets 401 with the `curl` in README.md.
-6. **Turn on the MCP tools in Atlassian Administration.** Open Apps, your site, Connected apps, Intent, and switch on the MCP tools, including the new `save-context` tool. Every newly added tool must be switched on there, or Claude Code will not see it.
-7. **Model ids.** On the first Find gaps click, watch `forge logs -e development`. If Forge rejects `claude-sonnet-5-5` or `claude-haiku-5-5`, change `GAPS_MODEL` in `src/core/gaps.ts` and `RULE_MODEL` in `src/core/rules.ts` to ids that Forge LLMs lists. The logs also show the time Find gaps takes (`[findGaps] ... ms`). If it is regularly over 18 seconds, tell the build session (SPEC 5.6).
-8. **Checker model.** Check once that the installed `qwen3.5:4b` (GGUF, not `-mlx`) returns schema-valid JSON:
+4. **Web trigger token.** Follow "Development environment" in README.md: generate `INTENT_TOKEN`, set it encrypted, redeploy, and run `forge webtrigger create -f check-results ...`. Then check that a wrong token gets 401 with the `curl` in README.md.
+5. **Turn on the MCP tools in Atlassian Administration.** Open Apps, your site, Connected apps, Intent, and switch on the MCP tools, including the new `save-context` tool. Every newly added tool must be switched on there, or Claude Code will not see it.
+6. **Model ids.** On the first Find gaps click, watch `forge logs -e development`. If Forge rejects `claude-sonnet-5-5` or `claude-haiku-5-5`, change `GAPS_MODEL` in `src/core/gaps.ts` and `RULE_MODEL` in `src/core/rules.ts` to ids that Forge LLMs lists. The logs also show the time Find gaps takes (`[findGaps] ... ms`). If it is regularly over 18 seconds, tell the build session (SPEC 5.6).
+7. **Checker model.** Check once that the installed `qwen3.5:4b` (GGUF, not `-mlx`) returns schema-valid JSON:
 
    ```bash
    curl -s http://localhost:11434/api/chat -d '{"model":"qwen3.5:4b","stream":false,"think":false,"format":{"type":"object","properties":{"verdict":{"type":"string","enum":["followed","violated","unsure"]},"evidence":{"type":"string"}},"required":["verdict","evidence"]},"messages":[{"role":"user","content":"Decision: rows are limited to 100. Changes: +LIMIT = 500. Answer with verdict and evidence."}]}'

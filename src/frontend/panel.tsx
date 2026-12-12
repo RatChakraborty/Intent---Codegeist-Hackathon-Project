@@ -77,6 +77,7 @@ const App = () => {
   const [state, setState] = useState<State>({ stale: false });
   const [gaps, setGaps] = useState<Gap[] | null>(null);
   const [applied, setApplied] = useState<Rule[]>([]);
+  const [contextUpdatedAt, setContextUpdatedAt] = useState<string | undefined>(undefined);
   const [drafts, setDrafts] = useState<Record<number, Draft>>({});
   const [ruleText, setRuleText] = useState('');
   const [notice, setNotice] = useState('');
@@ -103,9 +104,10 @@ const App = () => {
 
   const onFindGaps = () =>
     run(async () => {
-      const r = await call<{ gaps: Gap[]; applied: Rule[] }>('findGaps');
+      const r = await call<{ gaps: Gap[]; applied: Rule[]; contextUpdatedAt?: string }>('findGaps');
       setGaps(r.gaps);
       setApplied(r.applied);
+      setContextUpdatedAt(r.contextUpdatedAt);
       setDrafts({});
     });
 
@@ -151,6 +153,14 @@ const App = () => {
         </Button>
         {busy ? <Spinner size="small" label="Working" /> : null}
       </Inline>
+
+      {gaps !== null ? (
+        <Text size="small">
+          {contextUpdatedAt
+            ? `Project context last updated ${new Date(contextUpdatedAt).toLocaleString()}.`
+            : 'This project has no project context yet. Add one on the Intent rules page, or ask Claude Code to save it.'}
+        </Text>
+      ) : null}
 
       {nothingOpen ? (
         <SectionMessage appearance="success">

@@ -39,12 +39,29 @@ modules:
           type: string
           required: true
           description: The correction in the developer's words
+    - key: save-context
+      name: Save project context
+      function: save-context-fn
+      actionVerb: UPDATE
+      description: Saves a short summary of the codebase for a Jira project, used to ask better questions about its tickets.
+      inputs:
+        projectKey:
+          title: Project key
+          type: string
+          required: true
+          description: Jira project key such as INT
+        text:
+          title: Summary
+          type: string
+          required: true
+          description: Plain text summary of at most 8000 characters
   rovo:mcp:
     - key: intent-mcp
       name: Intent
       tools:
         - get-spec
         - propose-rule
+        - save-context
   webtrigger:
     - key: check-results
       function: check-results-fn
@@ -60,6 +77,8 @@ modules:
       handler: index.proposeRuleAction
     - key: check-results-fn
       handler: index.checkResultsTrigger
+    - key: save-context-fn
+      handler: index.saveContextAction
 resources:
   - key: panel
     path: src/frontend/panel.tsx

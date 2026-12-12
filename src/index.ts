@@ -20,8 +20,11 @@ define('getState', h.getState);
 define('findGaps', h.findGaps);
 define('saveSpec', h.saveSpec);
 define('proposeRule', h.proposeRule);
+define('getContext', h.getContext);
+define('setContext', h.setContext);
 
 export const handler = resolver.getDefinitions();
 export const getSpecAction = h.getSpecAction;
 export const proposeRuleAction = h.proposeRuleAction;
 export const checkResultsTrigger = h.checkResultsTrigger;
+export const saveContextAction = h.saveContextAction;

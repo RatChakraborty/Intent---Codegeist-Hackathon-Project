@@ -1,12 +1,13 @@
 import { randomUUID, timingSafeEqual } from 'crypto';
 import { askForJson } from './adapters/llm';
-import { readTicket } from './adapters/jira';
+import { canSeeProject, readTicket } from './adapters/jira';
 import * as store from './adapters/store';
 import { findGaps as coreFindGaps } from './core/gaps';
 import { buildSpec } from './core/spec';
+import { newContext } from './core/context';
 import { decideRule, MAX_RULE_LENGTH, newRule, usableRules } from './core/rules';
 import { matchesSpec, parseCheckReport } from './core/results';
-import type { Answer, CheckReport, Gap, IntentSpec, Rule, Ticket } from './core/types';
+import type { Answer, CheckReport, Gap, IntentSpec, ProjectContext, Rule, Ticket } from './core/types';
 
 /** An error whose message is safe and useful to show to the person. */
 export class UserError extends Error {}
@@ -52,15 +53,20 @@ export async function getState(req: Req): Promise<{ spec?: IntentSpec; report?: 
   return out;
 }
 
-export async function findGaps(req: Req): Promise<{ gaps: Gap[]; applied: Rule[] }> {
+export async function findGaps(
+  req: Req,
+): Promise<{ gaps: Gap[]; applied: Rule[]; contextUpdatedAt?: string }> {
   const key = issueKeyOf(req);
   const accountId = accountIdOf(req);
   const ticket = await readTicket(key);
-  const rules = usableRules(await store.listRules(ticket.project), accountId);
+  const [allRules, context] = await Promise.all([store.listRules(ticket.project), store.getContext(ticket.project)]);
+  const rules = usableRules(allRules, accountId);
   const started = Date.now();
-  const result = await coreFindGaps(ticket, rules, askForJson);
-  console.log(`[findGaps] ${Date.now() - started} ms, ${result.gaps.length} gaps, ${result.applied.length} rules`);
-  return result;
+  const result = await coreFindGaps(ticket, rules, askForJson, context?.text);
+  console.log(
+    `[findGaps] ${Date.now() - started} ms, ${result.gaps.length} gaps, ${result.applied.length} rules, context ${context ? 'yes' : 'no'}`,
+  );
+  return context ? { ...result, contextUpdatedAt: context.updatedAt } : result;
 }
 
 export async function saveSpec(req: Req): Promise<IntentSpec> {
@@ -203,4 +209,60 @@ export async function checkResultsTrigger(request: TriggerRequest): Promise<Trig
   if (!matchesSpec(parsed.report, spec)) return respond(409, { error: 'Report does not match the current spec.' });
   await store.setReport(parsed.report);
   return respond(200, { ok: true });
+}
+
+// ---------- Project context ----------
+
+export async function getContext(req: Req): Promise<ProjectContext | null> {
+  return (await store.getContext(projectKeyOf(req))) ?? null;
+}
+
+export async function setContext(req: Req): Promise<ProjectContext | null> {
+  const projectKey = projectKeyOf(req);
+  const accountId = accountIdOf(req);
+  const text = req.payload?.text;
+  if (typeof text !== 'string') throw new UserError('Project context must be text.');
+  if (text.trim() === '') {
+    await store.deleteContext(projectKey);
+    return null;
+  }
+  let context: ProjectContext;
+  try {
+    context = newContext({ projectKey, text, updatedBy: accountId, source: 'person', now: new Date().toISOString() });
+  } catch (e: any) {
+    throw new UserError(e.message);
+  }
+  await store.setContext(context);
+  return context;
+}
+
+const NO_PROJECT = 'Project not found or you do not have permission to see it.';
+
+export async function saveContextAction(payload: any): Promise<{ saved: true; updatedAt: string } | { error: string }> {
+  const projectKey = payload?.projectKey;
+  if (typeof projectKey !== 'string' || !PROJECT_KEY.test(projectKey)) {
+    return { error: 'projectKey must be a Jira project key such as INT.' };
+  }
+  const accountId = payload?.context?.accountId;
+  let context: ProjectContext;
+  try {
+    context = newContext({
+      projectKey,
+      text: payload?.text,
+      updatedBy: typeof accountId === 'string' && accountId !== '' ? accountId : 'agent',
+      source: 'agent',
+      now: new Date().toISOString(),
+    });
+  } catch (e: any) {
+    return { error: e?.message ?? 'Invalid project context.' };
+  }
+  let visible = false;
+  try {
+    visible = await canSeeProject(projectKey);
+  } catch {
+    visible = false;
+  }
+  if (!visible) return { error: NO_PROJECT };
+  await store.setContext(context);
+  return { saved: true, updatedAt: context.updatedAt };
 }

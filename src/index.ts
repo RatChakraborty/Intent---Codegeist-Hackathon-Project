@@ -19,5 +19,9 @@ function define(name: string, fn: (req: any) => Promise<unknown>) {
 define('getState', h.getState);
 define('findGaps', h.findGaps);
 define('saveSpec', h.saveSpec);
+define('proposeRule', h.proposeRule);
 
 export const handler = resolver.getDefinitions();
+export const getSpecAction = h.getSpecAction;
+export const proposeRuleAction = h.proposeRuleAction;
+export const checkResultsTrigger = h.checkResultsTrigger;

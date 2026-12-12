@@ -6,6 +6,7 @@ import ForgeReconciler, {
   Heading,
   Inline,
   Label,
+  Lozenge,
   RadioGroup,
   SectionMessage,
   Spinner,
@@ -33,18 +34,41 @@ async function call<T>(name: string, payload?: Record<string, unknown>): Promise
 
 const answerOf = (d: Draft | undefined) => (d ? (d.typed.trim() !== '' ? d.typed.trim() : d.choice) : '');
 
-const SpecView = ({ spec }: { spec: IntentSpec }) => (
-  <Stack space="space.100">
-    <Heading size="small">Spec decisions</Heading>
-    {spec.decisions.map((d, i) => (
-      <Text key={d.id}>
-        {i + 1}. [{d.id}] {d.text} (from {d.source})
-      </Text>
-    ))}
-    <Label labelFor="spec-json">If MCP is unavailable, save this as .intent/spec.json</Label>
-    <CodeBlock language="json" text={JSON.stringify(spec, null, 2)} />
-  </Stack>
-);
+const LOZENGE = { followed: 'success', violated: 'removed', unsure: 'default' } as const;
+
+const SpecView = ({ spec, report, stale }: { spec: IntentSpec; report?: CheckReport; stale: boolean }) => {
+  const results = new Map((report?.results ?? []).map((r) => [r.id, r]));
+  return (
+    <Stack space="space.100">
+      <Heading size="small">Spec decisions</Heading>
+      {report ? (
+        <SectionMessage appearance={stale ? 'warning' : 'information'}>
+          <Text>
+            Advisory, reported by a developer's machine. Checked by {report.model} at{' '}
+            {new Date(report.checkedAt).toLocaleString()}.
+            {stale ? ' These results are out of date: they were made for a different version of the spec.' : ''}
+          </Text>
+        </SectionMessage>
+      ) : null}
+      {spec.decisions.map((d, i) => {
+        const r = results.get(d.id);
+        return (
+          <Stack key={d.id} space="space.050">
+            <Inline space="space.100" alignBlock="center" shouldWrap>
+              <Text>
+                {i + 1}. [{d.id}] {d.text} (from {d.source})
+              </Text>
+              {r ? <Lozenge appearance={stale ? 'default' : LOZENGE[r.verdict]}>{stale ? `${r.verdict} (out of date)` : r.verdict}</Lozenge> : null}
+            </Inline>
+            {r && r.evidence ? <Text size="small">Evidence: {r.evidence}</Text> : null}
+          </Stack>
+        );
+      })}
+      <Text weight="bold">If MCP is unavailable, save this as .intent/spec.json</Text>
+      <CodeBlock language="json" text={JSON.stringify(spec, null, 2)} />
+    </Stack>
+  );
+};
 
 const App = () => {
   const [loading, setLoading] = useState(true);
@@ -54,10 +78,13 @@ const App = () => {
   const [gaps, setGaps] = useState<Gap[] | null>(null);
   const [applied, setApplied] = useState<Rule[]>([]);
   const [drafts, setDrafts] = useState<Record<number, Draft>>({});
+  const [ruleText, setRuleText] = useState('');
+  const [notice, setNotice] = useState('');
 
   const run = async (fn: () => Promise<void>) => {
     setBusy(true);
     setError('');
+    setNotice('');
     try {
       await fn();
     } catch (e: any) {
@@ -88,8 +115,19 @@ const App = () => {
         .map((g, i) => ({ question: g.question, answer: answerOf(drafts[i]) }))
         .filter((a) => a.answer !== '');
       const spec = await call<IntentSpec>('saveSpec', { answers, ruleIds: applied.map((r) => r.id) });
-      setState((s) => ({ ...s, spec, stale: !!s.report }));
+      setState((s) => ({ ...s, spec, stale: !!s.report && s.report.specCreatedAt !== spec.createdAt }));
       setGaps(null);
+    });
+
+  const proposeRule = (text: string) =>
+    run(async () => {
+      const r = await call<{ proposed: boolean; rule?: Rule }>('proposeRule', { text });
+      setNotice(
+        r.proposed
+          ? `Proposed a ${r.rule?.scope ?? 'project'} rule. Approve it on the Intent rules page of this project.`
+          : 'This reads as a choice for this ticket only, so no rule was proposed.',
+      );
+      if (r.proposed) setRuleText('');
     });
 
   const setDraft = (i: number, change: Partial<Draft>) =>
@@ -141,6 +179,15 @@ const App = () => {
                   value={drafts[i]?.typed ?? ''}
                   onChange={(e: any) => setDraft(i, { typed: e?.target?.value ?? '' })}
                 />
+                {answerOf(drafts[i]) ? (
+                  <Button
+                    appearance="subtle"
+                    isDisabled={busy}
+                    onClick={() => proposeRule(`${g.question.replace(/[?\s]+$/, '')}: ${answerOf(drafts[i])}`)}
+                  >
+                    As rule
+                  </Button>
+                ) : null}
               </Stack>
             </Box>
           ))}
@@ -160,7 +207,30 @@ const App = () => {
         </Stack>
       ) : null}
 
-      {state.spec ? <SpecView spec={state.spec} /> : null}
+      {state.spec ? <SpecView spec={state.spec} report={state.report} stale={state.stale} /> : null}
+
+      {notice ? (
+        <SectionMessage appearance="information">
+          <Text>{notice}</Text>
+        </SectionMessage>
+      ) : null}
+      <Stack space="space.050">
+        <Label labelFor="propose-rule">Propose a rule</Label>
+        <Inline space="space.100" alignBlock="center">
+          <Textfield
+            id="propose-rule"
+            name="propose-rule"
+            placeholder="A convention to follow on future tickets"
+            maxLength={300}
+            isDisabled={busy}
+            value={ruleText}
+            onChange={(e: any) => setRuleText(e?.target?.value ?? '')}
+          />
+          <Button isDisabled={busy || ruleText.trim() === ''} onClick={() => proposeRule(ruleText.trim())}>
+            Propose
+          </Button>
+        </Inline>
+      </Stack>
     </Stack>
   );
 };

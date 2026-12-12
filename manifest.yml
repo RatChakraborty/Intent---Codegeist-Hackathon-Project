@@ -11,9 +11,55 @@ modules:
     - key: intent-llm
       model:
         - claude
+  action:
+    - key: get-spec
+      name: Get Intent spec
+      function: get-spec-fn
+      actionVerb: GET
+      description: Returns the agreed spec and decisions for a Jira issue. Call before writing code for that issue.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: true
+          description: Jira issue key such as INT-1
+    - key: propose-rule
+      name: Propose team rule
+      function: propose-rule-fn
+      actionVerb: CREATE
+      description: Proposes a lasting team rule from a developer's correction. A person must approve it in Jira.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: true
+          description: Issue being worked on
+        text:
+          title: Rule text
+          type: string
+          required: true
+          description: The correction in the developer's words
+  rovo:mcp:
+    - key: intent-mcp
+      name: Intent
+      tools:
+        - get-spec
+        - propose-rule
+  webtrigger:
+    - key: check-results
+      function: check-results-fn
+      urlFormat: v2
+      response:
+        type: dynamic
   function:
     - key: resolver
       handler: index.handler
+    - key: get-spec-fn
+      handler: index.getSpecAction
+    - key: propose-rule-fn
+      handler: index.proposeRuleAction
+    - key: check-results-fn
+      handler: index.checkResultsTrigger
 resources:
   - key: panel
     path: src/frontend/panel.tsx

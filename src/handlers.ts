@@ -1,11 +1,12 @@
+import { randomUUID, timingSafeEqual } from 'crypto';
 import { askForJson } from './adapters/llm';
 import { readTicket } from './adapters/jira';
 import * as store from './adapters/store';
 import { findGaps as coreFindGaps } from './core/gaps';
 import { buildSpec } from './core/spec';
-import { usableRules } from './core/rules';
-import { matchesSpec } from './core/results';
-import type { Answer, CheckReport, Gap, IntentSpec, Rule } from './core/types';
+import { decideRule, MAX_RULE_LENGTH, newRule, usableRules } from './core/rules';
+import { matchesSpec, parseCheckReport } from './core/results';
+import type { Answer, CheckReport, Gap, IntentSpec, Rule, Ticket } from './core/types';
 
 /** An error whose message is safe and useful to show to the person. */
 export class UserError extends Error {}
@@ -90,4 +91,116 @@ export async function saveSpec(req: Req): Promise<IntentSpec> {
   const spec = buildSpec(ticket, answers, rules, new Date().toISOString());
   await store.setSpec(spec);
   return spec;
+}
+
+// ---------- Rules proposed from the panel or an agent ----------
+
+async function propose(
+  ticket: Ticket,
+  text: string,
+  owner: string | undefined,
+): Promise<{ proposed: boolean; rule?: Rule }> {
+  const decision = await decideRule(ticket, text, askForJson);
+  if (!decision.isRule) return { proposed: false };
+  const rule = newRule({
+    ticket,
+    text,
+    scope: owner ? decision.scope : 'project',
+    owner: owner ?? 'agent',
+    id: randomUUID(),
+    now: new Date().toISOString(),
+  });
+  await store.saveRule(rule);
+  return { proposed: true, rule };
+}
+
+export async function proposeRule(req: Req): Promise<{ proposed: boolean; rule?: Rule }> {
+  const key = issueKeyOf(req);
+  const accountId = accountIdOf(req);
+  const text = req.payload?.text;
+  if (!isText(text, MAX_RULE_LENGTH) || text.trim().length > MAX_RULE_LENGTH) {
+    throw new UserError(`A rule must be non-blank and at most ${MAX_RULE_LENGTH} characters.`);
+  }
+  const ticket = await readTicket(key);
+  return propose(ticket, text.trim(), accountId);
+}
+
+// ---------- Rovo actions (MCP tools) ----------
+
+const NO_ISSUE = 'Issue not found or you do not have permission to see it.';
+
+export async function getSpecAction(payload: any): Promise<IntentSpec | { error: string }> {
+  const key = payload?.issueKey;
+  if (typeof key !== 'string' || !ISSUE_KEY.test(key)) return { error: 'issueKey must look like INT-1.' };
+  try {
+    await readTicket(key);
+  } catch {
+    return { error: NO_ISSUE };
+  }
+  const spec = await store.getSpec(key);
+  if (!spec) return { error: `No Intent spec has been saved for ${key}. Build one in the Intent panel on the issue.` };
+  return spec;
+}
+
+export async function proposeRuleAction(payload: any): Promise<{ proposed: boolean; rule?: Rule } | { error: string }> {
+  const key = payload?.issueKey;
+  if (typeof key !== 'string' || !ISSUE_KEY.test(key)) return { error: 'issueKey must look like INT-1.' };
+  const text = payload?.text;
+  if (typeof text !== 'string' || text.trim() === '' || text.trim().length > MAX_RULE_LENGTH) {
+    return { error: `text must be non-blank and at most ${MAX_RULE_LENGTH} characters.` };
+  }
+  let ticket: Ticket;
+  try {
+    ticket = await readTicket(key);
+  } catch {
+    return { error: NO_ISSUE };
+  }
+  const accountId = payload?.context?.accountId;
+  const owner = typeof accountId === 'string' && accountId !== '' ? accountId : undefined;
+  try {
+    return await propose(ticket, text.trim(), owner);
+  } catch (e: any) {
+    console.error(`[proposeRuleAction] ${e?.message ?? e}`);
+    return { error: 'Could not propose the rule. Try again.' };
+  }
+}
+
+// ---------- Web trigger: check results from a developer's machine ----------
+
+type TriggerRequest = { method?: string; headers?: Record<string, string[] | string | undefined>; body?: string };
+type TriggerResponse = { statusCode: number; headers: Record<string, string[]>; body: string };
+
+const respond = (statusCode: number, body: object): TriggerResponse => ({
+  statusCode,
+  headers: { 'Content-Type': ['application/json'] },
+  body: JSON.stringify(body),
+});
+
+function headerValue(headers: TriggerRequest['headers'], name: string): string | undefined {
+  for (const [k, v] of Object.entries(headers ?? {})) {
+    if (k.toLowerCase() !== name) continue;
+    const value = Array.isArray(v) ? v[0] : v;
+    if (typeof value === 'string') return value;
+  }
+  return undefined;
+}
+
+function tokenMatches(given: string | undefined): boolean {
+  const expected = process.env.INTENT_TOKEN;
+  if (!expected || typeof given !== 'string') return false;
+  const a = Buffer.from(given, 'utf8');
+  const b = Buffer.from(expected, 'utf8');
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
+export async function checkResultsTrigger(request: TriggerRequest): Promise<TriggerResponse> {
+  if ((request?.method ?? '').toUpperCase() !== 'POST') return respond(405, { error: 'Use POST.' });
+  if (!tokenMatches(headerValue(request.headers, 'x-intent-token'))) return respond(401, { error: 'Unauthorized.' });
+  const parsed = parseCheckReport(typeof request.body === 'string' ? request.body : '');
+  if (!parsed.ok) return respond(400, { error: parsed.error });
+  const spec = await store.getSpec(parsed.report.issueKey);
+  if (!spec) return respond(404, { error: 'No spec for this issue.' });
+  if (!matchesSpec(parsed.report, spec)) return respond(409, { error: 'Report does not match the current spec.' });
+  await store.setReport(parsed.report);
+  return respond(200, { ok: true });
 }

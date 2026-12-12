@@ -1,4 +1,3 @@
-import { chat } from '@forge/llm';
 import type { AskJson } from '../core/types';
 
 /**
@@ -16,6 +15,8 @@ export const askForJson: AskJson = async (model, system, user, name, schema) => 
       function: { name, description: `Report the result with ${name}.`, parameters: schema as Record<string, unknown> },
     },
   ];
+  // Loaded on first use: @forge/llm needs the Forge runtime as soon as it is imported.
+  const { chat } = await import('@forge/llm');
   const ask = (forced: boolean) =>
     chat({
       model,

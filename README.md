@@ -1,2 +1,157 @@
-# Intent---Codegeist-Hackathon-Project
-Intent aims to reduce the gap between developer intention and agent implementation, minimize unnecessary iterations and engineering rework, and enable AI coding agents to adapt to how individual developers and organizations actually operate.
+# Intent
+
+Intent closes the gap between what a developer means and what an AI coding agent builds.
+
+A developer opens a Jira ticket. The Intent panel asks up to three questions about decisions the ticket leaves open, such as limits, edge cases, failure handling and permissions. The answers and the team's approved rules become a spec with numbered decisions. Claude Code fetches the spec over MCP and writes the code. When Claude Code finishes, a Stop hook runs a small local model that checks each decision against the changes. A violation goes back to Claude Code once. The results appear in the Jira panel. Answers that should last become proposed team rules, which a person approves in Jira.
+
+Built on Atlassian Forge for Codegeist 2026, category "Apps for Software Teams".
+
+## What data goes where
+
+- **Ticket text, team rules and the project context are sent to Claude through Forge LLMs** to find open questions and to decide whether a correction is a lasting rule. Specs, rules, project context and check results are stored in the app's Forge storage.
+- **Check results include short excerpts of code** (at most 500 characters per decision) as evidence. When a developer configures uploading, they are sent to the app and stored with the Jira issue.
+- The checker's model runs on the developer's machine through Ollama. Apart from those evidence excerpts, the checker sends no code. This is not a privacy guarantee: Claude Code, which writes the code, sends code to Anthropic as it always does.
+- **Check results are advisory.** A small local model can be wrong. Treat a "violated" or "followed" verdict as a prompt to look, not as proof.
+- The app only reads Jira. It never edits tickets.
+
+## For judges: try it in Jira (no local setup)
+
+1. Open the installation link from the submission and install Intent on your Jira site.
+2. Open any issue. The **Intent** panel appears on the issue.
+3. Click **Find gaps**. Intent shows up to three questions with options. Pick an option or type a different answer.
+4. Click **Build spec**. The panel shows the numbered decisions and the exact spec JSON.
+5. Type a convention into **Propose a rule**, or click **As rule** beside an answer. Open the project's **Intent rules** page and approve the rule. On another issue where the rule fits, **Find gaps** lists it under the team rules that apply, and **Build spec** adds it to the spec.
+6. On the **Intent rules** page you can also write a **Project context**: a short summary of the codebase. Intent then avoids asking about things the code already settles.
+
+## For developers: the checker and Claude Code
+
+You need Python 3.10 or newer, git, Claude Code, and Ollama with the checker model:
+
+```bash
+ollama pull qwen3.5:4b
+```
+
+Then set up a repository:
+
+1. In Atlassian Administration, open Apps, your site, Connected apps, Intent, and turn on its MCP tools (`get-spec`, `propose-rule`, `save-context`).
+2. In the repository you want Claude Code to work on, add the Intent MCP server and sign in:
+
+   ```bash
+   claude mcp add --transport http intent https://mcp.atlassian.com/forge/<appId>
+   ```
+
+   Then run `/mcp` inside Claude Code and authenticate.
+3. Install the checker from a checkout of this repository. `--url` and `--token` are optional. Without them, results stay in `.intent/result.json` on your machine.
+
+   ```bash
+   python3 checker/install.py /path/to/your-repo --url "<web trigger URL>" --token "<INTENT_TOKEN>"
+   ```
+
+   This copies the checker to `.intent/checker/`, writes `.intent/config.json`, adds `.intent/` to `.gitignore`, merges the SessionStart and Stop hooks into `.claude/settings.json`, and adds instructions to `CLAUDE.md`. Running it again is safe.
+4. Start Claude Code in that repository and ask it to update the project context, for example: "Update the Intent project context for Jira project INT." Claude Code reads the code and calls `save-context`. Check the result on the project's Intent rules page.
+5. Build a spec for an issue in the Intent panel, then ask Claude Code: "Implement INT-12." It fetches the spec with `get-spec` and writes it to `.intent/spec.json` before editing code.
+6. When Claude Code stops, the checker runs. If a decision looks violated, Claude Code is asked once to fix the code or explain why. The results appear in the issue's Intent panel.
+
+If MCP is not available, copy the spec JSON from the panel into `.intent/spec.json` yourself. The checker works the same way.
+
+Configuration lives in `.intent/config.json` (`url`, `token`, `model`, `ollama`). The environment variables `INTENT_URL`, `INTENT_TOKEN`, `INTENT_MODEL` and `INTENT_OLLAMA` override it. The checker never breaks a Claude Code session: if Ollama is down or anything fails, it exits quietly and tries again next time.
+
+## For maintainers: build and deploy
+
+```bash
+npm install
+npm run typecheck
+forge lint
+```
+
+### Development environment
+
+```bash
+forge deploy --non-interactive -e development
+```
+
+```bash
+forge install --non-interactive --confirm-scopes --site "$FORGE_SITE" --product jira -e development
+```
+
+Add `--upgrade` to `forge install` after the first install.
+
+The web trigger needs a shared token. Generate one, store it encrypted in Forge, redeploy, and get the URL for your site:
+
+```bash
+export INTENT_TOKEN="$(openssl rand -hex 32)"
+```
+
+```bash
+printf %s "$INTENT_TOKEN" | forge variables set --encrypt --read-secret-value INTENT_TOKEN -e development
+```
+
+```bash
+forge deploy --non-interactive -e development
+```
+
+```bash
+forge webtrigger create -f check-results -s "$FORGE_SITE" -p Jira -e development
+```
+
+### Production environment
+
+The web trigger URL is different for each environment and each installation, so production needs its own token and URL. Use a new token, not the development one. A person should run these:
+
+```bash
+export INTENT_TOKEN="$(openssl rand -hex 32)"
+```
+
+```bash
+printf %s "$INTENT_TOKEN" | forge variables set --encrypt --read-secret-value INTENT_TOKEN -e production
+```
+
+```bash
+forge deploy --non-interactive -e production
+```
+
+```bash
+forge install --non-interactive --confirm-scopes --site "$FORGE_SITE" --product jira -e production
+```
+
+```bash
+forge webtrigger create -f check-results -s "$FORGE_SITE" -p Jira -e production
+```
+
+Then create the installation link in the Atlassian developer console (your app, Distribution) and test it on a fresh site.
+
+### Checking the web trigger
+
+A request with a wrong token must return 401:
+
+```bash
+curl -s -o /dev/null -w '%{http_code}\n' -X POST -H 'x-intent-token: wrong' -d '{}' "<web trigger URL>"
+```
+
+## Evaluation
+
+The checker's accuracy is measured on labeled examples in `eval/data/{pilot,train,val,test}.jsonl`.
+
+```bash
+python3 -m pip install -r eval/requirements.txt
+```
+
+```bash
+python3 eval/run_eval.py --split pilot
+```
+
+`--claude` runs the same rows through Claude Sonnet 5.5 for comparison (needs `ANTHROPIC_API_KEY`, or run `ant auth login` first). `eval/run_gepa.py` searches for a better checker prompt with GEPA on the train and val splits and writes `checker/prompt.optimized.txt`. It never reads the test split. Replace `checker/prompt.txt` only after comparing both prompts on val.
+
+## Repository layout
+
+| Path | What it is |
+| --- | --- |
+| `manifest.yml` | Forge modules: issue panel, rules page, LLM, actions, MCP server, web trigger |
+| `src/core/` | Pure logic with no Forge imports: gaps, spec, rules, results, project context |
+| `src/adapters/` | Jira, Forge LLM and Forge storage |
+| `src/handlers.ts` | Resolvers, actions and the web trigger |
+| `src/frontend/` | UI Kit issue panel and rules page |
+| `checker/` | Local checker (standard library Python), its prompt and the installer |
+| `eval/` | Scoring, evaluation and prompt optimization scripts |
+
+`SPEC.md` and `ADDENDUM.md` describe the design in full. `DECISIONS.md` records the choices made where they left gaps.

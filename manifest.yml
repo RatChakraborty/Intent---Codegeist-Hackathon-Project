@@ -23,7 +23,8 @@ modules:
       name: Get Intent spec
       function: get-spec-fn
       actionVerb: GET
-      description: Returns the agreed spec and decisions for a Jira issue. Call before writing code for that issue.
+      description: Returns the agreed spec and decisions for a Jira issue. Call before
+        writing code for that issue.
       inputs:
         issueKey:
           title: Issue key
@@ -34,7 +35,8 @@ modules:
       name: Propose team rule
       function: propose-rule-fn
       actionVerb: CREATE
-      description: Proposes a lasting team rule from a developer's correction. A person must approve it in Jira.
+      description: Proposes a lasting team rule from a developer's correction. A
+        person must approve it in Jira.
       inputs:
         issueKey:
           title: Issue key
@@ -50,7 +52,8 @@ modules:
       name: Save project context
       function: save-context-fn
       actionVerb: UPDATE
-      description: Saves a short summary of the codebase for a Jira project, used to ask better questions about its tickets.
+      description: Saves a short summary of the codebase for a Jira project, used to
+        ask better questions about its tickets.
       inputs:
         projectKey:
           title: Project key
@@ -96,8 +99,16 @@ permissions:
     - read:jira-work
     - storage:app
 app:
+  rovo:
+    tag: intent
+    description: Turns Jira tickets into agreed specs and team rules for coding agents
+    keywords:
+      - specs
+      - jira
+      - team-rules
+      - coding-agents
   runtime:
     name: nodejs22.x
     memoryMB: 256
     architecture: arm64
-  id: ari:cloud:ecosystem::app/REPLACE-WITH-forge-register
+  id: ari:cloud:ecosystem::app/d0c666bf-b0cf-4669-82c3-73c5f9a2793b

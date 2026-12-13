@@ -37,7 +37,7 @@ Then set up a repository:
 2. In the repository you want Claude Code to work on, add the Intent MCP server and sign in:
 
    ```bash
-   claude mcp add --transport http intent https://mcp.atlassian.com/forge/<appId>
+   claude mcp add --transport http intent https://mcp.atlassian.com/forge/d0c666bf-b0cf-4669-82c3-73c5f9a2793b
    ```
 
    Then run `/mcp` inside Claude Code and authenticate.
@@ -63,6 +63,8 @@ npm install
 npm run typecheck
 forge lint
 ```
+
+Running the Forge CLI from a cloud Claude Code session needs `NODE_USE_ENV_PROXY=1`, because Node's built-in fetch ignores the session's proxy.
 
 ### Development environment
 

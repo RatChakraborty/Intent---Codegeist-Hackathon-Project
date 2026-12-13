@@ -1,48 +1,38 @@
 # Status
 
-Updated 2026-12-12.
+Updated 2026-12-13.
 
-All code for phases 0 to 5 and ADDENDUM part A is written and checked locally. **None of it has run in Forge yet.** The build container had no Atlassian login, no registered Forge app, no Jira site, and no Ollama. Every item under "Untested" needs a person to deploy first. Phase 6 (Rovo agent) is not started: it is only for after phases 0 to 5 are verified on a real site.
+Intent is registered, deployed and installed in both **development** and **production** on `https://one-atlas-ywfp.atlassian.net` (a demo site that expires 2027-03-12). The app id is `ari:cloud:ecosystem::app/d0c666bf-b0cf-4669-82c3-73c5f9a2793b`, in the Developer Space "Intent". Both environments have their own encrypted `INTENT_TOKEN` and web trigger URL. Nobody has clicked through the UI yet: that needs a person in a browser.
 
-## Blocked: a person needs to do these, in order
+## Deployed and checked
 
-1. **SPEC section 2 setup.** `forge login`, a development site with Rovo and a Jira project `INT` with one ticket, Ollama with `qwen3.5:4b`, and the Forge MCP server for Claude Code.
-2. **Register the app.** No `forge create` output existed, so `manifest.yml` has a placeholder `app.id`. Run this in the repository. It writes the real id.
+- `forge lint`: no issues (with `app.rovo` metadata added).
+- `forge deploy` to development and production: succeeded.
+- `forge install` on `one-atlas-ywfp.atlassian.net` for both environments: succeeded, with scopes `read:jira-work` and `storage:app`.
+- Web trigger, both environments, called with `curl`: GET gives 405, a wrong token gives 401, the right token with a bad body gives 400, and a valid report for an issue with no spec gives 404. That last check also reads Forge storage, so the deployed function and storage work.
 
-   ```bash
-   forge register intent
-   ```
+## Needs a person (in order)
 
-3. **Deploy and install (development).**
-
-   ```bash
-   npm install
-   ```
-
-   ```bash
-   forge lint
-   ```
+1. **Jira project and ticket.** The spec expects a project with key `INT` and at least one ticket on the site. Create them if the demo data has none.
+2. **H1: open an `INT` issue.** Use the Intent panel from the development install, then click **Find gaps**. This is the first real Forge LLM call. If it fails, run `forge logs -e development`. The model ids `claude-sonnet-5-5` (find gaps) and `claude-haiku-5-5` (rule decision) are taken from the spec and are not yet confirmed for Forge LLMs. If Forge rejects them, change `GAPS_MODEL` in `src/core/gaps.ts` and `RULE_MODEL` in `src/core/rules.ts`, then redeploy. The logs also show how long Find gaps takes (`[findGaps] ... ms`). If it is regularly over 18 seconds, switch to Haiku (SPEC 5.6).
+3. **Two panels on one site.** The development and production installs are both on the same site, so issues show two Intent panels. Use either one. Before judging, uninstall the development version (`forge uninstall`, or Manage apps on the site) if two panels confuse.
+4. **Turn on the MCP tools.** In Atlassian Administration, open Apps, your site, Connected apps, Intent, and switch on `get-spec`, `propose-rule` and `save-context`. Do it for the production install you will demo with. Every new tool must be switched on there.
+5. **Claude Code on your machine.** Install Ollama and run `ollama pull qwen3.5:4b`. Add the MCP server and sign in with `/mcp`:
 
    ```bash
-   forge deploy --non-interactive -e development
+   claude mcp add --transport http intent https://mcp.atlassian.com/forge/d0c666bf-b0cf-4669-82c3-73c5f9a2793b
    ```
 
-   ```bash
-   forge install --non-interactive --confirm-scopes --site "$FORGE_SITE" --product jira -e development
-   ```
+   Install the checker with the web trigger URL and token for the environment you use (see "Secrets" below). Then work through the H4 checklist.
+6. **Installation link.** Create it in the Atlassian developer console (Intent, Distribution) and test it on a fresh site. The CLI has no command for this.
+7. **Submission.** Video, Devpost form, and watch Forge LLM usage, since judges' clicks are billed to the Developer Space.
 
-4. **Web trigger token.** Follow "Development environment" in README.md: generate `INTENT_TOKEN`, set it encrypted, redeploy, and run `forge webtrigger create -f check-results ...`. Then check that a wrong token gets 401 with the `curl` in README.md.
-5. **Turn on the MCP tools in Atlassian Administration.** Open Apps, your site, Connected apps, Intent, and switch on the MCP tools, including the new `save-context` tool. Every newly added tool must be switched on there, or Claude Code will not see it.
-6. **Model ids.** On the first Find gaps click, watch `forge logs -e development`. If Forge rejects `claude-sonnet-5-5` or `claude-haiku-5-5`, change `GAPS_MODEL` in `src/core/gaps.ts` and `RULE_MODEL` in `src/core/rules.ts` to ids that Forge LLMs lists. The logs also show the time Find gaps takes (`[findGaps] ... ms`). If it is regularly over 18 seconds, tell the build session (SPEC 5.6).
-7. **Checker model.** Check once that the installed `qwen3.5:4b` (GGUF, not `-mlx`) returns schema-valid JSON:
+## Secrets
 
-   ```bash
-   curl -s http://localhost:11434/api/chat -d '{"model":"qwen3.5:4b","stream":false,"think":false,"format":{"type":"object","properties":{"verdict":{"type":"string","enum":["followed","violated","unsure"]},"evidence":{"type":"string"}},"required":["verdict","evidence"]},"messages":[{"role":"user","content":"Decision: rows are limited to 100. Changes: +LIMIT = 500. Answer with verdict and evidence."}]}'
-   ```
+- `INTENT_TOKEN` is set encrypted in Forge for development and production, with a different value in each. Copies are kept only on the build session's machine, outside the repository. If you lose them, make a new token for that environment: run the token commands in README.md, redeploy, and reinstall the checker with the new value.
+- Web trigger URLs: run `forge webtrigger list -e development` or `-e production`. Each URL works only with that environment's token.
 
-H1 (panel loads and the model call works) is now checked by clicking **Find gaps**. The phase 0 test button was removed in phase 1, as the spec asks.
-
-## H4 checklist (after deploying)
+## H4 checklist
 
 - [ ] The Intent panel opens on an `INT` issue with no error.
 - [ ] **Find gaps** returns specific questions with 2 or 3 options each, and says whether project context exists.
@@ -59,27 +49,18 @@ H1 (panel loads and the model call works) is now checked by clicking **Find gaps
 - [ ] Install the checker into a scratch repository (`python3 checker/install.py ...` with the web trigger URL and token). Break one decision on purpose. When Claude Code stops, it is asked once to fix it, and the panel shows the results with lozenges and evidence under "Advisory, reported by a developer's machine".
 - [ ] Building a new spec marks the old results as out of date.
 - [ ] With Ollama stopped, Claude Code still finishes normally, and `.intent/result.json` shows `checker error:` entries.
-- [ ] `curl` to the web trigger with a wrong token returns 401.
 
-## Works (checked in the build container)
+## Checked locally earlier
 
 - `npm run typecheck` passes.
-- The manifest passes the Forge CLI 16.1.0 validators offline (`forge lint` itself needs a login).
-- Pure functions (gaps filtering, spec building, ADF flattening, report parsing) give the expected output on hand-made inputs.
-- Handlers, run once in plain Node with Forge storage, Jira and LLM mocked (scratch check, not committed): propose, approve, find gaps with rules and context, save spec with rule filtering, get state, web trigger 200/401/404/405/409, the `get-spec` action, the agent-proposed rule (owner `agent`, scope `project`), and `save-context` (bad key, oversized text writes nothing, missing and forbidden projects give the same error, blank `setContext` deletes, a payload `projectKey` is ignored).
-- Checker, in a scratch git repository with a local stand-in for the Ollama API: a deliberate violation is caught and blocks once; an unchanged diff is skipped; `stop_hook_active: true` never blocks; Ollama down gives `checker error:` results and a retry next time; lock files, binary files, `.intent/`, `.claude/` and `CLAUDE.md` are left out; a file over 50,000 characters marks the run incomplete.
-- Installer: running it twice leaves one copy of each hook and one `CLAUDE.md` block.
-- `run_eval.py` and the GEPA adapter run end to end against the stand-in API with scratch data.
+- Handlers, run in plain Node with Forge storage, Jira and the LLM mocked (scratch check, not committed): propose, approve, find gaps with rules and context, save spec, get state, the web trigger codes, the three actions.
+- Checker in a scratch git repository with a stand-in for the Ollama API: a deliberate violation blocks once; unchanged diffs are skipped; `stop_hook_active: true` never blocks; Ollama down gives `checker error:` results; excluded files are left out.
+- Installer can be run twice safely. `run_eval.py` and the GEPA adapter run end to end on scratch data.
 
 ## Untested
 
-- Everything inside Forge: deploy, UI Kit rendering, Forge LLM calls and model ids, storage queries, `asUser` permission checks, MCP tools, the web trigger URL.
-- The real `qwen3.5:4b` model, its accuracy and its speed.
-- `run_eval.py --claude` and `run_gepa.py` with real APIs. No labeled data exists yet: `eval/data/` is written by the test session.
-- Supplied tests: none exist in the repository yet.
-
-## Before submission
-
-- Production deploy, with a new `INTENT_TOKEN` (commands in README.md). A person runs it.
-- Turn on the MCP tools for the production installation in Atlassian Administration.
-- Add `app.rovo` metadata to the manifest once the Forge CLI accepts it (required from January 5, 2027; see DECISIONS.md).
+- The UI in Jira, Forge LLM calls and model ids, MCP tools, `asUser` permission checks on a real issue.
+- The real `qwen3.5:4b` model, its accuracy and speed.
+- `run_eval.py --claude` and `run_gepa.py` with real APIs. `eval/data/` does not exist yet (the test session writes it).
+- Supplied tests: none in the repository yet.
+- Phase 6 (Rovo agent): not started. Only after phases 0 to 5 are verified on the site.

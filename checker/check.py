@@ -178,7 +178,7 @@ def parse_verdict(raw: str, diff: str) -> dict:
     evidence = obj.get("evidence")
     evidence = evidence if isinstance(evidence, str) else ""
     verdict = obj.get("verdict")
-    verdict = verdict.strip().lower() if isinstance(verdict, str) else ""
+    verdict = verdict if isinstance(verdict, str) else ""
     if verdict not in VERDICTS:
         verdict = "unsure"
     if verdict == "violated" and not _evidence_in_diff(evidence, diff):
@@ -324,7 +324,7 @@ def _record_base(root: Path) -> int:
 def _read_hook(stdin) -> dict | None:
     """Returns the hook input, or None when it cannot be read as a JSON object."""
     try:
-        data = json.loads((stdin or sys.stdin).read() or "{}")
+        data = json.loads((stdin or sys.stdin).read())
     except (ValueError, OSError):
         return None
     return data if isinstance(data, dict) else None

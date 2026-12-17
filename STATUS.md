@@ -1,6 +1,6 @@
 # Status
 
-Updated 2026-12-16.
+Updated 2026-12-17.
 
 Intent is registered, deployed and installed in both **development** and **production** on `https://one-atlas-ywfp.atlassian.net` (a demo site that expires 2027-03-12). The app id is `ari:cloud:ecosystem::app/d0c666bf-b0cf-4669-82c3-73c5f9a2793b`, in the Developer Space "Intent". Both environments have their own encrypted `INTENT_TOKEN` and web trigger URL. Nobody has clicked through the UI yet: that needs a person in a browser.
 
@@ -40,6 +40,13 @@ Built on 2026-12-16 at the team lead's request, before the December 18 freeze, a
   3. `forge deploy --non-interactive -e production`, then `forge install --upgrade --non-interactive --site "$FORGE_SITE" --product jira -e production`
   4. In Rovo chat on the site, open the **Intent** agent. Ask "What was decided for INT-n?" for an issue with a spec (it should list the decisions exactly), for one without (it should say to build one in the panel), and ask it to propose a lasting convention (a proposed rule appears on the Intent rules page). Ask it to approve that rule: it must refuse.
 
+## Supplied tests
+
+The test session's `tests` branch is merged into `phase-6-rovo-skill` (2026-12-17).
+
+- `npm test` (vitest): 312 of 312 pass.
+- `python3 -m pytest tests -q`: 182 of 182 pass, after two checker fixes: empty Stop hook input no longer blocks (DECISIONS 23), and verdicts are matched exactly (DECISIONS 24).
+
 ## Secrets
 
 - `INTENT_TOKEN` is set encrypted in Forge for development and production, with a different value in each. Copies are kept only on the build session's machine, outside the repository. If you lose them, make a new token for that environment: run the token commands in README.md, redeploy, and reinstall the checker with the new value.
@@ -75,4 +82,3 @@ Built on 2026-12-16 at the team lead's request, before the December 18 freeze, a
 - The UI in Jira, Forge LLM calls and model ids, MCP tools, `asUser` permission checks on a real issue.
 - The real `qwen3.5:4b` model, its accuracy and speed.
 - `run_eval.py --claude` and `run_gepa.py` with real APIs. `eval/data/` does not exist yet (the test session writes it).
-- Supplied tests: none in the repository yet.

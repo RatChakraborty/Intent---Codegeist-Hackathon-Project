@@ -1,0 +1,314 @@
+{
+  "project": "FitSlot",
+  "contextFile": "context.md",
+  "tickets": [
+    {
+      "key": "FS-01",
+      "title": "Waitlist for full classes",
+      "description": "Popular evening classes fill up within minutes and members keep refreshing the app hoping someone cancels. When a class is full, let members join a waitlist instead of getting the \"class full\" error, and give waitlisted members the place when someone cancels.",
+      "complete": false,
+      "openDecisions": [
+        {
+          "text": "When a place frees up, is the first waitlisted member booked automatically (credit taken) or sent an offer they must accept within a time limit?",
+          "mostImportant": true
+        },
+        {
+          "text": "When is the credit taken: on joining the waitlist, or only when the member actually gets a place?",
+          "mostImportant": false
+        },
+        {
+          "text": "How close to the start time does promotion from the waitlist stop (for example no auto-booking in the last 60 minutes)?",
+          "mostImportant": false
+        },
+        {
+          "text": "Is there a cap on waitlist length per class?",
+          "mostImportant": false
+        },
+        {
+          "text": "What happens to the waitlist when the studio cancels the session?",
+          "mostImportant": false
+        }
+      ],
+      "settledByContext": [
+        "Notification channel is email through Notifier; do not ask about SMS or push.",
+        "A class costs exactly 1 credit; do not ask about pricing.",
+        "Studio-caused cancellations never cost members anything (so waitlisted members of a cancelled class are not charged)."
+      ]
+    },
+    {
+      "key": "FS-02",
+      "title": "Charge for late cancellations",
+      "description": "Members cancel at the last minute and the spot goes to waste. Introduce a late-cancellation policy so that cancelling too close to the class costs something.",
+      "complete": false,
+      "openDecisions": [
+        {
+          "text": "What is the cutoff (for example 12 hours before start), and is it the same for all class types?",
+          "mostImportant": false
+        },
+        {
+          "text": "What does a late cancellation cost: the credit is not refunded, or an extra fee or credit is deducted?",
+          "mostImportant": true
+        },
+        {
+          "text": "Are premium members treated differently from basic members?",
+          "mostImportant": false
+        },
+        {
+          "text": "If the freed place is taken by someone else, is the late canceller refunded anyway?",
+          "mostImportant": false
+        }
+      ],
+      "settledByContext": [
+        "Studio-cancelled sessions always refund in full; this is company policy, do not ask.",
+        "Credits are recorded as ledger rows, so a penalty is simply a missing refund or a new negative row; do not ask how to store it."
+      ]
+    },
+    {
+      "key": "FS-03",
+      "title": "Track no-shows",
+      "description": "Some members book and never turn up. We want to track no-shows and do something about repeat offenders.",
+      "complete": false,
+      "openDecisions": [
+        {
+          "text": "What consequence follows repeated no-shows (for example a booking block, losing premium perks, an extra credit charge), and after how many in what period?",
+          "mostImportant": true
+        },
+        {
+          "text": "When exactly is a booking marked as a no-show (when check-in closes, at session end, by a nightly job)?",
+          "mostImportant": false
+        },
+        {
+          "text": "Can staff or admins override or forgive a no-show, and who?",
+          "mostImportant": false
+        },
+        {
+          "text": "Does a late cancellation count as a no-show?",
+          "mostImportant": false
+        }
+      ],
+      "settledByContext": [
+        "Check-in closes 15 minutes after start; do not ask when check-in closes or how attendance is recorded.",
+        "Background work runs through the existing node-cron job runner; do not ask how to schedule it.",
+        "The member is told by email through Notifier; do not ask about the channel."
+      ]
+    },
+    {
+      "key": "FS-04",
+      "title": "Recurring class schedules",
+      "description": "Admins create the same Tuesday 7am yoga class by hand every week. Let admins create a recurring class that repeats weekly.",
+      "complete": false,
+      "openDecisions": [
+        {
+          "text": "When an admin edits or cancels one occurrence, can they choose to apply it to just that one, that one and all following, or the whole series, and which is the default?",
+          "mostImportant": true
+        },
+        {
+          "text": "How does a series end: an end date, a number of occurrences, or never (with sessions generated a rolling window ahead)?",
+          "mostImportant": false
+        },
+        {
+          "text": "How far ahead are sessions materialised, given members can only book 14 days ahead?",
+          "mostImportant": false
+        },
+        {
+          "text": "When a series' time or instructor is changed, what happens to members already booked on future occurrences?",
+          "mostImportant": false
+        }
+      ],
+      "settledByContext": [
+        "Members can book up to 14 days ahead; that is fixed.",
+        "Times are stored in UTC and interpreted in the studio's timezone, so a weekly 7am class stays at 7am local across daylight saving changes; do not ask about timezone handling.",
+        "Only admins can change schedules."
+      ]
+    },
+    {
+      "key": "FS-05",
+      "title": "Guest passes",
+      "description": "Members want to bring a friend to try a class. Add guest passes so a member can book an extra place for a guest.",
+      "complete": false,
+      "openDecisions": [
+        {
+          "text": "How many guest passes does a member get, and over what period (for example 2 per calendar month)?",
+          "mostImportant": false
+        },
+        {
+          "text": "Which tiers can bring guests: premium only, or everyone?",
+          "mostImportant": true
+        },
+        {
+          "text": "Does the guest place cost the member a credit?",
+          "mostImportant": false
+        },
+        {
+          "text": "What do we need to know about the guest (name only, or email so we can contact them)?",
+          "mostImportant": false
+        },
+        {
+          "text": "Can the same person be brought as a guest more than once?",
+          "mostImportant": false
+        }
+      ],
+      "settledByContext": [
+        "A guest takes a normal place and counts against capacity; that follows from the capacity rule.",
+        "Guests are not members and have no accounts; there is no need to ask whether guests log in."
+      ]
+    },
+    {
+      "key": "FS-06",
+      "title": "Instructor substitution",
+      "description": "When an instructor is ill, staff swap in another instructor but members only find out when they arrive. Support substituting the instructor on a session and let booked members know.",
+      "complete": false,
+      "openDecisions": [
+        {
+          "text": "After a substitution, can booked members cancel with a full refund even inside any late-cancellation window?",
+          "mostImportant": true
+        },
+        {
+          "text": "Who can substitute: staff as well as admins, or admins only?",
+          "mostImportant": false
+        },
+        {
+          "text": "Is a member notified for every substitution, or only when it happens within a certain time before the class?",
+          "mostImportant": false
+        }
+      ],
+      "settledByContext": [
+        "Notification goes by email through Notifier, and it is transactional so it ignores marketing unsubscribes; do not ask.",
+        "A session has exactly one instructor (ClassSession.instructorId), and instructors are not members; do not ask about co-teaching or instructor accounts."
+      ]
+    },
+    {
+      "key": "FS-07",
+      "title": "Rate a class",
+      "description": "We want feedback on classes and instructors. Let members rate a class from 1 to 5 stars with an optional comment after taking it.",
+      "complete": false,
+      "openDecisions": [
+        {
+          "text": "Who can rate: only members whose booking was checked in (attended), or anyone who booked?",
+          "mostImportant": true
+        },
+        {
+          "text": "Can instructors see who left each rating, or only anonymous averages?",
+          "mostImportant": false
+        },
+        {
+          "text": "For how long after the class can a member rate it, and can they edit a rating?",
+          "mostImportant": false
+        },
+        {
+          "text": "Where are averages shown (instructor profile, class type, admin only)?",
+          "mostImportant": false
+        }
+      ],
+      "settledByContext": [
+        "Rating scale is 1 to 5 stars; already stated in the ticket.",
+        "Check-in status is recorded on Booking as \"attended\"; do not ask how attendance is known."
+      ]
+    },
+    {
+      "key": "FS-08",
+      "title": "Freeze a membership",
+      "description": "Premium members going on holiday or injured want to pause their membership instead of cancelling it. Add a membership freeze.",
+      "complete": false,
+      "openDecisions": [
+        {
+          "text": "What happens to the member's existing future bookings during the freeze: cancelled with refund, kept, or freeze refused while bookings exist?",
+          "mostImportant": true
+        },
+        {
+          "text": "What are the minimum and maximum freeze lengths, and how many freezes per year?",
+          "mostImportant": false
+        },
+        {
+          "text": "Is the monthly credit grant skipped or pro-rated during the freeze?",
+          "mostImportant": false
+        },
+        {
+          "text": "Can a member end a freeze early?",
+          "mostImportant": false
+        },
+        {
+          "text": "Can basic members freeze too?",
+          "mostImportant": false
+        }
+      ],
+      "settledByContext": [
+        "Freezing a membership does not suspend it: suspended status already means something else (staff-imposed). Do not ask whether to reuse \"suspended\".",
+        "Monthly credits are 12 for premium; do not ask the amount."
+      ]
+    },
+    {
+      "key": "FS-09",
+      "title": "Credits expire",
+      "description": "Finance wants purchased credits to expire so we don't carry unused credit packs on the books forever. Make credits expire.",
+      "complete": false,
+      "openDecisions": [
+        {
+          "text": "When a member has credits from several purchases, which are used first: the oldest (first in, first out) or the soonest to expire?",
+          "mostImportant": true
+        },
+        {
+          "text": "How long after purchase do credits expire, and do monthly-grant credits expire on a different schedule?",
+          "mostImportant": false
+        },
+        {
+          "text": "If a booking paid with a since-expired credit is cancelled, is the credit refunded as an expired credit, as a fresh credit, or not at all?",
+          "mostImportant": false
+        },
+        {
+          "text": "Are members warned before credits expire?",
+          "mostImportant": false
+        }
+      ],
+      "settledByContext": [
+        "Credits are an append-only ledger; expiry must be a new ledger row, not a deletion. Do not ask whether to delete rows.",
+        "Each class costs 1 credit."
+      ]
+    },
+    {
+      "key": "FS-10",
+      "title": "Class reminders",
+      "description": "Members forget classes they booked. Send them a reminder before each booked class.",
+      "complete": false,
+      "openDecisions": [
+        {
+          "text": "How long before the class is the reminder sent (for example 24 hours, 2 hours, or both)?",
+          "mostImportant": true
+        },
+        {
+          "text": "Can members turn reminders off?",
+          "mostImportant": false
+        },
+        {
+          "text": "What happens for bookings made after the reminder time has already passed (send immediately, or skip)?",
+          "mostImportant": false
+        },
+        {
+          "text": "Should the reminder include a cancel link, and should it mention any late-cancellation cutoff?",
+          "mostImportant": false
+        }
+      ],
+      "settledByContext": [
+        "Reminders go by email through Notifier; there is no SMS or push. Do not ask about the channel.",
+        "Times in the email are shown in the studio's timezone.",
+        "Scheduling uses the existing node-cron job runner (every minute); do not ask how to schedule."
+      ]
+    },
+    {
+      "key": "FS-11",
+      "title": "Add a bio to instructors",
+      "description": "Members want to know who is teaching. Add an optional `bio` to Instructor.\n\n- `bio` is plain text, up to 500 characters, nullable. Default null for existing instructors (add a Prisma migration; seed leaves it null).\n- Admins set it with `PATCH /admin/instructors/:id` body `{\"bio\": string | null}`. `null` clears it. Over 500 characters returns 400 `invalid_request`. Staff and members get 403.\n- Return it as `instructor.bio` on `GET /classes` and `GET /classes/:id`.\n- Add a supertest test for each of the above.",
+      "complete": true,
+      "openDecisions": [],
+      "settledByContext": []
+    },
+    {
+      "key": "FS-12",
+      "title": "Booking a cancelled class returns 500",
+      "description": "Steps: an admin cancels a session with `POST /admin/sessions/:id/cancel`. A member who still has the old class page open taps Book, which calls `POST /bookings {sessionId}`.\n\nActual: 500 Internal Server Error, and a -1 \"booking\" ledger row is written before the error, so the member loses a credit.\n\nExpected: 409 with error code `class_cancelled` and message \"This class has been cancelled\". No booking row and no ledger row are written (check session status inside the existing transaction, after the row lock, before writing anything). Add a regression test in `test/routes/bookings.test.ts` asserting the status, the error code and that the member's balance is unchanged.",
+      "complete": true,
+      "openDecisions": [],
+      "settledByContext": []
+    }
+  ]
+}

@@ -54,6 +54,10 @@ Then set up a repository:
 
 If MCP is not available, copy the spec JSON from the panel into `.intent/spec.json` yourself. The checker works the same way.
 
+### Agent skill
+
+[`skills/intent/SKILL.md`](skills/intent/SKILL.md) is an open-source Agent Skill that tells any coding agent when to call `get-spec`, `save-context` and `propose-rule`. It follows the same rules as the block the installer adds to `CLAUDE.md`. To use it with Claude Code, copy the `skills/intent/` folder into your repository's `.claude/skills/` (or `~/.claude/skills/` for all repositories).
+
 Configuration lives in `.intent/config.json` (`url`, `token`, `model`, `ollama`). The environment variables `INTENT_URL`, `INTENT_TOKEN`, `INTENT_MODEL` and `INTENT_OLLAMA` override it. The checker never breaks a Claude Code session: if Ollama is down or anything fails, it exits quietly and tries again next time.
 
 ## For maintainers: build and deploy

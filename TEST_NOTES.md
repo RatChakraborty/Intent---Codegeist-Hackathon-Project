@@ -1,3 +1,77 @@
+# Test notes
+
+**A person must check every label in `eval/data/` before any score is published.**
+
+The independent test suite for Intent. Tests were written from `SPEC.md` (sections 4 to 7) and `ADDENDUM.md` (part C.1) and not from the implementation. Nothing under `src/`, `checker/` or `eval/*.py` was read. Every test runs offline: no Atlassian site, no Ollama, no network and no API keys.
+
+## How to run
+
+```bash
+npm ci
+npm test                                    # vitest, tests/app/
+python3 -m pip install -r requirements-dev.txt
+python3 -m pytest tests                     # tests/checker/ and tests/eval/
+```
+
+- `tests/app/` uses vitest (`vitest.config.ts`). `tests/app/setup.ts` replaces `@forge/kvs`, `@forge/api`, `@forge/llm` and `@forge/resolver` with `vi.mock` factories from `tests/app/mocks/`. The KVS fake is an in-memory map with `where("key", beginsWith(...))` queries. It returns at most 5 entries a page, so callers have to follow the cursor. The Jira fake answers `/rest/api/3/issue/{key}` and `/rest/api/3/project/{key}`, records whether each call went `asUser` or `asApp`, and returns 404 for a missing issue or project and 403 for a forbidden one.
+- `tests/conftest.py` puts `checker/` and `eval/` on `sys.path`. It also supplies temporary git repositories (with a local user name and email) and local stub HTTP servers that stand in for Ollama and the web trigger.
+- `check.py` `main` is tested end to end as a subprocess, with `INTENT_OLLAMA` pointed at the stub.
+- `tests/eval/test_data.py` validates `eval/data/*.jsonl`: schema, split sizes, 10 rows per label in the pilot, a mix of about 40/40/20 elsewhere, unique ids within and across files, no decision text shared between splits, at most four diffs per decision, 10 to 150 diff lines, and a quotable changed line for every `violated` row. Each check skips while its file is missing.
+
+## Results (2026-12-16, against `main` at 427e770 plus eval/data)
+
+| Command | Tests | Passed | Failed | Skipped |
+| --- | --- | --- | --- | --- |
+| `npm test` | 312 | 312 | 0 | 0 |
+| `python3 -m pytest tests` | 182 | 178 | 4 | 0 |
+
+`npm test` takes about 4 s. `pytest` took 26 to 34 s on this machine. An earlier run took about 5 minutes, at a load average above 100 from other jobs, with only about 40 s of CPU time. Most of the time goes to git subprocesses.
+
+Environment note: for part of this session, Homebrew's Node 26 failed to start (dyld: `libsimdjson.33.dylib` not loaded). That was a machine problem, not an app failure. The runs above use the repaired `/opt/homebrew/bin/node` v26.15.0. No dev dependency was missing: `vitest` 5.1.2 and `typescript` come from `package.json`, and `pytest` comes from `requirements-dev.txt`.
+
+## Failures
+
+### F1. Empty stdin to the Stop hook blocks
+
+- **Spec:** SPEC 6, "Every error path exits 0 without blocking." TEST_SPEC 4: "malformed stdin ... exit 0 and never block". The implementation's own DECISIONS.md item 7 also says input that is not a JSON object never blocks.
+- **Input:** a repository with a valid `.intent/spec.json` and a change that the stub model marks `violated`. `check.py` runs with **empty** stdin.
+- **Expected:** exit 0 and empty stdout.
+- **Actual:** exit 0, but stdout is `{"decision": "block", "reason": "Intent check for INT-12: ..."}`. Stdin of `not json`, `[1, 2]` and `"string"` correctly does not block. Only empty stdin is treated as `stop_hook_active: false`.
+- **Test:** `tests/checker/test_main.py::test_malformed_stdin_exits_0_and_never_blocks[]`
+
+### F2. Verdicts in another letter case are accepted (AMBIGUOUS, see A1)
+
+- **Spec:** SPEC 6.2 parse_verdict, "Invalid JSON or an unknown verdict gives `unsure`."
+- **Input:** `{"verdict": "VIOLATED", "evidence": "retries = 5"}`, and likewise `"Followed"` and `"followed "`.
+- **Expected (strict reading):** `unsure`.
+- **Actual:** `violated` / `followed`. The checker lowercases and strips the verdict.
+- **Tests:** `tests/checker/test_parse_verdict.py::test_AMBIGUOUS_verdict_in_other_case_or_with_spaces_is_unknown_so_unsure[*]` (3 cases)
+
+## Ambiguities
+
+Each one is tested with the safest reading, and its test name contains `AMBIGUOUS`.
+
+- **A1. Verdict case.** Is `"VIOLATED"` an unknown verdict? The tests use the strict reading (exact `followed`/`violated`/`unsure`, otherwise `unsure`), because a looser parser lets a sloppy model block more often. The evidence check still guards `violated`, so the risk is small. If the team prefers normalizing, change this test on purpose and record it. **Currently failing (F2).**
+- **A2. `getState` with a report but no spec.** SPEC 5.3 says stale means "a report exists that does not match the spec". The tests read "no spec" as "does not match", so the result is `stale: true`. Passes.
+- **A3. `findGaps` resolver and unusable rules.** SPEC 4.3 only says `applied` comes from the input rules. The tests assume the resolver passes `usableRules(...)` for the caller, so proposed, disabled, other-project and other people's personal rules never reach the model or `applied`. Passes.
+- **A4. Binary files and `incomplete`.** SPEC 6.2 sets `incomplete` only when something is cut or a file over 50,000 characters is skipped. The tests assume that excluding a binary file alone leaves `incomplete` false. Passes.
+- **Other readings, not marked because they follow the plain text.**
+  - "Rejects" in a resolver means it either throws or returns `{ error }`, since `index.ts` may wrap errors (DECISIONS.md item 12). Either way, nothing may be written.
+  - `flattenAdf` puts no separator after the last block.
+  - `readTicket`'s 20,000-character cap is checked as the description length plus the total length of the comments.
+  - `listRules` with more than 200 rules returns exactly 200.
+  - `unsure_share` is the share of predictions that are `unsure`.
+  - Data ids must be unique across all four files, not only within each one.
+
+## What is not tested
+
+- UI rendering (panel, rules page, lozenges, "approver is the author" label), real model quality, Atlassian's APIs and GEPA's search (TEST_SPEC 8).
+- `askForJson` logging of `err.context?.responseText` and token usage. The tests only check that ticket text never reaches `console.*`.
+- The checker's 10-second upload timeout, and its 240-second default budget against a real clock. The budget logic is tested with small values.
+- `eval/run_eval.py`, `eval/run_gepa.py` and `--claude`, which need models or API keys.
+- The manifest and `forge lint`.
+- The `x-intent-token` header with several values: the test only requires no crash and a 200 or 401 response.
+
 ## Label check
 
 **A person must check every label in `eval/data/` before any score is published.**

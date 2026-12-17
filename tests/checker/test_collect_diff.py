@@ -113,8 +113,7 @@ def test_excluded_tracked_paths_never_appear(repo, path):
     assert "UNSTAGED_EXCLUDED_MARKER" not in diff
 
 
-def test_nested_claude_md_is_excluded(repo):
-    """AMBIGUOUS reading would be root-only; this only checks the root file (see TEST_NOTES)."""
+def test_root_claude_md_is_excluded(repo):
     repo.write("CLAUDE.md", "ROOT_CLAUDE_MARKER\n")
     diff, _ = check.collect_diff(repo.path, None)
     assert "ROOT_CLAUDE_MARKER" not in diff

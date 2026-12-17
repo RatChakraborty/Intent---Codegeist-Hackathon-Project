@@ -1,8 +1,8 @@
 // SPEC 5.3 handlers and ADDENDUM A.3 / C.1, driven through the mocked Resolver registry.
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as index from '../../src/index';
 import { snapshotKvs, state } from './mocks/state';
-import { addIssue, issueContext, projectContext, putRule, putSpec, rule, toolResponse } from './fixtures';
+import { addIssue, adf, issueContext, projectContext, putRule, putSpec, rule, toolResponse } from './fixtures';
 
 type Outcome = { value?: any; thrown?: unknown };
 
@@ -629,5 +629,28 @@ describe('handler (resolver definitions)', () => {
     putSpec(specFor('INT-1'));
     const out: any = await (index as any).handler({ call: { functionKey: 'getState', payload: {} }, context: issueContext('INT-1') });
     expect(out.spec).toEqual(specFor('INT-1'));
+  });
+});
+
+describe('logging (SPEC 5.2: never log ticket text)', () => {
+  it('findGaps, saveSpec and proposeRule never log ticket text, even on model failure', async () => {
+    const SECRET = 'TICKET-TEXT-SECRET-4821';
+    addIssue({ key: 'INT-50', summary: `Summary ${SECRET}`, description: adf(`Desc ${SECRET}`), comments: [adf(`Comment ${SECRET}`)] });
+    const logged: string[] = [];
+    const spies = (['log', 'info', 'warn', 'error', 'debug'] as const).map((m) =>
+      vi.spyOn(console, m).mockImplementation((...args: any[]) => {
+        logged.push(args.map((a) => (typeof a === 'string' ? a : JSON.stringify(a, Object.getOwnPropertyNames(a ?? {})))).join(' '));
+      }),
+    );
+    try {
+      await resolve('findGaps', undefined, issueContext('INT-50'));
+      await resolve('saveSpec', { answers: [{ question: 'q?', answer: 'a' }], ruleIds: [] }, issueContext('INT-50'));
+      await resolve('proposeRule', { text: 'Use UTC.' }, issueContext('INT-50'));
+      state.chat.mockRejectedValue(Object.assign(new Error('llm failed'), { context: { responseText: 'bad request' } }));
+      await resolve('findGaps', undefined, issueContext('INT-50'));
+    } finally {
+      spies.forEach((s) => s.mockRestore());
+    }
+    expect(logged.join('\n')).not.toContain(SECRET);
   });
 });

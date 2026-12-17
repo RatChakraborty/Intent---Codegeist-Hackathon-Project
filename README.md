@@ -41,6 +41,10 @@ Then set up a repository:
    ```
 
    Then run `/mcp` inside Claude Code and authenticate.
+
+   - The MCP URL returns 404 until an admin has turned on the tools in step 1.
+   - If a tool call fails with `NEEDS_CONSENT`, open Rovo Chat on the site, pick the **Intent** agent and send it one message. That grants consent; then retry in Claude Code.
+   - Some MCP clients show the tools with an `intent-` prefix, such as `intent-get-spec`. They are the same tools.
 3. Install the checker from a checkout of this repository. `--url` and `--token` are optional. Without them, results stay in `.intent/result.json` on your machine.
 
    ```bash
@@ -58,7 +62,18 @@ If MCP is not available, copy the spec JSON from the panel into `.intent/spec.js
 
 [`skills/intent/SKILL.md`](skills/intent/SKILL.md) is an open-source Agent Skill that tells any coding agent when to call `get-spec`, `save-context` and `propose-rule`. It follows the same rules as the block the installer adds to `CLAUDE.md`. To use it with Claude Code, copy the `skills/intent/` folder into your repository's `.claude/skills/` (or `~/.claude/skills/` for all repositories).
 
-Configuration lives in `.intent/config.json` (`url`, `token`, `model`, `ollama`). The environment variables `INTENT_URL`, `INTENT_TOKEN`, `INTENT_MODEL` and `INTENT_OLLAMA` override it. The checker never breaks a Claude Code session: if Ollama is down or anything fails, it exits quietly and tries again next time.
+Configuration lives in `.intent/config.json` (`url`, `token`, `model`, `ollama`, `mode`). The environment variables `INTENT_URL`, `INTENT_TOKEN`, `INTENT_MODEL`, `INTENT_OLLAMA` and `INTENT_MODE` override it.
+
+`mode` picks how the local model is asked:
+
+| Mode | What the model returns |
+| --- | --- |
+| `line` (default) | The number of the changed line that matters, then a verdict. The checker copies that line as evidence. "violated" counts only for an added or removed line. |
+| `line_reason` | The same, plus a short note of what that line does before the verdict. |
+| `agree` | Runs `line` and `line_reason`. A verdict stands only when both agree; otherwise it is unsure. Twice as slow. |
+| `legacy` | The original free-text evidence format and prompt (`prompt.legacy.txt`). |
+
+Use Ollama 0.31.2 or newer. Older versions can ignore the answer format, and the checker and installer print a warning when they find one. The checker never breaks a Claude Code session: if Ollama is down or anything fails, it exits quietly and tries again next time.
 
 ## For maintainers: build and deploy
 

@@ -60,3 +60,32 @@ def claude_call_factory():
         return next(b.text for b in response.content if b.type == "text")
 
     return call
+
+
+def claude_line_call_factory():
+    """Returns a function with call_line_model's signature that asks Claude for {line, [code_does], verdict}."""
+    import anthropic
+
+    client = anthropic.Anthropic()
+    checker = load_checker()
+
+    def call(prompt: str, decision: str, numbered: str, n: int, model: str, url: str, timeout: float,
+             reason: bool = False) -> str:
+        schema = checker.line_schema(n, reason)
+        # Structured outputs do not take numeric bounds; the checker treats out-of-range lines as 0.
+        schema["properties"]["line"] = {"type": "integer"}
+        schema["additionalProperties"] = False
+        response = client.with_options(timeout=timeout).beta.messages.create(
+            model=CLAUDE_MODEL,
+            max_tokens=1024,
+            betas=["server-side-fallback-2026-07-01"],
+            fallbacks="default",
+            system=prompt,
+            messages=[{"role": "user", "content": f"Decision: {decision}\n\nChanges:\n{numbered}"}],
+            output_config={"format": {"type": "json_schema", "schema": schema}},
+        )
+        if response.stop_reason == "refusal":
+            raise RuntimeError("Claude declined the request")
+        return next(b.text for b in response.content if b.type == "text")
+
+    return call

@@ -39,7 +39,7 @@ HOOKS = {
 def copy_checker(target: Path) -> None:
     dest = target / ".intent" / "checker"
     dest.mkdir(parents=True, exist_ok=True)
-    for name in ("check.py", "prompt.txt"):
+    for name in ("check.py", "prompt.txt", "prompt.line_reason.txt", "prompt.legacy.txt"):
         shutil.copyfile(HERE / name, dest / name)
 
 
@@ -112,6 +112,22 @@ def update_claude_md(target: Path) -> None:
     path.write_text(text, encoding="utf-8")
 
 
+def warn_old_ollama(target: Path) -> None:
+    """Warns on stderr when the configured Ollama is older than 0.31.2. Never fails the install."""
+    try:
+        import importlib.util
+
+        spec = importlib.util.spec_from_file_location("intent_check_install", HERE / "check.py")
+        check = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(check)
+        config = json.loads((target / ".intent" / "config.json").read_text(encoding="utf-8"))
+        warning = check.ollama_version_warning(config.get("ollama") or check.DEFAULT_OLLAMA)
+    except Exception:
+        return
+    if warning:
+        print(f"warning: {warning}", file=sys.stderr)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Install the Intent checker into a repository.")
     parser.add_argument("target", help="path to the target repository")
@@ -132,6 +148,7 @@ def main(argv: list[str] | None = None) -> int:
     update_gitignore(target)
     update_claude_md(target)
     print(f"Intent checker installed in {target}")
+    warn_old_ollama(target)
     return 0
 
 

@@ -14,7 +14,7 @@ Intent is registered, deployed and installed in both **development** and **produ
 ## Needs a person (in order)
 
 1. **Jira project and ticket.** The spec expects a project with key `INT` and at least one ticket on the site. Create them if the demo data has none.
-2. **H1: open an `INT` issue.** Use the Intent panel from the development install, then click **Find gaps**. This is the first real Forge LLM call. If it fails, run `forge logs -e development`. The model ids `claude-sonnet-5-5` (find gaps) and `claude-haiku-5-5` (rule decision) are taken from the spec and are not yet confirmed for Forge LLMs. If Forge rejects them, change `GAPS_MODEL` in `src/core/gaps.ts` and `RULE_MODEL` in `src/core/rules.ts`, then redeploy. The logs also show how long Find gaps takes (`[findGaps] ... ms`). If it is regularly over 18 seconds, switch to Haiku (SPEC 5.6).
+2. **H1: open an `INT` issue.** Use the Intent panel from the development install, then click **Find gaps**. This is the first real Forge LLM call. If it fails, run `forge logs -e development`. The model ids `claude-sonnet-5-5` (find gaps) and `claude-haiku-5-5` (rule decision) are listed as active on the Forge LLMs models page. If Forge still rejects them, change `GAPS_MODEL` in `src/core/gaps.ts` and `RULE_MODEL` in `src/core/rules.ts`, then redeploy. The logs also show how long Find gaps takes (`[findGaps] ... ms`). If it is regularly over 18 seconds, switch to Haiku (SPEC 5.6).
 3. **Two panels on one site.** The development and production installs are both on the same site, so issues show two Intent panels. Use either one. Before judging, uninstall the development version (`forge uninstall`, or Manage apps on the site) if two panels confuse.
 4. **Turn on the MCP tools.** In Atlassian Administration, open Apps, your site, Connected apps, Intent, and switch on `get-spec`, `propose-rule` and `save-context`. Do it for the production install you will demo with. Every new tool must be switched on there.
 5. **Claude Code on your machine.** Install Ollama and run `ollama pull qwen3.5:4b`. Add the MCP server and sign in with `/mcp`:
@@ -40,12 +40,16 @@ Built on 2026-12-16 at the team lead's request, before the December 18 freeze, a
   3. `forge deploy --non-interactive -e production`, then `forge install --upgrade --non-interactive --site "$FORGE_SITE" --product jira -e production`
   4. In Rovo chat on the site, open the **Intent** agent. Ask "What was decided for INT-n?" for an issue with a spec (it should list the decisions exactly), for one without (it should say to build one in the panel), and ask it to propose a lasting convention (a proposed rule appears on the Intent rules page). Ask it to approve that rule: it must refuse.
 
+## Checker modes (2026-12-17)
+
+After a local-model pilot showed too many false "violated" answers, the checker asks for a numbered diff line instead of free-text evidence (`mode: line`, the default). `line_reason`, `agree` and `legacy` are also available (DECISIONS 25 to 27). Checked on hand-written scratch repositories with a stand-in Ollama: numbering of modified, deleted and untracked files, the +/- guard, the legacy fallback, all four modes, the Ollama version warning, Ollama down, and `run_eval.py --mode` for each mode. **Not yet measured on real models:** a person runs the val comparison, for example `python3 eval/run_eval.py --split val --mode line` and `--mode legacy`, and picks the default.
+
 ## Supplied tests
 
 The test session's `tests` branch is merged into `phase-6-rovo-skill` (2026-12-17).
 
 - `npm test` (vitest): 312 of 312 pass.
-- `python3 -m pytest tests -q`: 182 of 182 pass, after two checker fixes: empty Stop hook input no longer blocks (DECISIONS 23), and verdicts are matched exactly (DECISIONS 24).
+- `python3 -m pytest tests -q`: 182 of 182 pass, after two checker fixes: empty Stop hook input no longer blocks (DECISIONS 23), and verdicts are matched exactly (DECISIONS 24). Both still pass (312 and 182) after the checker modes change on 2026-12-17, with `npm run typecheck` clean.
 
 ## Secrets
 

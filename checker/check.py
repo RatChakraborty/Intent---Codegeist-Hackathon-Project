@@ -29,6 +29,10 @@ DEFAULT_OLLAMA = "http://localhost:11434"
 UPLOAD_TIMEOUT = 10
 EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
 ERROR_PREFIX = "checker error:"
+MODES = ("line", "line_reason", "agree", "legacy")
+DEFAULT_MODE = "line"
+MIN_OLLAMA = (0, 31, 2)  # older versions can ignore the format schema (ollama/ollama#14645)
+PROMPT_FILES = {"line": "prompt.txt", "line_reason": "prompt.line_reason.txt", "legacy": "prompt.legacy.txt"}
 
 EXCLUDED_DIRS = (".intent/", ".claude/")
 EXCLUDED_NAMES = {"CLAUDE.md"}
@@ -151,8 +155,16 @@ def _normalize(text: str) -> str:
 
 
 def _evidence_in_diff(evidence: str, diff: str) -> bool:
+    """True when the evidence appears in the diff, either whole or line by line."""
     needle = _normalize(evidence)
-    return bool(needle) and needle in _normalize(diff)
+    if not needle:
+        return False
+    haystack = _normalize(diff)
+    if needle in haystack:
+        return True
+    parts = [_normalize(line) for line in evidence.splitlines()]
+    parts = [part for part in parts if part]
+    return bool(parts) and all(part in haystack for part in parts)
 
 
 def _load_object(raw: str):
@@ -193,18 +205,7 @@ def _opener_for(url: str):
     return urllib.request.build_opener()
 
 
-def call_model(prompt: str, decision: str, diff: str, model: str, url: str, timeout: float) -> str:
-    body = {
-        "model": model,
-        "stream": False,
-        "think": False,
-        "options": {"temperature": 0, "num_ctx": 16384},
-        "format": VERDICT_SCHEMA,
-        "messages": [
-            {"role": "system", "content": prompt},
-            {"role": "user", "content": f"Decision: {decision}\n\nChanges:\n{diff}"},
-        ],
-    }
+def _chat(body: dict, url: str, timeout: float) -> str:
     endpoint = url.rstrip("/") + "/api/chat"
     req = urllib.request.Request(
         endpoint, data=json.dumps(body).encode("utf-8"),
@@ -218,9 +219,184 @@ def call_model(prompt: str, decision: str, diff: str, model: str, url: str, time
     return content
 
 
-def run_check(spec: dict, diff: str, incomplete: bool, prompt: str, model: str, call=call_model,
-              url: str = DEFAULT_OLLAMA, budget_seconds: float = 240) -> list[dict]:
+def _chat_body(model: str, prompt: str, user: str, schema: dict) -> dict:
+    return {
+        "model": model,
+        "stream": False,
+        "think": False,
+        "options": {"temperature": 0, "num_ctx": 16384},
+        "format": schema,
+        "messages": [
+            {"role": "system", "content": prompt},
+            {"role": "user", "content": user},
+        ],
+    }
+
+
+def call_model(prompt: str, decision: str, diff: str, model: str, url: str, timeout: float) -> str:
+    """Legacy mode: asks for {verdict, evidence} about the raw diff."""
+    body = _chat_body(model, prompt, f"Decision: {decision}\n\nChanges:\n{diff}", VERDICT_SCHEMA)
+    return _chat(body, url, timeout)
+
+
+# ---------- line modes: numbered diff lines, the model answers with a line number ----------
+
+def number_diff(diff: str) -> tuple[str, dict[int, str]]:
+    """Numbers the content lines of a diff for the model.
+
+    Returns (text shown to the model, {number: line with its +, - or space marker}).
+    Git headers are left out; each file starts with "File: <path>". Lines of untracked
+    files (appended as "+++ <path>" and raw contents) are shown and stored as "+" lines.
+    """
+    out: list[str] = []
+    lines: dict[int, str] = {}
+    n = 0
+    state = "between"  # between | header | hunk | untracked
+    old_left = new_left = 0
+    old_path = ""
+
+    def add(line: str) -> None:
+        nonlocal n
+        n += 1
+        lines[n] = line
+        out.append(f"{n:>4} {line}")
+
+    for raw in diff.splitlines():
+        if state == "hunk":
+            marker = raw[:1]
+            if marker in (" ", "-", "+", "") and (old_left > 0 or new_left > 0):
+                if marker in (" ", ""):
+                    old_left -= 1
+                    new_left -= 1
+                    add(" " + raw[1:])
+                elif marker == "-":
+                    old_left -= 1
+                    add(raw)
+                else:
+                    new_left -= 1
+                    add(raw)
+                continue
+            if raw.startswith("\\"):
+                continue
+            state = "between"
+        if raw.startswith("diff --git "):
+            state = "header"
+            continue
+        if state == "header":
+            if raw.startswith("--- "):
+                old_path = raw[4:]
+            elif raw.startswith("+++ "):
+                path = raw[4:] if raw[4:] != "/dev/null" else old_path
+                out.append(f"File: {path[2:] if path.startswith(('a/', 'b/')) else path}")
+            if not raw.startswith("@@"):
+                continue
+        if raw.startswith("@@"):
+            m = re.match(r"^@@ -\d+(?:,(\d+))? \+\d+(?:,(\d+))? @@", raw)
+            if m:
+                old_left = int(m.group(1) if m.group(1) is not None else 1)
+                new_left = int(m.group(2) if m.group(2) is not None else 1)
+                state = "hunk"
+            continue
+        if state == "between" and raw.startswith("+++ "):
+            out.append(f"File: {raw[4:]}")
+            state = "untracked"
+            continue
+        if state == "untracked":
+            add("+" + raw)
+    return "\n".join(out), lines
+
+
+def line_schema(n: int, reason: bool = False) -> dict:
+    """Schema for line modes. "line" comes before "verdict" so the model picks a line first."""
+    props: dict = {"line": {"type": "integer", "minimum": 0, "maximum": n}}
+    if reason:
+        props["code_does"] = {"type": "string"}
+    props["verdict"] = {"type": "string", "enum": list(VERDICTS)}
+    return {"type": "object", "properties": props, "required": list(props)}
+
+
+def call_line_model(prompt: str, decision: str, numbered: str, n: int, model: str, url: str,
+                    timeout: float, reason: bool = False) -> str:
+    schema = line_schema(n, reason)
+    user = (f"Decision: {decision}\n\nChanges:\n{numbered}\n\n"
+            f"Answer as JSON matching: {json.dumps(schema)}")
+    return _chat(_chat_body(model, prompt, user, schema), url, timeout)
+
+
+def parse_line_verdict(raw: str, lines: dict[int, str], diff: str) -> dict:
+    """Reads {line, verdict}. Evidence is the text of that line.
+
+    "violated" stands only for a + or - line; "followed" needs a line. Output without an
+    integer "line" is read the legacy way ({verdict, evidence}) with parse_verdict.
+    """
+    obj = _load_object(raw)
+    if not isinstance(obj, dict):
+        return {"verdict": "unsure", "evidence": ""}
+    line = obj.get("line")
+    if isinstance(line, bool) or not isinstance(line, int):
+        return parse_verdict(raw, diff)
+    verdict = obj.get("verdict")
+    if verdict not in VERDICTS:
+        verdict = "unsure"
+    text = lines.get(line, "")
+    if verdict == "violated" and not text.startswith(("+", "-")):
+        verdict = "unsure"
+    if verdict == "followed" and not text:
+        verdict = "unsure"
+    return {"verdict": verdict, "evidence": text[1:].strip()[:MAX_EVIDENCE]}
+
+
+def _combine(a: dict, b: dict) -> dict:
+    """agree mode: the same verdict stands; any disagreement is unsure."""
+    if a["verdict"] == b["verdict"]:
+        return a
+    evidence = a["evidence"] if a["verdict"] != "unsure" else b["evidence"]
+    return {"verdict": "unsure", "evidence": evidence}
+
+
+def load_prompt(variant: str, folder: Path | None = None) -> str:
+    folder = folder or Path(__file__).resolve().parent
+    return (folder / PROMPT_FILES[variant]).read_text(encoding="utf-8")
+
+
+def judge(mode: str, prompt: str, decision: str, diff: str, model: str, url: str, timeout: float,
+          call=call_model, line_call=call_line_model, numbered: tuple[str, dict] | None = None,
+          reason_prompt: str | None = None) -> dict:
+    """Checks one decision in the given mode. Used by run_check and by eval/run_eval.py.
+
+    prompt is the system prompt for the mode (the line prompt in agree mode). reason_prompt is
+    the line_reason prompt for agree mode (loaded from its file when None). Raises on model errors.
+    """
+    if mode == "legacy":
+        return parse_verdict(call(prompt, decision, diff, model, url, timeout), diff)
+    if mode not in MODES:
+        raise ValueError(f"unknown mode {mode}")
+    text, lines = numbered or number_diff(diff)
     started = time.monotonic()
+
+    def ask(system: str, reason: bool, left: float) -> dict:
+        raw = line_call(system, decision, text, len(lines), model, url, left, reason)
+        return parse_line_verdict(raw, lines, diff)
+
+    if mode == "line":
+        return ask(prompt, False, timeout)
+    if mode == "line_reason":
+        return ask(prompt, True, timeout)
+    first = ask(prompt, False, timeout)
+    left = timeout - (time.monotonic() - started)
+    if left <= 0:
+        raise TimeoutError("time budget")
+    second = ask(reason_prompt if reason_prompt is not None else load_prompt("line_reason"), True, left)
+    return _combine(first, second)
+
+
+def run_check(spec: dict, diff: str, incomplete: bool, prompt: str, model: str, call=call_model,
+              url: str = DEFAULT_OLLAMA, budget_seconds: float = 240, mode: str = "legacy",
+              line_call=call_line_model, reason_prompt: str | None = None) -> list[dict]:
+    """Checks each decision in order. mode defaults to legacy here so existing callers keep their
+    behavior; main() passes the configured mode (default "line")."""
+    started = time.monotonic()
+    numbered = number_diff(diff) if mode != "legacy" else None
     results = []
     for d in spec.get("decisions", []):
         remaining = budget_seconds - (time.monotonic() - started)
@@ -228,8 +404,8 @@ def run_check(spec: dict, diff: str, incomplete: bool, prompt: str, model: str, 
             results.append({"id": d["id"], "verdict": "unsure", "evidence": f"{ERROR_PREFIX} time budget"})
             continue
         try:
-            raw = call(prompt, d["text"], diff, model, url, remaining)
-            result = parse_verdict(raw, diff)
+            result = judge(mode, prompt, d["text"], diff, model, url, remaining, call=call,
+                           line_call=line_call, numbered=numbered, reason_prompt=reason_prompt)
         except Exception as e:  # any model failure becomes unsure, never a crash
             result = {"verdict": "unsure", "evidence": f"{ERROR_PREFIX} {type(e).__name__}: {e}"[:MAX_EVIDENCE]}
         if incomplete and result["verdict"] == "followed":
@@ -268,6 +444,27 @@ def upload(report: dict, url: str, token: str) -> bool:
     return False
 
 
+def _version_tuple(text: str) -> tuple[int, ...] | None:
+    m = re.match(r"^v?(\d+)\.(\d+)(?:\.(\d+))?", text.strip())
+    return tuple(int(g or 0) for g in m.groups()) if m else None
+
+
+def ollama_version_warning(url: str, timeout: float = 3) -> str | None:
+    """Returns a warning when Ollama is older than 0.31.2, which can ignore the format schema.
+    Returns None when the version is new enough or cannot be read."""
+    try:
+        endpoint = url.rstrip("/") + "/api/version"
+        with _opener_for(endpoint).open(endpoint, timeout=timeout) as res:
+            version = json.loads(res.read().decode("utf-8")).get("version")
+    except Exception:
+        return None
+    parsed = _version_tuple(version) if isinstance(version, str) else None
+    if parsed is None or parsed >= MIN_OLLAMA:
+        return None
+    return (f"Ollama {version} is older than 0.31.2 and may ignore the answer format "
+            "(ollama/ollama#14645). Update Ollama for reliable checks.")
+
+
 # ---------- main ----------
 
 def _load_spec(path: Path) -> dict | None:
@@ -301,7 +498,7 @@ def _load_config(root: Path) -> dict:
     except (OSError, ValueError):
         pass
     for key, env in (("url", "INTENT_URL"), ("token", "INTENT_TOKEN"), ("model", "INTENT_MODEL"),
-                     ("ollama", "INTENT_OLLAMA")):
+                     ("ollama", "INTENT_OLLAMA"), ("mode", "INTENT_MODE")):
         if os.environ.get(env):
             config[key] = os.environ[env]
     return {
@@ -309,6 +506,7 @@ def _load_config(root: Path) -> dict:
         "token": config.get("token") or "",
         "model": config.get("model") or DEFAULT_MODEL,
         "ollama": config.get("ollama") or DEFAULT_OLLAMA,
+        "mode": config.get("mode") if config.get("mode") in MODES else DEFAULT_MODE,
     }
 
 
@@ -354,16 +552,18 @@ def _run(argv: list[str], stdin) -> int:
     if not diff.strip():
         return 0
 
-    prompt_path = Path(__file__).resolve().parent / "prompt.txt"
+    config = _load_config(root)
+    mode = config["mode"]
     try:
-        prompt = prompt_path.read_text(encoding="utf-8")
-    except OSError:
-        _log(f"missing {prompt_path}")
+        prompt = load_prompt("legacy" if mode == "legacy" else "line_reason" if mode == "line_reason" else "line")
+        reason_prompt = load_prompt("line_reason") if mode == "agree" else None
+    except OSError as e:
+        _log(f"missing prompt file: {e}")
         return 0
 
-    config = _load_config(root)
     digest = hashlib.sha256(json.dumps(
-        {"decisions": spec["decisions"], "diff": diff, "prompt": prompt, "model": config["model"]},
+        {"decisions": spec["decisions"], "diff": diff, "prompt": prompt, "reason_prompt": reason_prompt,
+         "model": config["model"], "mode": mode},
         sort_keys=True,
     ).encode("utf-8")).hexdigest()
     try:
@@ -372,7 +572,11 @@ def _run(argv: list[str], stdin) -> int:
     except OSError:
         pass
 
-    results = run_check(spec, diff, incomplete, prompt, config["model"], url=config["ollama"])
+    results = run_check(spec, diff, incomplete, prompt, config["model"], url=config["ollama"], mode=mode,
+                        reason_prompt=reason_prompt)
+    warning = ollama_version_warning(config["ollama"])
+    if warning:
+        _log(warning)
     report = {
         "issueKey": spec["issueKey"],
         "specCreatedAt": spec["createdAt"],

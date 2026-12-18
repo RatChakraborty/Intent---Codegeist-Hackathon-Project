@@ -13,6 +13,16 @@ Intent is registered, deployed and installed in both **development** and **produ
 - `forge install` on `one-atlas-ywfp.atlassian.net` for both environments: succeeded, with scopes `read:jira-work` and `storage:app`.
 - Web trigger, both environments, called with `curl`: GET gives 405, a wrong token gives 401, the right token with a bad body gives 400, and a valid report for an issue with no spec gives 404. That last check also reads Forge storage, so the deployed function and storage work.
 
+## Experiment (addendum D.2), run 2026-12-18
+
+Full write-up and raw logs: `experiment/RESULTS.md` on the `experiment` branch. Two passes over 10 tickets, both arms on `claude-sonnet-5-5`:
+
+- Baseline missed 27 of 40 decisions. Intent missed 3 of 40, all on TB-108, where Find gaps did not ask about the decision.
+- The checker judged all 35 checked decisions `followed` and never blocked. This run does not measure how well it catches violations.
+- Find gaps ran from the app's core `findGaps` through the Claude Code CLI, not from the Jira panel. The spec reached the agent by the copy fallback, not by MCP.
+- Checker eval, `line` mode, `qwen3.5:4b`: accuracy 0.53 on test (n=60) and 0.58 on val (n=40), catching 25% and 50% of violations.
+- Practice questions (D.1): 77% good against the 80% target. The marked decision was asked on 7 of 10 open tickets (target met). FS-11, a complete ticket, still got 3 questions.
+
 ## Needs a person (in order)
 
 1. **Jira project and ticket.** The spec expects a project with key `INT` and at least one ticket on the site. Create them if the demo data has none.

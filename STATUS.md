@@ -1,6 +1,8 @@
 # Status
 
-Updated 2026-12-17.
+Updated 2026-12-18.
+
+**Deployed 2026-12-18:** commit `9122638` (the phase 6 build, `d1afec0`, plus `.claude/settings.json`) is deployed to development and production, and both installs on `one-atlas-ywfp.atlassian.net` are at the latest version. Before deploying: `npm run typecheck` was clean, vitest 312/312 and pytest 182/182 passed, and `forge lint` found no issues. After deploying, both web triggers still give 401 for a wrong token and 404 for an issue with no spec. Nobody has clicked through the UI yet.
 
 Intent is registered, deployed and installed in both **development** and **production** on `https://one-atlas-ywfp.atlassian.net` (a demo site that expires 2027-03-12). The app id is `ari:cloud:ecosystem::app/d0c666bf-b0cf-4669-82c3-73c5f9a2793b`, in the Developer Space "Intent". Both environments have their own encrypted `INTENT_TOKEN` and web trigger URL. Nobody has clicked through the UI yet: that needs a person in a browser.
 
@@ -33,12 +35,8 @@ Built on 2026-12-16 at the team lead's request, before the December 18 freeze, a
 
 - `manifest.yml` has a `rovo:agent` module `intent-agent` named **Intent**, with actions `get-spec` and `propose-rule` (not `save-context`, see DECISIONS 19). Its prompt explains specs and rules, treats ticket text as data, and says it cannot approve, edit or disable rules. It has no action that could.
 - `skills/intent/SKILL.md` is an open-source Agent Skill matching the installer's `CLAUDE.md` block. README links it under "Agent skill".
-- Checked: `npm run typecheck` passes. The manifest passes the offline Forge validator apart from the known `app.rovo` schema gap (DECISIONS 21). `forge lint` itself needs a login and was not run.
-- **Not deployed.** A person must, after merging:
-  1. `forge lint`
-  2. `forge deploy --non-interactive -e development`, then `forge install --upgrade --non-interactive --site "$FORGE_SITE" --product jira -e development`
-  3. `forge deploy --non-interactive -e production`, then `forge install --upgrade --non-interactive --site "$FORGE_SITE" --product jira -e production`
-  4. In Rovo chat on the site, open the **Intent** agent. Ask "What was decided for INT-n?" for an issue with a spec (it should list the decisions exactly), for one without (it should say to build one in the panel), and ask it to propose a lasting convention (a proposed rule appears on the Intent rules page). Ask it to approve that rule: it must refuse.
+- Checked: `npm run typecheck` passes, and `forge lint` reports no issues (run 2026-12-18).
+- **Deployed** to development and production on 2026-12-18 (see the top of this file). Still to check by hand: in Rovo chat on the site, open the **Intent** agent. Ask "What was decided for INT-n?" for an issue with a spec (it should list the decisions exactly), for one without (it should say to build one in the panel), and ask it to propose a lasting convention (a proposed rule appears on the Intent rules page). Ask it to approve that rule: it must refuse.
 
 ## Checker modes (2026-12-17)
 

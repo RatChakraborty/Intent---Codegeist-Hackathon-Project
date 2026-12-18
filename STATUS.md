@@ -1,6 +1,8 @@
 # Status
 
-Updated 2026-12-17.
+Updated 2026-12-17 (late).
+
+**Submission prep:** `submission/CLICKTHROUGH.md` (ordered click-through for every human step, including the phase 6 deploy), `submission/DEVPOST.md` (form draft) and `submission/VIDEO_SCRIPT.md` (4-minute script with the val numbers slide). `origin/main` now equals `phase-6-rovo-skill` (`d1afec0`), but the deployed app is still the phase 0-5 build.
 
 Intent is registered, deployed and installed in both **development** and **production** on `https://one-atlas-ywfp.atlassian.net` (a demo site that expires 2027-03-12). The app id is `ari:cloud:ecosystem::app/d0c666bf-b0cf-4669-82c3-73c5f9a2793b`, in the Developer Space "Intent". Both environments have their own encrypted `INTENT_TOKEN` and web trigger URL. Nobody has clicked through the UI yet: that needs a person in a browser.
 
@@ -42,13 +44,13 @@ Built on 2026-12-16 at the team lead's request, before the December 18 freeze, a
 
 ## Checker modes (2026-12-17)
 
-After a local-model pilot showed too many false "violated" answers, the checker asks for a numbered diff line instead of free-text evidence (`mode: line`, the default). `line_reason`, `agree` and `legacy` are also available (DECISIONS 25 to 27). Checked on hand-written scratch repositories with a stand-in Ollama: numbering of modified, deleted and untracked files, the +/- guard, the legacy fallback, all four modes, the Ollama version warning, Ollama down, and `run_eval.py --mode` for each mode. **Not yet measured on real models:** a person runs the val comparison, for example `python3 eval/run_eval.py --split val --mode line` and `--mode legacy`, and picks the default.
+After a local-model pilot showed too many false "violated" answers, the checker asks for a numbered diff line instead of free-text evidence (`mode: line`, the default). `line_reason`, `agree` and `legacy` are also available (DECISIONS 25 to 27). Checked on hand-written scratch repositories with a stand-in Ollama: numbering of modified, deleted and untracked files, the +/- guard, the legacy fallback, all four modes, the Ollama version warning, Ollama down, and `run_eval.py --mode` for each mode. **Measured on val (n=40, `~/intent/valcmp/eval/out`, `eval/score.py` metrics):** qwen3.5:4b line 0.53 acc / 50% caught / 19% false flags / 5.4 s; line_reason 0.53 / 56% / 31% / 8.7 s; agree 0.48 / 44% / 13% / 14.9 s; legacy 0.45 / 31% / 6% (62% unsure) / 10.1 s; qwen3:8b line 0.48 / 25% / 13% / 10.7 s. `line` stays the default unless the team prefers fewer false flags (legacy). A person picks it.
 
 ## Supplied tests
 
 The test session's `tests` branch is merged into `phase-6-rovo-skill` (2026-12-17).
 
-- `npm test` (vitest): 312 of 312 pass.
+- `npm test` (vitest): 312 of 312 pass (rerun 2026-12-17 late: still 312/312, typecheck clean, pytest 182/182).
 - `python3 -m pytest tests -q`: 182 of 182 pass, after two checker fixes: empty Stop hook input no longer blocks (DECISIONS 23), and verdicts are matched exactly (DECISIONS 24). Both still pass (312 and 182) after the checker modes change on 2026-12-17, with `npm run typecheck` clean.
 
 ## Secrets

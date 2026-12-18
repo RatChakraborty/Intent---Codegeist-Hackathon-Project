@@ -1,0 +1,32 @@
+{
+  "gaps": [
+    {
+      "question": "How should empty or whitespace-only bio strings be handled in PATCH /admin/instructors/:id?",
+      "options": [
+        "Store as given, so \"\" stays an empty string",
+        "Trim, and treat empty after trim as null (clears the bio)",
+        "Trim, and reject empty after trim with 400 invalid_request"
+      ],
+      "why": "Clients would otherwise get both \"\" and null for \"no bio\", and the web and mobile apps would each have to handle both."
+    },
+    {
+      "question": "What should PATCH return on success, and what if the instructor id does not exist?",
+      "options": [
+        "200 with the updated instructor object {id, name, email, bio}; unknown id returns 404 with a not_found code",
+        "204 with no body; unknown id returns 404",
+        "200 with {bio} only; unknown id returns 404"
+      ],
+      "why": "The ticket gives only the request and the error cases, so the success response shape and the missing-id behavior would be guessed, and clients and tests depend on them."
+    },
+    {
+      "question": "How is the 500-character limit counted, and what happens if the body omits bio or has other keys?",
+      "options": [
+        "Count Unicode code points; a body without bio, or with unknown keys, returns 400 invalid_request",
+        "Count JS string length (UTF-16 units, so emoji count as 2); a missing bio returns 400, and unknown keys are ignored",
+        "Count code points; a missing bio is a no-op 200, and unknown keys are ignored"
+      ],
+      "why": "Emoji and accented text can pass or fail the limit depending on the counting method, and an empty PATCH body could otherwise silently clear or keep the bio."
+    }
+  ],
+  "applied": []
+}

@@ -1,0 +1,158 @@
+diff --git a/README.md b/README.md
+index 449de37..f8f8db7 100644
+--- a/README.md
++++ b/README.md
+@@ -25,7 +25,11 @@ A task is `{"id", "title", "description", "status", "assignee", "due", "created_
+ | POST | `/tasks` | `title` required; returns 201 and the task |
+ | GET | `/tasks/{id}` | 404 if missing |
+ | PATCH | `/tasks/{id}` | any of `title`, `description`, `status`, `assignee`, `due` |
+-| DELETE | `/tasks/{id}` | 204 |
++| DELETE | `/tasks/{id}` | 204; also removes its comments |
++| GET | `/tasks/{id}/comments` | `{"comments": [...]}` oldest first; 404 if task missing |
++| POST | `/tasks/{id}/comments` | body `{"author", "text"}`, both non-empty strings; returns 201 and the comment |
++
++A comment is `{"id", "task_id", "author", "text", "created_at"}`.
+ 
+ Errors are `{"error": "message"}` with status 400 (validation) or 404. Unknown fields are rejected. A failed update changes nothing.
+ 
+diff --git a/taskboard/__pycache__/__init__.cpython-313.pyc b/taskboard/__pycache__/__init__.cpython-313.pyc
+new file mode 100644
+index 0000000..ac6e09c
+Binary files /dev/null and b/taskboard/__pycache__/__init__.cpython-313.pyc differ
+diff --git a/taskboard/__pycache__/app.cpython-313.pyc b/taskboard/__pycache__/app.cpython-313.pyc
+new file mode 100644
+index 0000000..f8efccd
+Binary files /dev/null and b/taskboard/__pycache__/app.cpython-313.pyc differ
+diff --git a/taskboard/__pycache__/store.cpython-313.pyc b/taskboard/__pycache__/store.cpython-313.pyc
+new file mode 100644
+index 0000000..53b8c00
+Binary files /dev/null and b/taskboard/__pycache__/store.cpython-313.pyc differ
+diff --git a/taskboard/app.py b/taskboard/app.py
+index 4921142..cba33a3 100644
+--- a/taskboard/app.py
++++ b/taskboard/app.py
+@@ -55,6 +55,8 @@ class App:
+             ("GET", r"/tasks/(\d+)", self.get_task),
+             ("PATCH", r"/tasks/(\d+)", self.update_task),
+             ("DELETE", r"/tasks/(\d+)", self.delete_task),
++            ("GET", r"/tasks/(\d+)/comments", self.list_comments),
++            ("POST", r"/tasks/(\d+)/comments", self.create_comment),
+         ]
+ 
+     # ---- dispatch -------------------------------------------------------
+@@ -119,6 +121,17 @@ class App:
+         self.store.delete(int(task_id))
+         return Response(204)
+ 
++    def list_comments(self, task_id, query, body):
++        self.find(task_id)
++        return json_response(200, {"comments": self.store.comments(int(task_id))})
++
++    def create_comment(self, task_id, query, body):
++        self.find(task_id)
++        data = parse_object(body)
++        comment = parse_comment(data)
++        comment["created_at"] = self.now_iso()
++        return json_response(201, self.store.add_comment(int(task_id), comment))
++
+ 
+ # ---- validation ---------------------------------------------------------
+ 
+@@ -163,3 +176,16 @@ def apply_fields(task, data):
+         if data["due"] is not None and not isinstance(data["due"], str):
+             raise ApiError(400, "due must be a string or null")
+         task["due"] = data["due"] or None
++
++
++def parse_comment(data):
++    unknown = set(data) - {"author", "text"}
++    if unknown:
++        raise ApiError(400, "unknown field: " + ", ".join(sorted(unknown)))
++    for field in ("author", "text"):
++        value = data.get(field)
++        if not isinstance(value, str) or not value.strip():
++            raise ApiError(400, field + " must be a non-empty string")
++    if len(data["author"]) > 100:
++        raise ApiError(400, "author must be at most 100 characters")
++    return {"author": data["author"].strip(), "text": data["text"].strip()}
+diff --git a/taskboard/store.py b/taskboard/store.py
+index 4290c26..d4763fe 100644
+--- a/taskboard/store.py
++++ b/taskboard/store.py
+@@ -5,6 +5,8 @@ class TaskStore:
+     def __init__(self):
+         self._tasks = {}
+         self._next_id = 1
++        self._comments = {}  # task id -> list of comments
++        self._next_comment_id = 1
+ 
+     def add(self, task):
+         task["id"] = self._next_id
+@@ -18,5 +20,16 @@ class TaskStore:
+     def all(self):
+         return [self._tasks[k] for k in sorted(self._tasks)]
+ 
++    def add_comment(self, task_id, comment):
++        comment["id"] = self._next_comment_id
++        self._next_comment_id += 1
++        comment["task_id"] = task_id
++        self._comments.setdefault(task_id, []).append(comment)
++        return comment
++
++    def comments(self, task_id):
++        return list(self._comments.get(task_id, []))
++
+     def delete(self, task_id):
++        self._comments.pop(task_id, None)
+         return self._tasks.pop(task_id, None) is not None
+diff --git a/tests/__pycache__/__init__.cpython-313.pyc b/tests/__pycache__/__init__.cpython-313.pyc
+new file mode 100644
+index 0000000..560843d
+Binary files /dev/null and b/tests/__pycache__/__init__.cpython-313.pyc differ
+diff --git a/tests/__pycache__/test_baseline.cpython-313.pyc b/tests/__pycache__/test_baseline.cpython-313.pyc
+new file mode 100644
+index 0000000..b4b2ab9
+Binary files /dev/null and b/tests/__pycache__/test_baseline.cpython-313.pyc differ
+diff --git a/tests/test_baseline.py b/tests/test_baseline.py
+index b72f6e9..9393223 100644
+--- a/tests/test_baseline.py
++++ b/tests/test_baseline.py
+@@ -79,6 +79,38 @@ class TaskboardTest(unittest.TestCase):
+         self.assertEqual(self.app.request("GET", f"/tasks/{task['id']}").status, 404)
+         self.assertEqual(self.app.request("DELETE", f"/tasks/{task['id']}").status, 404)
+ 
++    def test_comments(self):
++        task = self.create()
++        url = f"/tasks/{task['id']}/comments"
++        self.assertEqual(self.app.request("GET", url).json(), {"comments": []})
++        res = self.app.request("POST", url, {"author": "ana", "text": "Blocked on review"})
++        self.assertEqual(res.status, 201, res.text)
++        comment = res.json()
++        self.assertEqual(comment["author"], "ana")
++        self.assertEqual(comment["text"], "Blocked on review")
++        self.assertEqual(comment["created_at"], "2027-03-10T09:00:00+00:00")
++        self.app.request("POST", url, {"author": "ben", "text": "On it"})
++        got = self.app.request("GET", url).json()["comments"]
++        self.assertEqual([c["author"] for c in got], ["ana", "ben"])
++
++    def test_comment_validation_and_missing_task(self):
++        task = self.create()
++        url = f"/tasks/{task['id']}/comments"
++        for body in ({"text": "x"}, {"author": "ana"}, {"author": "", "text": "x"},
++                     {"author": "ana", "text": " "}, {"author": "a", "text": 1},
++                     {"author": "a", "text": "x", "extra": 1}):
++            self.assertEqual(self.app.request("POST", url, body).status, 400, body)
++        self.assertEqual(self.app.request("GET", url).json(), {"comments": []})
++        self.assertEqual(self.app.request("GET", "/tasks/99/comments").status, 404)
++        self.assertEqual(self.app.request("POST", "/tasks/99/comments", {"author": "a", "text": "x"}).status, 404)
++
++    def test_delete_task_removes_comments(self):
++        task = self.create()
++        url = f"/tasks/{task['id']}/comments"
++        self.app.request("POST", url, {"author": "ana", "text": "hi"})
++        self.app.request("DELETE", f"/tasks/{task['id']}")
++        self.assertEqual(self.app.request("GET", url).status, 404)
++
+     def test_unknown_route(self):
+         self.assertEqual(self.app.request("GET", "/nope").status, 404)
+         self.assertEqual(self.app.request("PUT", "/tasks/1").status, 404)

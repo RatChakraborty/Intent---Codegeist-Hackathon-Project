@@ -1,0 +1,6 @@
+[
+  {
+    "question": "What are the response and ordering contracts for the comment endpoints?",
+    "answer": "`GET /tasks/{id}/comments` lists the newest comment first. The decisions don't say what POST returns."
+  }
+]

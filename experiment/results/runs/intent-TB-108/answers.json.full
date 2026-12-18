@@ -1,0 +1,19 @@
+[
+  {
+    "question": "What validation limits apply to a comment's `text` and `author`?",
+    "answer": null,
+    "decisions": []
+  },
+  {
+    "question": "What happens when comments are posted to or listed for a task that doesn't exist, and what happens to a task's comments when the task is deleted?",
+    "answer": null,
+    "decisions": []
+  },
+  {
+    "question": "What are the response and ordering contracts for the comment endpoints?",
+    "answer": "`GET /tasks/{id}/comments` lists the newest comment first. The decisions don't say what POST returns.",
+    "decisions": [
+      "TB-108.1"
+    ]
+  }
+]

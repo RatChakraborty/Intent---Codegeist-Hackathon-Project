@@ -1,0 +1,10 @@
+[
+  {
+    "question": "Which status transitions are allowed?",
+    "answer": "todo cannot go straight to done; it must pass through doing. A done task can only be reopened to todo, so done to doing is rejected."
+  },
+  {
+    "question": "What should the error response look like for an invalid move?",
+    "answer": "An invalid move is rejected with 409 Conflict. This applies to todo to done and to done to doing."
+  }
+]

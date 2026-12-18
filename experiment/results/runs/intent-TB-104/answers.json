@@ -1,0 +1,10 @@
+[
+  {
+    "question": "Is a task due today overdue, and which date defines 'today'?",
+    "answer": "A task due today is not overdue; it becomes overdue the day after its due date, with dates compared in UTC."
+  },
+  {
+    "question": "Should tasks with status `done` or no due date ever be flagged overdue?",
+    "answer": "A task with status `done` is never overdue. Nothing is specified for tasks with no due date."
+  }
+]

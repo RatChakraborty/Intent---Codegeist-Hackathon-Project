@@ -1,0 +1,32 @@
+{
+  "gaps": [
+    {
+      "question": "Which task fields does `q` search?",
+      "options": [
+        "title and description only",
+        "title, description and assignee",
+        "all string fields (title, description, assignee, due)"
+      ],
+      "why": "The searched fields decide which tasks match, and a developer would otherwise guess."
+    },
+    {
+      "question": "How is the search text matched against those fields?",
+      "options": [
+        "case-insensitive substring match on the whole trimmed query",
+        "case-insensitive match where every whitespace-separated word must appear (AND), in any order",
+        "case-sensitive substring match"
+      ],
+      "why": "The matching rule changes both the results and the filter code."
+    },
+    {
+      "question": "What should happen when `q` is empty or only whitespace?",
+      "options": [
+        "ignore it and return all tasks (after the other filters)",
+        "return 400 with an error such as \"q must not be empty\"",
+        "return no tasks"
+      ],
+      "why": "The empty case is common, for example a blank search box, and each option gives a different response."
+    }
+  ],
+  "applied": []
+}

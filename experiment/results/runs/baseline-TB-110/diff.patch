@@ -1,0 +1,112 @@
+diff --git a/README.md b/README.md
+index 449de37..26702c5 100644
+--- a/README.md
++++ b/README.md
+@@ -27,7 +27,7 @@ A task is `{"id", "title", "description", "status", "assignee", "due", "created_
+ | PATCH | `/tasks/{id}` | any of `title`, `description`, `status`, `assignee`, `due` |
+ | DELETE | `/tasks/{id}` | 204 |
+ 
+-Errors are `{"error": "message"}` with status 400 (validation) or 404. Unknown fields are rejected. A failed update changes nothing.
++Errors are `{"error": "message"}` with status 400 (validation), 404, or 409 (work-in-progress limit: an assignee can have at most 3 tasks in `doing`; unassigned tasks aren't limited). Unknown fields are rejected. A failed update changes nothing.
+ 
+ ## Layout
+ 
+diff --git a/taskboard/__pycache__/__init__.cpython-313.pyc b/taskboard/__pycache__/__init__.cpython-313.pyc
+new file mode 100644
+index 0000000..6633f72
+Binary files /dev/null and b/taskboard/__pycache__/__init__.cpython-313.pyc differ
+diff --git a/taskboard/__pycache__/app.cpython-313.pyc b/taskboard/__pycache__/app.cpython-313.pyc
+new file mode 100644
+index 0000000..6c63981
+Binary files /dev/null and b/taskboard/__pycache__/app.cpython-313.pyc differ
+diff --git a/taskboard/__pycache__/store.cpython-313.pyc b/taskboard/__pycache__/store.cpython-313.pyc
+new file mode 100644
+index 0000000..8a254c6
+Binary files /dev/null and b/taskboard/__pycache__/store.cpython-313.pyc differ
+diff --git a/taskboard/app.py b/taskboard/app.py
+index 4921142..ccbc5f7 100644
+--- a/taskboard/app.py
++++ b/taskboard/app.py
+@@ -12,7 +12,8 @@ from urllib.parse import parse_qs, urlsplit
+ from .store import TaskStore
+ 
+ STATUSES = ("todo", "doing", "done")
+-EDITABLE = ("title", "description", "status", "assignee", "due")
++WIP_LIMIT = 3
++EDITABLE =("title", "description", "status", "assignee", "due")
+ 
+ 
+ class Response:
+@@ -80,6 +81,23 @@ class App:
+             raise ApiError(404, "task not found")
+         return task
+ 
++    def check_wip_limit(self, candidate):
++        """Reject a task that would put its assignee over WIP_LIMIT in `doing`."""
++        if candidate["status"] != "doing" or candidate["assignee"] is None:
++            return
++        others = [
++            t for t in self.store.all()
++            if t["status"] == "doing"
++            and t["assignee"] == candidate["assignee"]
++            and t.get("id") != candidate.get("id")
++        ]
++        if len(others) >= WIP_LIMIT:
++            raise ApiError(
++                409,
++                f"work-in-progress limit reached: {candidate['assignee']} already has "
++                f"{WIP_LIMIT} tasks in doing",
++            )
++
+     # ---- handlers -------------------------------------------------------
+ 
+     def health(self, query, body):
+@@ -99,6 +117,7 @@ class App:
+             raise ApiError(400, "title is required")
+         task = {"title": "", "description": "", "status": "todo", "assignee": None, "due": None}
+         apply_fields(task, data)
++        self.check_wip_limit(task)
+         task["created_at"] = task["updated_at"] = self.now_iso()
+         return json_response(201, self.store.add(task))
+ 
+@@ -110,6 +129,7 @@ class App:
+         data = parse_object(body)
+         candidate = dict(task)
+         apply_fields(candidate, data)
++        self.check_wip_limit(candidate)
+         candidate["updated_at"] = self.now_iso()
+         task.update(candidate)
+         return json_response(200, task)
+diff --git a/tests/__pycache__/__init__.cpython-313.pyc b/tests/__pycache__/__init__.cpython-313.pyc
+new file mode 100644
+index 0000000..1b63fa4
+Binary files /dev/null and b/tests/__pycache__/__init__.cpython-313.pyc differ
+diff --git a/tests/__pycache__/test_baseline.cpython-313.pyc b/tests/__pycache__/test_baseline.cpython-313.pyc
+new file mode 100644
+index 0000000..f9b23ca
+Binary files /dev/null and b/tests/__pycache__/test_baseline.cpython-313.pyc differ
+diff --git a/tests/test_baseline.py b/tests/test_baseline.py
+index b72f6e9..96b1bac 100644
+--- a/tests/test_baseline.py
++++ b/tests/test_baseline.py
+@@ -83,6 +83,20 @@ class TaskboardTest(unittest.TestCase):
+         self.assertEqual(self.app.request("GET", "/nope").status, 404)
+         self.assertEqual(self.app.request("PUT", "/tasks/1").status, 404)
+ 
++    def test_wip_limit(self):
++        for i in range(3):
++            self.create(title=f"d{i}", assignee="ana", status="doing")
++        res = self.app.request("POST", "/tasks", {"title": "x", "assignee": "ana", "status": "doing"})
++        self.assertEqual(res.status, 409)
++        todo = self.create(title="t", assignee="ana")
++        res = self.app.request("PATCH", f"/tasks/{todo['id']}", {"status": "doing"})
++        self.assertEqual(res.status, 409)
++        self.assertEqual(self.app.request("GET", f"/tasks/{todo['id']}").json()["status"], "todo")
++        # other people and editing an existing doing task are unaffected
++        self.create(title="b", assignee="ben", status="doing")
++        res = self.app.request("PATCH", "/tasks/1", {"title": "renamed"})
++        self.assertEqual(res.status, 200)
++
+ 
+ if __name__ == "__main__":
+     unittest.main()

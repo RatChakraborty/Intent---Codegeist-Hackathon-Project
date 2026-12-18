@@ -1,0 +1,18 @@
+{
+  "issueKey": "TB-110",
+  "specCreatedAt": "2026-12-18T21:10:48Z",
+  "model": "qwen3.5:4b",
+  "checkedAt": "2026-12-18T21:12:49Z",
+  "results": [
+    {
+      "id": "a1",
+      "verdict": "followed",
+      "evidence": "self.assertEqual(self.make(\"doing\").status, 409)"
+    },
+    {
+      "id": "a2",
+      "verdict": "followed",
+      "evidence": "A person can have at most 3 tasks in `doing`; moving a task into `doing` (create or update, including reassigning a `doing` task) beyond that, or without an assignee, is rejected with 409."
+    }
+  ]
+}

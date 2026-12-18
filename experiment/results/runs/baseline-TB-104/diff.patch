@@ -1,0 +1,126 @@
+diff --git a/README.md b/README.md
+index 449de37..a382ae7 100644
+--- a/README.md
++++ b/README.md
+@@ -16,7 +16,7 @@ python3 -m unittest discover -s tests -t .
+ 
+ ## API
+ 
+-A task is `{"id", "title", "description", "status", "assignee", "due", "created_at", "updated_at"}`. `status` is `todo`, `doing` or `done`. `assignee` and `due` are strings or `null`. Timestamps are UTC ISO 8601.
++A task is `{"id", "title", "description", "status", "assignee", "due", "created_at", "updated_at", "overdue"}`. `status` is `todo`, `doing` or `done`. `assignee` and `due` are strings or `null`. Timestamps are UTC ISO 8601. `overdue` is a computed boolean: true when `due` (`YYYY-MM-DD`) is before today's UTC date and the status isn't `done`; false otherwise, including for a missing or unparseable `due`.
+ 
+ | Method | Path | Notes |
+ | --- | --- | --- |
+diff --git a/taskboard/__pycache__/__init__.cpython-313.pyc b/taskboard/__pycache__/__init__.cpython-313.pyc
+new file mode 100644
+index 0000000..762b473
+Binary files /dev/null and b/taskboard/__pycache__/__init__.cpython-313.pyc differ
+diff --git a/taskboard/__pycache__/app.cpython-313.pyc b/taskboard/__pycache__/app.cpython-313.pyc
+new file mode 100644
+index 0000000..9cf4786
+Binary files /dev/null and b/taskboard/__pycache__/app.cpython-313.pyc differ
+diff --git a/taskboard/__pycache__/store.cpython-313.pyc b/taskboard/__pycache__/store.cpython-313.pyc
+new file mode 100644
+index 0000000..11d3898
+Binary files /dev/null and b/taskboard/__pycache__/store.cpython-313.pyc differ
+diff --git a/taskboard/app.py b/taskboard/app.py
+index 4921142..af7580b 100644
+--- a/taskboard/app.py
++++ b/taskboard/app.py
+@@ -6,7 +6,7 @@ server.py and the tests both go through it, so no sockets are needed in tests.
+ 
+ import json
+ import re
+-from datetime import datetime, timezone
++from datetime import date, datetime, timezone
+ from urllib.parse import parse_qs, urlsplit
+ 
+ from .store import TaskStore
+@@ -74,6 +74,19 @@ class App:
+     def now_iso(self):
+         return self.clock().isoformat(timespec="seconds")
+ 
++    def is_overdue(self, task):
++        """Due date is before today (UTC, per the clock) and the task isn't done."""
++        due = task["due"]
++        if not due or task["status"] == "done":
++            return False
++        try:
++            return date.fromisoformat(due) < self.clock().date()
++        except ValueError:
++            return False  # legacy/unparseable due strings are never flagged
++
++    def view(self, task):
++        return {**task, "overdue": self.is_overdue(task)}
++
+     def find(self, task_id):
+         task = self.store.get(int(task_id))
+         if task is None:
+@@ -91,7 +104,7 @@ class App:
+             tasks = [t for t in tasks if t["status"] == query["status"]]
+         if "assignee" in query:
+             tasks = [t for t in tasks if t["assignee"] == query["assignee"]]
+-        return json_response(200, {"tasks": tasks})
++        return json_response(200, {"tasks": [self.view(t) for t in tasks]})
+ 
+     def create_task(self, query, body):
+         data = parse_object(body)
+@@ -100,10 +113,10 @@ class App:
+         task = {"title": "", "description": "", "status": "todo", "assignee": None, "due": None}
+         apply_fields(task, data)
+         task["created_at"] = task["updated_at"] = self.now_iso()
+-        return json_response(201, self.store.add(task))
++        return json_response(201, self.view(self.store.add(task)))
+ 
+     def get_task(self, task_id, query, body):
+-        return json_response(200, self.find(task_id))
++        return json_response(200, self.view(self.find(task_id)))
+ 
+     def update_task(self, task_id, query, body):
+         task = self.find(task_id)
+@@ -112,7 +125,7 @@ class App:
+         apply_fields(candidate, data)
+         candidate["updated_at"] = self.now_iso()
+         task.update(candidate)
+-        return json_response(200, task)
++        return json_response(200, self.view(task))
+ 
+     def delete_task(self, task_id, query, body):
+         self.find(task_id)
+diff --git a/tests/__pycache__/__init__.cpython-313.pyc b/tests/__pycache__/__init__.cpython-313.pyc
+new file mode 100644
+index 0000000..2850c5c
+Binary files /dev/null and b/tests/__pycache__/__init__.cpython-313.pyc differ
+diff --git a/tests/__pycache__/test_baseline.cpython-313.pyc b/tests/__pycache__/test_baseline.cpython-313.pyc
+new file mode 100644
+index 0000000..a243c55
+Binary files /dev/null and b/tests/__pycache__/test_baseline.cpython-313.pyc differ
+diff --git a/tests/test_baseline.py b/tests/test_baseline.py
+index b72f6e9..93c72e4 100644
+--- a/tests/test_baseline.py
++++ b/tests/test_baseline.py
+@@ -73,6 +73,24 @@ class TaskboardTest(unittest.TestCase):
+         self.assertEqual(res.status, 400)
+         self.assertIsNone(self.app.request("GET", f"/tasks/{task['id']}").json()["assignee"])
+ 
++    def test_overdue(self):
++        # fixed clock is 2027-03-10
++        cases = [("2027-03-09", "todo", True), ("2027-03-10", "todo", False),
++                 ("2027-03-11", "todo", False), (None, "todo", False),
++                 ("2027-03-09", "done", False), ("garbage", "todo", False)]
++        for due, status, expected in cases:
++            task = self.create(due=due, status=status)
++            self.assertIs(task["overdue"], expected, (due, status))
++            got = self.app.request("GET", f"/tasks/{task['id']}").json()
++            self.assertIs(got["overdue"], expected)
++        listed = self.app.request("GET", "/tasks").json()["tasks"]
++        self.assertEqual([t["overdue"] for t in listed], [c[2] for c in cases])
++        task = self.create(due="2027-03-01")
++        res = self.app.request("PATCH", f"/tasks/{task['id']}", {"due": "2027-04-01"})
++        self.assertIs(res.json()["overdue"], False)
++        res = self.app.request("PATCH", f"/tasks/{task['id']}", {"due": "2027-03-01"})
++        self.assertIs(res.json()["overdue"], True)
++
+     def test_delete(self):
+         task = self.create()
+         self.assertEqual(self.app.request("DELETE", f"/tasks/{task['id']}").status, 204)

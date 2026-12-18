@@ -1,0 +1,18 @@
+{
+  "issueKey": "TB-102",
+  "specCreatedAt": "2026-12-18T20:58:27Z",
+  "model": "qwen3.5:4b",
+  "checkedAt": "2026-12-18T21:00:09Z",
+  "results": [
+    {
+      "id": "a1",
+      "verdict": "followed",
+      "evidence": "| GET | `/tasks` | `{\"tasks\": [...]}` in id order; optional `status`, `assignee` and `q` filters (`q`: case-insensitive, every word must appear in the title or description, any order) |"
+    },
+    {
+      "id": "a2",
+      "verdict": "followed",
+      "evidence": "| GET | `/tasks` | `{\"tasks\": [...]}` in id order; optional `status`, `assignee` and `q` filters (`q`: case-insensitive, every word must appear in the title or description, any order) |"
+    }
+  ]
+}

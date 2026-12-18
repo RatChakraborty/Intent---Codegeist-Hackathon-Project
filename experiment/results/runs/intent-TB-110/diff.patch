@@ -1,0 +1,107 @@
+diff --git a/README.md b/README.md
+index 449de37..eb7e649 100644
+--- a/README.md
++++ b/README.md
+@@ -35,3 +35,5 @@ Errors are `{"error": "message"}` with status 400 (validation) or 404. Unknown f
+ - `taskboard/store.py`: in-memory storage (data is lost on restart).
+ - `taskboard/server.py`: `http.server` wrapper.
+ - `tests/test_baseline.py`: baseline tests.
++
++Work-in-progress limit: a person can have at most 3 tasks in `doing`. Moving a task into `doing` (`POST /tasks` or `PATCH /tasks/{id}`) when the assignee already has 3, or when the task has no assignee, is rejected with `409 Conflict`.
+diff --git a/taskboard/__pycache__/__init__.cpython-313.pyc b/taskboard/__pycache__/__init__.cpython-313.pyc
+new file mode 100644
+index 0000000..fe3bfc1
+Binary files /dev/null and b/taskboard/__pycache__/__init__.cpython-313.pyc differ
+diff --git a/taskboard/__pycache__/app.cpython-313.pyc b/taskboard/__pycache__/app.cpython-313.pyc
+new file mode 100644
+index 0000000..6a07c62
+Binary files /dev/null and b/taskboard/__pycache__/app.cpython-313.pyc differ
+diff --git a/taskboard/__pycache__/store.cpython-313.pyc b/taskboard/__pycache__/store.cpython-313.pyc
+new file mode 100644
+index 0000000..a891d19
+Binary files /dev/null and b/taskboard/__pycache__/store.cpython-313.pyc differ
+diff --git a/taskboard/app.py b/taskboard/app.py
+index 4921142..d5d7887 100644
+--- a/taskboard/app.py
++++ b/taskboard/app.py
+@@ -12,6 +12,7 @@ from urllib.parse import parse_qs, urlsplit
+ from .store import TaskStore
+ 
+ STATUSES = ("todo", "doing", "done")
++WIP_LIMIT = 3
+ EDITABLE = ("title", "description", "status", "assignee", "due")
+ 
+ 
+@@ -80,6 +81,23 @@ class App:
+             raise ApiError(404, "task not found")
+         return task
+ 
++    def check_wip(self, candidate, previous):
++        """Reject moving a task into `doing` when unassigned or over the WIP limit."""
++        if candidate["status"] != "doing":
++            return
++        if previous is not None and previous["status"] == "doing" and previous["assignee"] == candidate["assignee"]:
++            return  # not a move into doing
++        assignee = candidate["assignee"]
++        if assignee is None:
++            raise ApiError(409, "a task must be assigned before it can be in doing")
++        count = sum(
++            1
++            for t in self.store.all()
++            if t["status"] == "doing" and t["assignee"] == assignee and t is not previous
++        )
++        if count >= WIP_LIMIT:
++            raise ApiError(409, f"work in progress limit of {WIP_LIMIT} reached for {assignee}")
++
+     # ---- handlers -------------------------------------------------------
+ 
+     def health(self, query, body):
+@@ -99,6 +117,7 @@ class App:
+             raise ApiError(400, "title is required")
+         task = {"title": "", "description": "", "status": "todo", "assignee": None, "due": None}
+         apply_fields(task, data)
++        self.check_wip(task, None)
+         task["created_at"] = task["updated_at"] = self.now_iso()
+         return json_response(201, self.store.add(task))
+ 
+@@ -110,6 +129,7 @@ class App:
+         data = parse_object(body)
+         candidate = dict(task)
+         apply_fields(candidate, data)
++        self.check_wip(candidate, task)
+         candidate["updated_at"] = self.now_iso()
+         task.update(candidate)
+         return json_response(200, task)
+diff --git a/tests/__pycache__/__init__.cpython-313.pyc b/tests/__pycache__/__init__.cpython-313.pyc
+new file mode 100644
+index 0000000..bbf96bb
+Binary files /dev/null and b/tests/__pycache__/__init__.cpython-313.pyc differ
+diff --git a/tests/__pycache__/test_baseline.cpython-313.pyc b/tests/__pycache__/test_baseline.cpython-313.pyc
+new file mode 100644
+index 0000000..f6a7fc1
+Binary files /dev/null and b/tests/__pycache__/test_baseline.cpython-313.pyc differ
+diff --git a/tests/test_baseline.py b/tests/test_baseline.py
+index b72f6e9..7e7c7a4 100644
+--- a/tests/test_baseline.py
++++ b/tests/test_baseline.py
+@@ -83,6 +83,20 @@ class TaskboardTest(unittest.TestCase):
+         self.assertEqual(self.app.request("GET", "/nope").status, 404)
+         self.assertEqual(self.app.request("PUT", "/tasks/1").status, 404)
+ 
++    def test_wip_limit(self):
++        for i in range(3):
++            self.create(title=str(i), assignee="ana", status="doing")
++        res = self.app.request("POST", "/tasks", {"title": "x", "assignee": "ana", "status": "doing"})
++        self.assertEqual(res.status, 409)
++        other = self.create(title="y", assignee="ana")
++        res = self.app.request("PATCH", f"/tasks/{other['id']}", {"status": "doing"})
++        self.assertEqual(res.status, 409)
++        self.create(title="z", assignee="ben", status="doing")
++
++    def test_doing_requires_assignee(self):
++        res = self.app.request("POST", "/tasks", {"title": "x", "status": "doing"})
++        self.assertEqual(res.status, 409)
++
+ 
+ if __name__ == "__main__":
+     unittest.main()

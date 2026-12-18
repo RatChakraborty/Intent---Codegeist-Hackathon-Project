@@ -1,0 +1,32 @@
+{
+  "gaps": [
+    {
+      "question": "Who may rate a session: what counts as having 'taken' the class?",
+      "options": [
+        "Only bookings with status 'attended' (checked in)",
+        "Any non-cancelled booking once the session has started or ended",
+        "Any booked member after the session ends, even if not checked in"
+      ],
+      "why": "This decides the eligibility check and the error returned, and it stops people rating classes they never attended."
+    },
+    {
+      "question": "Can a member rate the same session more than once, or change a rating later?",
+      "options": [
+        "One rating per booking, immutable (409 on repeat)",
+        "One rating per booking, editable with PUT/PATCH and deletable",
+        "Allow a re-rate that overwrites the previous one through the same POST (upsert)"
+      ],
+      "why": "This determines the unique constraint, which endpoints exist and the data model."
+    },
+    {
+      "question": "Is there a time window for submitting a rating after the session ends?",
+      "options": [
+        "No limit",
+        "Limited window such as 7 days after the session ends",
+        "Limited window such as 30 days after the session ends"
+      ],
+      "why": "It decides whether the service needs a time check and a rejection code."
+    }
+  ],
+  "applied": []
+}

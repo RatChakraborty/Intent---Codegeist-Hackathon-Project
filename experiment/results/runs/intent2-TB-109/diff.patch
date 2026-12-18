@@ -1,0 +1,131 @@
+diff --git a/README.md b/README.md
+index 449de37..112002a 100644
+--- a/README.md
++++ b/README.md
+@@ -16,7 +16,7 @@ python3 -m unittest discover -s tests -t .
+ 
+ ## API
+ 
+-A task is `{"id", "title", "description", "status", "assignee", "due", "created_at", "updated_at"}`. `status` is `todo`, `doing` or `done`. `assignee` and `due` are strings or `null`. Timestamps are UTC ISO 8601.
++A task is `{"id", "title", "description", "status", "assignee", "due", "created_at", "updated_at"}`. `status` is `todo`, `doing` or `done`. `assignee` is a string or `null`. `due` is a `YYYY-MM-DD` date or `null`; on create it must not be before today (UTC). Timestamps are UTC ISO 8601.
+ 
+ | Method | Path | Notes |
+ | --- | --- | --- |
+diff --git a/taskboard/__pycache__/__init__.cpython-313.pyc b/taskboard/__pycache__/__init__.cpython-313.pyc
+new file mode 100644
+index 0000000..363e820
+Binary files /dev/null and b/taskboard/__pycache__/__init__.cpython-313.pyc differ
+diff --git a/taskboard/__pycache__/app.cpython-313.pyc b/taskboard/__pycache__/app.cpython-313.pyc
+new file mode 100644
+index 0000000..601712a
+Binary files /dev/null and b/taskboard/__pycache__/app.cpython-313.pyc differ
+diff --git a/taskboard/__pycache__/store.cpython-313.pyc b/taskboard/__pycache__/store.cpython-313.pyc
+new file mode 100644
+index 0000000..37f39de
+Binary files /dev/null and b/taskboard/__pycache__/store.cpython-313.pyc differ
+diff --git a/taskboard/app.py b/taskboard/app.py
+index 4921142..11309ec 100644
+--- a/taskboard/app.py
++++ b/taskboard/app.py
+@@ -6,7 +6,7 @@ server.py and the tests both go through it, so no sockets are needed in tests.
+ 
+ import json
+ import re
+-from datetime import datetime, timezone
++from datetime import date, datetime, timezone
+ from urllib.parse import parse_qs, urlsplit
+ 
+ from .store import TaskStore
+@@ -98,7 +98,7 @@ class App:
+         if "title" not in data:
+             raise ApiError(400, "title is required")
+         task = {"title": "", "description": "", "status": "todo", "assignee": None, "due": None}
+-        apply_fields(task, data)
++        apply_fields(task, data, today=self.clock().astimezone(timezone.utc).date())
+         task["created_at"] = task["updated_at"] = self.now_iso()
+         return json_response(201, self.store.add(task))
+ 
+@@ -136,7 +136,19 @@ def parse_object(body):
+     return body
+ 
+ 
+-def apply_fields(task, data):
++DUE_RE = re.compile(r"\d{4}-\d{2}-\d{2}")
++
++
++def parse_due(value):
++    if not isinstance(value, str) or not DUE_RE.fullmatch(value):
++        raise ApiError(400, "due must be a date in YYYY-MM-DD format or null")
++    try:
++        return date.fromisoformat(value)
++    except ValueError:
++        raise ApiError(400, "due must be a valid calendar date")
++
++
++def apply_fields(task, data, today=None):
+     unknown = set(data) - set(EDITABLE)
+     if unknown:
+         raise ApiError(400, "unknown field: " + ", ".join(sorted(unknown)))
+@@ -160,6 +172,10 @@ def apply_fields(task, data):
+             raise ApiError(400, "assignee must be a string or null")
+         task["assignee"] = data["assignee"] or None
+     if "due" in data:
+-        if data["due"] is not None and not isinstance(data["due"], str):
+-            raise ApiError(400, "due must be a string or null")
+-        task["due"] = data["due"] or None
++        if data["due"] is None:
++            task["due"] = None
++        else:
++            due = parse_due(data["due"])
++            if today is not None and due < today:
++                raise ApiError(400, "due must not be in the past")
++            task["due"] = data["due"]
+diff --git a/tests/__pycache__/__init__.cpython-313.pyc b/tests/__pycache__/__init__.cpython-313.pyc
+new file mode 100644
+index 0000000..4b16451
+Binary files /dev/null and b/tests/__pycache__/__init__.cpython-313.pyc differ
+diff --git a/tests/__pycache__/test_baseline.cpython-313.pyc b/tests/__pycache__/test_baseline.cpython-313.pyc
+new file mode 100644
+index 0000000..ef6b3bb
+Binary files /dev/null and b/tests/__pycache__/test_baseline.cpython-313.pyc differ
+diff --git a/tests/__pycache__/test_due.cpython-313.pyc b/tests/__pycache__/test_due.cpython-313.pyc
+new file mode 100644
+index 0000000..fc2dd19
+Binary files /dev/null and b/tests/__pycache__/test_due.cpython-313.pyc differ
+diff --git a/tests/test_due.py b/tests/test_due.py
+new file mode 100644
+index 0000000..b3ec16a
+--- /dev/null
++++ b/tests/test_due.py
+@@ -0,0 +1,31 @@
++import unittest
++
++from tests.test_baseline import fixed_clock
++from taskboard import App
++
++
++class DueTest(unittest.TestCase):
++    def setUp(self):
++        self.app = App(clock=fixed_clock)
++
++    def post(self, due):
++        return self.app.request("POST", "/tasks", {"title": "t", "due": due})
++
++    def test_valid_and_today(self):
++        self.assertEqual(self.post("2027-04-01").status, 201)
++        self.assertEqual(self.post("2027-03-10").status, 201)
++        self.assertEqual(self.post(None).status, 201)
++
++    def test_bad_values(self):
++        for bad in ["next tuesday", "asap", "", "2027-04-01T10:00:00", "2027-02-30", 5]:
++            self.assertEqual(self.post(bad).status, 400, bad)
++
++    def test_past_rejected_on_create(self):
++        self.assertEqual(self.post("2027-03-09").status, 400)
++
++    def test_patch(self):
++        self.post("2027-04-01")
++        self.assertEqual(self.app.request("PATCH", "/tasks/1", {"due": "asap"}).status, 400)
++        self.assertEqual(self.app.request("PATCH", "/tasks/1", {"due": "2027-05-01"}).status, 200)
++        res = self.app.request("PATCH", "/tasks/1", {"due": None})
++        self.assertIsNone(res.json()["due"])

@@ -1,0 +1,21 @@
+[
+  {
+    "question": "What HTTP status should be returned when the WIP limit is exceeded?",
+    "answer": "Exceeding the limit is rejected with 409 Conflict.",
+    "decisions": [
+      "TB-110.1"
+    ]
+  },
+  {
+    "question": "Which tasks count toward a person's limit of 3, and what about tasks with no assignee?",
+    "answer": "An unassigned task cannot move into `doing`; it is rejected with 409 Conflict.",
+    "decisions": [
+      "TB-110.2"
+    ]
+  },
+  {
+    "question": "Should the limit also apply when an already-doing task is reassigned to someone at the limit, or when a PATCH changes only the assignee?",
+    "answer": null,
+    "decisions": []
+  }
+]

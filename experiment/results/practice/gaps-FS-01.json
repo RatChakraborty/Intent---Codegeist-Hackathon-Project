@@ -1,0 +1,32 @@
+{
+  "gaps": [
+    {
+      "question": "When a place opens, how is it given to the first waitlisted member?",
+      "options": [
+        "Automatically book them and charge 1 credit immediately, then send an email",
+        "Hold the place for a limited window (e.g. 15-30 min) for them to confirm; on expiry offer it to the next person (via a cron job like expireHolds)",
+        "Email all waitlisters and the first to book wins"
+      ],
+      "why": "This decides whether credits are charged without consent, whether a new hold/expiry flow is needed, and how fair the ordering is."
+    },
+    {
+      "question": "When is a credit taken for a waitlisted member, and what if they can't pay at promotion time?",
+      "options": [
+        "Require balance >= 1 to join, charge only on promotion, and skip members with 0 credits at that time",
+        "Charge 1 credit on joining (ledger row) and refund if they leave or never get a place",
+        "No balance check on join; skip to the next waitlister if they have no credit on promotion"
+      ],
+      "why": "Booking currently requires credits (402 no_credits) and every credit change needs ledger rows, so this changes the join and promotion logic."
+    },
+    {
+      "question": "Who is eligible to join and how is the waitlist limited?",
+      "options": [
+        "Active members only, no cap, one entry per member per session, and not if already booked",
+        "Same as above, but with a max waitlist length (e.g. 10) that returns an error when full",
+        "Same as the first option, and also block joining sessions that start within a cutoff (e.g. 1 hour)"
+      ],
+      "why": "Suspended members, duplicates, and late joins need defined errors and validation, and a promotion near the start time may be useless."
+    }
+  ],
+  "applied": []
+}

@@ -1,0 +1,115 @@
+diff --git a/README.md b/README.md
+index 449de37..be2195f 100644
+--- a/README.md
++++ b/README.md
+@@ -27,6 +27,8 @@ A task is `{"id", "title", "description", "status", "assignee", "due", "created_
+ | PATCH | `/tasks/{id}` | any of `title`, `description`, `status`, `assignee`, `due` |
+ | DELETE | `/tasks/{id}` | 204 |
+ 
++Status changes via PATCH follow a workflow: `todo` → `doing`, `doing` → `done` or back to `todo`, and `done` → `doing` (reopen). Other moves (e.g. `todo` → `done`) are rejected with 400. Setting the current status again is a no-op. New tasks are created as `todo` unless a status is given.
++
+ Errors are `{"error": "message"}` with status 400 (validation) or 404. Unknown fields are rejected. A failed update changes nothing.
+ 
+ ## Layout
+diff --git a/taskboard/__pycache__/__init__.cpython-313.pyc b/taskboard/__pycache__/__init__.cpython-313.pyc
+new file mode 100644
+index 0000000..97f1c7f
+Binary files /dev/null and b/taskboard/__pycache__/__init__.cpython-313.pyc differ
+diff --git a/taskboard/__pycache__/app.cpython-313.pyc b/taskboard/__pycache__/app.cpython-313.pyc
+new file mode 100644
+index 0000000..2e932a6
+Binary files /dev/null and b/taskboard/__pycache__/app.cpython-313.pyc differ
+diff --git a/taskboard/__pycache__/store.cpython-313.pyc b/taskboard/__pycache__/store.cpython-313.pyc
+new file mode 100644
+index 0000000..18c357a
+Binary files /dev/null and b/taskboard/__pycache__/store.cpython-313.pyc differ
+diff --git a/taskboard/app.py b/taskboard/app.py
+index 4921142..db34119 100644
+--- a/taskboard/app.py
++++ b/taskboard/app.py
+@@ -12,6 +12,12 @@ from urllib.parse import parse_qs, urlsplit
+ from .store import TaskStore
+ 
+ STATUSES = ("todo", "doing", "done")
++# Allowed status moves via PATCH. Staying in the same status is always fine.
++TRANSITIONS = {
++    "todo": ("doing",),
++    "doing": ("todo", "done"),
++    "done": ("doing",),  # reopen
++}
+ EDITABLE = ("title", "description", "status", "assignee", "due")
+ 
+ 
+@@ -110,6 +116,7 @@ class App:
+         data = parse_object(body)
+         candidate = dict(task)
+         apply_fields(candidate, data)
++        check_transition(task["status"], candidate["status"])
+         candidate["updated_at"] = self.now_iso()
+         task.update(candidate)
+         return json_response(200, task)
+@@ -136,6 +143,12 @@ def parse_object(body):
+     return body
+ 
+ 
++def check_transition(old, new):
++    if old != new and new not in TRANSITIONS[old]:
++        allowed = ", ".join(TRANSITIONS[old])
++        raise ApiError(400, f"invalid status transition: {old} -> {new} (allowed from {old}: {allowed})")
++
++
+ def apply_fields(task, data):
+     unknown = set(data) - set(EDITABLE)
+     if unknown:
+diff --git a/tests/__pycache__/__init__.cpython-313.pyc b/tests/__pycache__/__init__.cpython-313.pyc
+new file mode 100644
+index 0000000..0035582
+Binary files /dev/null and b/tests/__pycache__/__init__.cpython-313.pyc differ
+diff --git a/tests/__pycache__/test_baseline.cpython-313-pytest-9.1.1.pyc b/tests/__pycache__/test_baseline.cpython-313-pytest-9.1.1.pyc
+new file mode 100644
+index 0000000..01ae195
+Binary files /dev/null and b/tests/__pycache__/test_baseline.cpython-313-pytest-9.1.1.pyc differ
+diff --git a/tests/__pycache__/test_workflow.cpython-313-pytest-9.1.1.pyc b/tests/__pycache__/test_workflow.cpython-313-pytest-9.1.1.pyc
+new file mode 100644
+index 0000000..08072c7
+Binary files /dev/null and b/tests/__pycache__/test_workflow.cpython-313-pytest-9.1.1.pyc differ
+diff --git a/tests/test_workflow.py b/tests/test_workflow.py
+new file mode 100644
+index 0000000..b95a918
+--- /dev/null
++++ b/tests/test_workflow.py
+@@ -0,0 +1,34 @@
++import unittest
++
++from taskboard import App
++
++
++class StatusWorkflowTest(unittest.TestCase):
++    def setUp(self):
++        self.app = App()
++        self.id = self.app.request("POST", "/tasks", {"title": "t"}).json()["id"]
++
++    def patch(self, status):
++        return self.app.request("PATCH", f"/tasks/{self.id}", {"status": status})
++
++    def test_valid_path(self):
++        for s in ("doing", "done", "doing", "todo"):
++            self.assertEqual(self.patch(s).status, 200, s)
++
++    def test_todo_to_done_rejected(self):
++        res = self.patch("done")
++        self.assertEqual(res.status, 400)
++        self.assertIn("todo -> done", res.json()["error"])
++        got = self.app.request("GET", f"/tasks/{self.id}").json()
++        self.assertEqual(got["status"], "todo")
++
++    def test_done_to_todo_rejected(self):
++        self.patch("doing"); self.patch("done")
++        self.assertEqual(self.patch("todo").status, 400)
++
++    def test_same_status_ok(self):
++        self.assertEqual(self.patch("todo").status, 200)
++
++
++if __name__ == "__main__":
++    unittest.main()

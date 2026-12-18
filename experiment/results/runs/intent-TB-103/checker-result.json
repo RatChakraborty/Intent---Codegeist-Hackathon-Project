@@ -1,0 +1,18 @@
+{
+  "issueKey": "TB-103",
+  "specCreatedAt": "2026-12-18T20:58:29Z",
+  "model": "qwen3.5:4b",
+  "checkedAt": "2026-12-18T21:01:10Z",
+  "results": [
+    {
+      "id": "a1",
+      "verdict": "followed",
+      "evidence": "| GET | `/tasks/{id}` | 404 if missing, 410 if deleted |"
+    },
+    {
+      "id": "a2",
+      "verdict": "followed",
+      "evidence": "def restore_task(self, task_id, query, body):"
+    }
+  ]
+}

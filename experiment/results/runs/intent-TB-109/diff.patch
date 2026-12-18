@@ -1,0 +1,65 @@
+diff --git a/taskboard/__pycache__/__init__.cpython-313.pyc b/taskboard/__pycache__/__init__.cpython-313.pyc
+new file mode 100644
+index 0000000..67e84af
+Binary files /dev/null and b/taskboard/__pycache__/__init__.cpython-313.pyc differ
+diff --git a/taskboard/__pycache__/app.cpython-313.pyc b/taskboard/__pycache__/app.cpython-313.pyc
+new file mode 100644
+index 0000000..e4a3ddb
+Binary files /dev/null and b/taskboard/__pycache__/app.cpython-313.pyc differ
+diff --git a/taskboard/__pycache__/store.cpython-313.pyc b/taskboard/__pycache__/store.cpython-313.pyc
+new file mode 100644
+index 0000000..eb94a0c
+Binary files /dev/null and b/taskboard/__pycache__/store.cpython-313.pyc differ
+diff --git a/taskboard/app.py b/taskboard/app.py
+index 4921142..02ce021 100644
+--- a/taskboard/app.py
++++ b/taskboard/app.py
+@@ -6,7 +6,7 @@ server.py and the tests both go through it, so no sockets are needed in tests.
+ 
+ import json
+ import re
+-from datetime import datetime, timezone
++from datetime import date, datetime, timezone
+ from urllib.parse import parse_qs, urlsplit
+ 
+ from .store import TaskStore
+@@ -99,6 +99,8 @@ class App:
+             raise ApiError(400, "title is required")
+         task = {"title": "", "description": "", "status": "todo", "assignee": None, "due": None}
+         apply_fields(task, data)
++        if task["due"] is not None and date.fromisoformat(task["due"]) < self.clock().astimezone(timezone.utc).date():
++            raise ApiError(400, "due must not be in the past")
+         task["created_at"] = task["updated_at"] = self.now_iso()
+         return json_response(201, self.store.add(task))
+ 
+@@ -136,6 +138,18 @@ def parse_object(body):
+     return body
+ 
+ 
++def parse_due(value):
++    if value is None:
++        return None
++    if not isinstance(value, str) or not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", value):
++        raise ApiError(400, "due must be a date in YYYY-MM-DD format or null")
++    try:
++        date.fromisoformat(value)
++    except ValueError:
++        raise ApiError(400, "due must be a valid calendar date")
++    return value
++
++
+ def apply_fields(task, data):
+     unknown = set(data) - set(EDITABLE)
+     if unknown:
+@@ -160,6 +174,4 @@ def apply_fields(task, data):
+             raise ApiError(400, "assignee must be a string or null")
+         task["assignee"] = data["assignee"] or None
+     if "due" in data:
+-        if data["due"] is not None and not isinstance(data["due"], str):
+-            raise ApiError(400, "due must be a string or null")
+-        task["due"] = data["due"] or None
++        task["due"] = parse_due(data["due"])
+diff --git a/tests/__pycache__/test_baseline.cpython-313.pyc b/tests/__pycache__/test_baseline.cpython-313.pyc
+new file mode 100644
+index 0000000..6686498
+Binary files /dev/null and b/tests/__pycache__/test_baseline.cpython-313.pyc differ

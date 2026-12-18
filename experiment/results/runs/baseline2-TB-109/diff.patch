@@ -1,0 +1,108 @@
+diff --git a/README.md b/README.md
+index 449de37..1280356 100644
+--- a/README.md
++++ b/README.md
+@@ -16,7 +16,7 @@ python3 -m unittest discover -s tests -t .
+ 
+ ## API
+ 
+-A task is `{"id", "title", "description", "status", "assignee", "due", "created_at", "updated_at"}`. `status` is `todo`, `doing` or `done`. `assignee` and `due` are strings or `null`. Timestamps are UTC ISO 8601.
++A task is `{"id", "title", "description", "status", "assignee", "due", "created_at", "updated_at"}`. `status` is `todo`, `doing` or `done`. `assignee` is a string or `null`. `due` is `null`, an ISO 8601 date (`2026-12-31`) or datetime (`2026-12-31T17:00:00Z`); anything else gets a 400. Timestamps are UTC ISO 8601.
+ 
+ | Method | Path | Notes |
+ | --- | --- | --- |
+diff --git a/taskboard/__pycache__/__init__.cpython-313.pyc b/taskboard/__pycache__/__init__.cpython-313.pyc
+new file mode 100644
+index 0000000..849036a
+Binary files /dev/null and b/taskboard/__pycache__/__init__.cpython-313.pyc differ
+diff --git a/taskboard/__pycache__/app.cpython-313.pyc b/taskboard/__pycache__/app.cpython-313.pyc
+new file mode 100644
+index 0000000..44f9303
+Binary files /dev/null and b/taskboard/__pycache__/app.cpython-313.pyc differ
+diff --git a/taskboard/__pycache__/store.cpython-313.pyc b/taskboard/__pycache__/store.cpython-313.pyc
+new file mode 100644
+index 0000000..7ded9bf
+Binary files /dev/null and b/taskboard/__pycache__/store.cpython-313.pyc differ
+diff --git a/taskboard/app.py b/taskboard/app.py
+index 4921142..208ea4b 100644
+--- a/taskboard/app.py
++++ b/taskboard/app.py
+@@ -136,6 +136,26 @@ def parse_object(body):
+     return body
+ 
+ 
++DUE_RE = re.compile(
++    r"\d{4}-\d{2}-\d{2}"
++    r"(T\d{2}:\d{2}(:\d{2})?(\.\d+)?(Z|[+-]\d{2}:\d{2})?)?"
++)
++
++
++def parse_due(value):
++    """Return value if it is null, a YYYY-MM-DD date or an ISO 8601 datetime."""
++    if value is None:
++        return None
++    msg = "due must be an ISO 8601 date (YYYY-MM-DD) or datetime, or null"
++    if not isinstance(value, str) or not DUE_RE.fullmatch(value):
++        raise ApiError(400, msg)
++    try:
++        datetime.fromisoformat(value.replace("Z", "+00:00"))
++    except ValueError:
++        raise ApiError(400, msg)
++    return value
++
++
+ def apply_fields(task, data):
+     unknown = set(data) - set(EDITABLE)
+     if unknown:
+@@ -162,4 +182,4 @@ def apply_fields(task, data):
+     if "due" in data:
+         if data["due"] is not None and not isinstance(data["due"], str):
+             raise ApiError(400, "due must be a string or null")
+-        task["due"] = data["due"] or None
++        task["due"] = parse_due(data["due"])
+diff --git a/tests/__pycache__/__init__.cpython-313.pyc b/tests/__pycache__/__init__.cpython-313.pyc
+new file mode 100644
+index 0000000..ad40f75
+Binary files /dev/null and b/tests/__pycache__/__init__.cpython-313.pyc differ
+diff --git a/tests/__pycache__/test_baseline.cpython-313.pyc b/tests/__pycache__/test_baseline.cpython-313.pyc
+new file mode 100644
+index 0000000..032ad78
+Binary files /dev/null and b/tests/__pycache__/test_baseline.cpython-313.pyc differ
+diff --git a/tests/__pycache__/test_due.cpython-313.pyc b/tests/__pycache__/test_due.cpython-313.pyc
+new file mode 100644
+index 0000000..0abf125
+Binary files /dev/null and b/tests/__pycache__/test_due.cpython-313.pyc differ
+diff --git a/tests/test_due.py b/tests/test_due.py
+new file mode 100644
+index 0000000..894ca72
+--- /dev/null
++++ b/tests/test_due.py
+@@ -0,0 +1,28 @@
++import unittest
++
++from taskboard.app import App
++
++
++class DueTests(unittest.TestCase):
++    def setUp(self):
++        self.app = App()
++
++    def test_create_rejects_bad(self):
++        for bad in ("next tuesday", "asap", "", "2026-02-30", "2026-13-01", 5):
++            r = self.app.request("POST", "/tasks", {"title": "t", "due": bad})
++            self.assertEqual(r.status, 400, bad)
++            self.assertIn("due", r.json()["error"])
++
++    def test_valid_and_clear(self):
++        for ok in ("2026-12-31", "2026-12-31T17:00:00Z", "2026-12-31T17:00:00+05:30"):
++            r = self.app.request("POST", "/tasks", {"title": "t", "due": ok})
++            self.assertEqual((r.status, r.json()["due"]), (201, ok))
++        tid = r.json()["id"]
++        self.assertEqual(self.app.request("PATCH", f"/tasks/{tid}", {"due": "asap"}).status, 400)
++        self.assertEqual(self.app.request("GET", f"/tasks/{tid}").json()["due"], ok)
++        r = self.app.request("PATCH", f"/tasks/{tid}", {"due": None})
++        self.assertEqual((r.status, r.json()["due"]), (200, None))
++
++
++if __name__ == "__main__":
++    unittest.main()

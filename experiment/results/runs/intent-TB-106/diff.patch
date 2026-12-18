@@ -1,0 +1,105 @@
+diff --git a/README.md b/README.md
+index 449de37..d7e9573 100644
+--- a/README.md
++++ b/README.md
+@@ -25,6 +25,7 @@ A task is `{"id", "title", "description", "status", "assignee", "due", "created_
+ | POST | `/tasks` | `title` required; returns 201 and the task |
+ | GET | `/tasks/{id}` | 404 if missing |
+ | PATCH | `/tasks/{id}` | any of `title`, `description`, `status`, `assignee`, `due` |
++| POST | `/tasks/bulk-complete` | body `{"ids": [1, 2]}`; marks all `done` and returns `{"tasks": [...]}`. 400 if any id is missing (nothing changes). Already-`done` tasks are untouched; duplicate ids are collapsed |
+ | DELETE | `/tasks/{id}` | 204 |
+ 
+ Errors are `{"error": "message"}` with status 400 (validation) or 404. Unknown fields are rejected. A failed update changes nothing.
+diff --git a/taskboard/__pycache__/__init__.cpython-313.pyc b/taskboard/__pycache__/__init__.cpython-313.pyc
+new file mode 100644
+index 0000000..bd926be
+Binary files /dev/null and b/taskboard/__pycache__/__init__.cpython-313.pyc differ
+diff --git a/taskboard/__pycache__/app.cpython-313.pyc b/taskboard/__pycache__/app.cpython-313.pyc
+new file mode 100644
+index 0000000..f9adbf3
+Binary files /dev/null and b/taskboard/__pycache__/app.cpython-313.pyc differ
+diff --git a/taskboard/__pycache__/store.cpython-313.pyc b/taskboard/__pycache__/store.cpython-313.pyc
+new file mode 100644
+index 0000000..5151326
+Binary files /dev/null and b/taskboard/__pycache__/store.cpython-313.pyc differ
+diff --git a/taskboard/app.py b/taskboard/app.py
+index 4921142..18f01ba 100644
+--- a/taskboard/app.py
++++ b/taskboard/app.py
+@@ -52,6 +52,7 @@ class App:
+             ("GET", r"/health", self.health),
+             ("GET", r"/tasks", self.list_tasks),
+             ("POST", r"/tasks", self.create_task),
++            ("POST", r"/tasks/bulk-complete", self.bulk_complete),
+             ("GET", r"/tasks/(\d+)", self.get_task),
+             ("PATCH", r"/tasks/(\d+)", self.update_task),
+             ("DELETE", r"/tasks/(\d+)", self.delete_task),
+@@ -102,6 +103,27 @@ class App:
+         task["created_at"] = task["updated_at"] = self.now_iso()
+         return json_response(201, self.store.add(task))
+ 
++    def bulk_complete(self, query, body):
++        data = parse_object(body)
++        unknown = set(data) - {"ids"}
++        if unknown:
++            raise ApiError(400, "unknown field: " + ", ".join(sorted(unknown)))
++        ids = data.get("ids")
++        if not isinstance(ids, list) or not ids:
++            raise ApiError(400, "ids must be a non-empty list of integers")
++        if any(isinstance(i, bool) or not isinstance(i, int) for i in ids):
++            raise ApiError(400, "ids must be a non-empty list of integers")
++        ids = list(dict.fromkeys(ids))  # duplicates collapse, first-seen order
++        tasks = [self.store.get(i) for i in ids]
++        if any(t is None for t in tasks):
++            raise ApiError(400, "task not found")
++        now = self.now_iso()
++        for task in tasks:
++            if task["status"] != "done":
++                task["status"] = "done"
++                task["updated_at"] = now
++        return json_response(200, {"tasks": tasks})
++
+     def get_task(self, task_id, query, body):
+         return json_response(200, self.find(task_id))
+ 
+diff --git a/tests/__pycache__/__init__.cpython-313.pyc b/tests/__pycache__/__init__.cpython-313.pyc
+new file mode 100644
+index 0000000..2c08693
+Binary files /dev/null and b/tests/__pycache__/__init__.cpython-313.pyc differ
+diff --git a/tests/__pycache__/test_baseline.cpython-313.pyc b/tests/__pycache__/test_baseline.cpython-313.pyc
+new file mode 100644
+index 0000000..b9bcfee
+Binary files /dev/null and b/tests/__pycache__/test_baseline.cpython-313.pyc differ
+diff --git a/tests/test_baseline.py b/tests/test_baseline.py
+index b72f6e9..b49f15e 100644
+--- a/tests/test_baseline.py
++++ b/tests/test_baseline.py
+@@ -18,6 +18,28 @@ class TaskboardTest(unittest.TestCase):
+         self.assertEqual(res.status, 201, res.text)
+         return res.json()
+ 
++    def test_bulk_complete(self):
++        a, b, c = self.create(), self.create(), self.create()
++        self.app.request("PATCH", "/tasks/3", {"status": "done"})
++        res = self.app.request("POST", "/tasks/bulk-complete", {"ids": [1, 2, 2, 3]})
++        self.assertEqual(res.status, 200)
++        self.assertEqual([t["id"] for t in res.json()["tasks"]], [1, 2, 3])
++        self.assertTrue(all(t["status"] == "done" for t in res.json()["tasks"]))
++
++    def test_bulk_complete_missing_id_changes_nothing(self):
++        self.create()
++        res = self.app.request("POST", "/tasks/bulk-complete", {"ids": [1, 99]})
++        self.assertEqual(res.status, 400)
++        self.assertEqual(self.app.request("GET", "/tasks/1").json()["status"], "todo")
++
++    def test_bulk_complete_done_task_untouched(self):
++        self.create()
++        self.app.request("PATCH", "/tasks/1", {"status": "done"})
++        self.app.clock = lambda: datetime(2028, 1, 1, tzinfo=timezone.utc)
++        res = self.app.request("POST", "/tasks/bulk-complete", {"ids": [1]})
++        self.assertEqual(res.status, 200)
++        self.assertEqual(res.json()["tasks"][0]["updated_at"], "2027-03-10T09:00:00+00:00")
++
+     def test_health(self):
+         res = self.app.request("GET", "/health")
+         self.assertEqual(res.status, 200)

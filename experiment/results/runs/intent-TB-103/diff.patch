@@ -1,0 +1,133 @@
+diff --git a/README.md b/README.md
+index 449de37..d3202f1 100644
+--- a/README.md
++++ b/README.md
+@@ -23,11 +23,12 @@ A task is `{"id", "title", "description", "status", "assignee", "due", "created_
+ | GET | `/health` | `{"ok": true}` |
+ | GET | `/tasks` | `{"tasks": [...]}` in id order; optional `status` and `assignee` filters |
+ | POST | `/tasks` | `title` required; returns 201 and the task |
+-| GET | `/tasks/{id}` | 404 if missing |
++| GET | `/tasks/{id}` | 404 if missing, 410 if deleted |
+ | PATCH | `/tasks/{id}` | any of `title`, `description`, `status`, `assignee`, `due` |
+-| DELETE | `/tasks/{id}` | 204 |
++| DELETE | `/tasks/{id}` | soft delete; 204. Deleted tasks are hidden from the list; 410 on repeat |
++| POST | `/tasks/{id}/restore` | restores a deleted task, returns it; 409 if not deleted, 404 if missing |
+ 
+-Errors are `{"error": "message"}` with status 400 (validation) or 404. Unknown fields are rejected. A failed update changes nothing.
++Errors are `{"error": "message"}` with status 400 (validation), 404, 409 or 410. Unknown fields are rejected. A failed update changes nothing.
+ 
+ ## Layout
+ 
+diff --git a/taskboard/__pycache__/__init__.cpython-313.pyc b/taskboard/__pycache__/__init__.cpython-313.pyc
+new file mode 100644
+index 0000000..1e214c0
+Binary files /dev/null and b/taskboard/__pycache__/__init__.cpython-313.pyc differ
+diff --git a/taskboard/__pycache__/app.cpython-313.pyc b/taskboard/__pycache__/app.cpython-313.pyc
+new file mode 100644
+index 0000000..999baf6
+Binary files /dev/null and b/taskboard/__pycache__/app.cpython-313.pyc differ
+diff --git a/taskboard/__pycache__/store.cpython-313.pyc b/taskboard/__pycache__/store.cpython-313.pyc
+new file mode 100644
+index 0000000..06363f5
+Binary files /dev/null and b/taskboard/__pycache__/store.cpython-313.pyc differ
+diff --git a/taskboard/app.py b/taskboard/app.py
+index 4921142..364af83 100644
+--- a/taskboard/app.py
++++ b/taskboard/app.py
+@@ -55,6 +55,7 @@ class App:
+             ("GET", r"/tasks/(\d+)", self.get_task),
+             ("PATCH", r"/tasks/(\d+)", self.update_task),
+             ("DELETE", r"/tasks/(\d+)", self.delete_task),
++            ("POST", r"/tasks/(\d+)/restore", self.restore_task),
+         ]
+ 
+     # ---- dispatch -------------------------------------------------------
+@@ -74,10 +75,12 @@ class App:
+     def now_iso(self):
+         return self.clock().isoformat(timespec="seconds")
+ 
+-    def find(self, task_id):
++    def find(self, task_id, include_deleted=False):
+         task = self.store.get(int(task_id))
+         if task is None:
+             raise ApiError(404, "task not found")
++        if task.get("deleted_at") and not include_deleted:
++            raise ApiError(410, "task is deleted")
+         return task
+ 
+     # ---- handlers -------------------------------------------------------
+@@ -86,7 +89,7 @@ class App:
+         return json_response(200, {"ok": True})
+ 
+     def list_tasks(self, query, body):
+-        tasks = self.store.all()
++        tasks = [t for t in self.store.all() if not t.get("deleted_at")]
+         if "status" in query:
+             tasks = [t for t in tasks if t["status"] == query["status"]]
+         if "assignee" in query:
+@@ -115,10 +118,18 @@ class App:
+         return json_response(200, task)
+ 
+     def delete_task(self, task_id, query, body):
+-        self.find(task_id)
+-        self.store.delete(int(task_id))
++        task = self.find(task_id)
++        task["deleted_at"] = self.now_iso()
+         return Response(204)
+ 
++    def restore_task(self, task_id, query, body):
++        task = self.find(task_id, include_deleted=True)
++        if not task.get("deleted_at"):
++            raise ApiError(409, "task is not deleted")
++        del task["deleted_at"]
++        task["updated_at"] = self.now_iso()
++        return json_response(200, task)
++
+ 
+ # ---- validation ---------------------------------------------------------
+ 
+diff --git a/tests/__pycache__/__init__.cpython-313.pyc b/tests/__pycache__/__init__.cpython-313.pyc
+new file mode 100644
+index 0000000..6ce1ce9
+Binary files /dev/null and b/tests/__pycache__/__init__.cpython-313.pyc differ
+diff --git a/tests/__pycache__/test_baseline.cpython-313.pyc b/tests/__pycache__/test_baseline.cpython-313.pyc
+new file mode 100644
+index 0000000..3baa7f3
+Binary files /dev/null and b/tests/__pycache__/test_baseline.cpython-313.pyc differ
+diff --git a/tests/test_baseline.py b/tests/test_baseline.py
+index b72f6e9..43e4760 100644
+--- a/tests/test_baseline.py
++++ b/tests/test_baseline.py
+@@ -18,6 +18,21 @@ class TaskboardTest(unittest.TestCase):
+         self.assertEqual(res.status, 201, res.text)
+         return res.json()
+ 
++    def test_soft_delete_and_restore(self):
++        t = self.create()
++        url = "/tasks/%d" % t["id"]
++        self.assertEqual(self.app.request("DELETE", url).status, 204)
++        self.assertEqual(self.app.request("GET", url).status, 410)
++        self.assertEqual(self.app.request("PATCH", url, {"title": "x"}).status, 410)
++        self.assertEqual(self.app.request("DELETE", url).status, 410)
++        self.assertEqual(self.app.request("GET", "/tasks").json(), {"tasks": []})
++        res = self.app.request("POST", url + "/restore")
++        self.assertEqual(res.status, 200)
++        self.assertNotIn("deleted_at", res.json())
++        self.assertEqual(self.app.request("GET", url).status, 200)
++        self.assertEqual(self.app.request("POST", url + "/restore").status, 409)
++        self.assertEqual(self.app.request("POST", "/tasks/99/restore").status, 404)
++
+     def test_health(self):
+         res = self.app.request("GET", "/health")
+         self.assertEqual(res.status, 200)
+@@ -76,8 +91,8 @@ class TaskboardTest(unittest.TestCase):
+     def test_delete(self):
+         task = self.create()
+         self.assertEqual(self.app.request("DELETE", f"/tasks/{task['id']}").status, 204)
+-        self.assertEqual(self.app.request("GET", f"/tasks/{task['id']}").status, 404)
+-        self.assertEqual(self.app.request("DELETE", f"/tasks/{task['id']}").status, 404)
++        self.assertEqual(self.app.request("GET", f"/tasks/{task['id']}").status, 410)
++        self.assertEqual(self.app.request("DELETE", f"/tasks/{task['id']}").status, 410)
+ 
+     def test_unknown_route(self):
+         self.assertEqual(self.app.request("GET", "/nope").status, 404)

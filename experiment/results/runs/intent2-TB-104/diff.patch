@@ -1,0 +1,121 @@
+diff --git a/README.md b/README.md
+index 449de37..6023b17 100644
+--- a/README.md
++++ b/README.md
+@@ -16,7 +16,7 @@ python3 -m unittest discover -s tests -t .
+ 
+ ## API
+ 
+-A task is `{"id", "title", "description", "status", "assignee", "due", "created_at", "updated_at"}`. `status` is `todo`, `doing` or `done`. `assignee` and `due` are strings or `null`. Timestamps are UTC ISO 8601.
++A task is `{"id", "title", "description", "status", "assignee", "due", "created_at", "updated_at"}`. `status` is `todo`, `doing` or `done`. `assignee` and `due` are strings or `null`. Timestamps are UTC ISO 8601. Responses also include a computed boolean `overdue`: true when `due` (`YYYY-MM-DD`) is before today's UTC date and `status` is not `done`.
+ 
+ | Method | Path | Notes |
+ | --- | --- | --- |
+diff --git a/taskboard/__pycache__/__init__.cpython-313.pyc b/taskboard/__pycache__/__init__.cpython-313.pyc
+new file mode 100644
+index 0000000..a946141
+Binary files /dev/null and b/taskboard/__pycache__/__init__.cpython-313.pyc differ
+diff --git a/taskboard/__pycache__/app.cpython-313.pyc b/taskboard/__pycache__/app.cpython-313.pyc
+new file mode 100644
+index 0000000..43282e5
+Binary files /dev/null and b/taskboard/__pycache__/app.cpython-313.pyc differ
+diff --git a/taskboard/__pycache__/store.cpython-313.pyc b/taskboard/__pycache__/store.cpython-313.pyc
+new file mode 100644
+index 0000000..419e88a
+Binary files /dev/null and b/taskboard/__pycache__/store.cpython-313.pyc differ
+diff --git a/taskboard/app.py b/taskboard/app.py
+index 4921142..d6441d9 100644
+--- a/taskboard/app.py
++++ b/taskboard/app.py
+@@ -6,7 +6,7 @@ server.py and the tests both go through it, so no sockets are needed in tests.
+ 
+ import json
+ import re
+-from datetime import datetime, timezone
++from datetime import date, datetime, timezone
+ from urllib.parse import parse_qs, urlsplit
+ 
+ from .store import TaskStore
+@@ -74,6 +74,19 @@ class App:
+     def now_iso(self):
+         return self.clock().isoformat(timespec="seconds")
+ 
++    def present(self, task):
++        """Return the task as served by the API, with the computed `overdue` flag."""
++        return {**task, "overdue": self.is_overdue(task)}
++
++    def is_overdue(self, task):
++        if task["status"] == "done" or not task["due"]:
++            return False
++        try:
++            due = date.fromisoformat(task["due"])
++        except ValueError:
++            return False
++        return due < self.clock().astimezone(timezone.utc).date()
++
+     def find(self, task_id):
+         task = self.store.get(int(task_id))
+         if task is None:
+@@ -91,7 +104,7 @@ class App:
+             tasks = [t for t in tasks if t["status"] == query["status"]]
+         if "assignee" in query:
+             tasks = [t for t in tasks if t["assignee"] == query["assignee"]]
+-        return json_response(200, {"tasks": tasks})
++        return json_response(200, {"tasks": [self.present(t) for t in tasks]})
+ 
+     def create_task(self, query, body):
+         data = parse_object(body)
+@@ -100,10 +113,10 @@ class App:
+         task = {"title": "", "description": "", "status": "todo", "assignee": None, "due": None}
+         apply_fields(task, data)
+         task["created_at"] = task["updated_at"] = self.now_iso()
+-        return json_response(201, self.store.add(task))
++        return json_response(201, self.present(self.store.add(task)))
+ 
+     def get_task(self, task_id, query, body):
+-        return json_response(200, self.find(task_id))
++        return json_response(200, self.present(self.find(task_id)))
+ 
+     def update_task(self, task_id, query, body):
+         task = self.find(task_id)
+@@ -112,7 +125,7 @@ class App:
+         apply_fields(candidate, data)
+         candidate["updated_at"] = self.now_iso()
+         task.update(candidate)
+-        return json_response(200, task)
++        return json_response(200, self.present(task))
+ 
+     def delete_task(self, task_id, query, body):
+         self.find(task_id)
+diff --git a/tests/__pycache__/__init__.cpython-313.pyc b/tests/__pycache__/__init__.cpython-313.pyc
+new file mode 100644
+index 0000000..a869bd3
+Binary files /dev/null and b/tests/__pycache__/__init__.cpython-313.pyc differ
+diff --git a/tests/__pycache__/test_baseline.cpython-313.pyc b/tests/__pycache__/test_baseline.cpython-313.pyc
+new file mode 100644
+index 0000000..69fb390
+Binary files /dev/null and b/tests/__pycache__/test_baseline.cpython-313.pyc differ
+diff --git a/tests/test_baseline.py b/tests/test_baseline.py
+index b72f6e9..42f5c22 100644
+--- a/tests/test_baseline.py
++++ b/tests/test_baseline.py
+@@ -18,6 +18,19 @@ class TaskboardTest(unittest.TestCase):
+         self.assertEqual(res.status, 201, res.text)
+         return res.json()
+ 
++    def test_overdue(self):
++        past = self.create(due="2027-03-09")
++        today = self.create(due="2027-03-10")
++        done = self.create(due="2027-03-01", status="done")
++        none = self.create()
++        self.assertEqual([t["overdue"] for t in (past, today, done, none)], [True, False, False, False])
++        got = self.app.request("GET", "/tasks/%d" % past["id"]).json()
++        self.assertTrue(got["overdue"])
++        res = self.app.request("PATCH", "/tasks/%d" % past["id"], {"status": "done"})
++        self.assertFalse(res.json()["overdue"])
++        listed = self.app.request("GET", "/tasks").json()["tasks"]
++        self.assertEqual([t["overdue"] for t in listed], [False, False, False, False])
++
+     def test_health(self):
+         res = self.app.request("GET", "/health")
+         self.assertEqual(res.status, 200)

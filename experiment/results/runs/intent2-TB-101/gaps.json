@@ -1,0 +1,32 @@
+{
+  "gaps": [
+    {
+      "question": "How should invalid limit/offset values (non-integer, negative, limit=0) be handled?",
+      "options": [
+        "Return 400 with {\"error\": ...} for any non-integer, negative offset, or limit < 1",
+        "Silently fall back to defaults for invalid values",
+        "400 for non-integers/negatives, but allow limit=0 to return an empty list"
+      ],
+      "why": "Existing validation raises 400 ApiError, but the ticket doesn't say whether paging params follow that or are lenient, which changes handler code and tests."
+    },
+    {
+      "question": "What are the default and maximum page sizes when limit is omitted or very large?",
+      "options": [
+        "No default (omitted limit returns all, keeping old behavior); no maximum",
+        "Default limit 50 with maximum 200 (values above max are rejected with 400)",
+        "Default 50, and values above the max 200 are silently clamped"
+      ],
+      "why": "Existing clients must keep working, but a default limit would silently truncate their results while no cap leaves the slowness unsolved."
+    },
+    {
+      "question": "How will the UI know the total or whether more pages exist, given the response shape must stay {\"tasks\": [...]}?",
+      "options": [
+        "Add nothing; the client detects the end when a page returns fewer than limit items",
+        "Return total count in a header such as X-Total-Count, keeping the body unchanged",
+        "Add a top-level field like \"total\" to the body (additive change)"
+      ],
+      "why": "This decides whether the response body or headers change, and whether the count reflects the filtered set."
+    }
+  ],
+  "applied": []
+}

@@ -1,0 +1,21 @@
+[
+  {
+    "question": "What HTTP status code and error message should be returned when the WIP limit is exceeded?",
+    "answer": "Exceeding the limit is rejected with 409 Conflict.",
+    "decisions": [
+      "TB-110.1"
+    ]
+  },
+  {
+    "question": "How should tasks with no assignee (null) be treated by the limit?",
+    "answer": "An unassigned task cannot move into `doing`; it is rejected with 409 Conflict.",
+    "decisions": [
+      "TB-110.2"
+    ]
+  },
+  {
+    "question": "On PATCH, which changes should be checked against the limit besides status changing to doing?",
+    "answer": null,
+    "decisions": []
+  }
+]

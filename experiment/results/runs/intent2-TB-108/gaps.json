@@ -1,0 +1,32 @@
+{
+  "gaps": [
+    {
+      "question": "What validation limits apply to comment `text` and `author`?",
+      "options": [
+        "Both required non-empty strings after trimming; text max 2000 chars, author max 100 chars; 400 otherwise",
+        "Both required non-empty strings; text has no length limit (like description), author max 200",
+        "Author optional (null allowed), text required non-empty with a max length"
+      ],
+      "why": "Without defined limits and required-ness, the validation and 400 errors would be guessed, and unbounded text or blank authors could be stored."
+    },
+    {
+      "question": "What happens when comments are requested for, or posted to, a task that doesn't exist, and what happens to comments when a task is deleted?",
+      "options": [
+        "404 {\"error\":\"not found\"} for both GET and POST; deleting a task also deletes its comments",
+        "404 for missing tasks; comments are kept orphaned in the store (ids never reused so no clash)",
+        "404 for POST, but GET returns an empty list for a missing task"
+      ],
+      "why": "This determines the store design (cascade on delete) and status codes, and affects whether data lingers after DELETE /tasks/{id}."
+    },
+    {
+      "question": "What should the POST success response and comment shape be?",
+      "options": [
+        "201 with the created comment {id, task_id, author, text, created_at}, with an incrementing id per task or globally",
+        "201 with the comment {author, text, created_at} only, with no id",
+        "201 with the full updated list of comments"
+      ],
+      "why": "The response shape and whether comments get ids decide the data model and future edit/delete ability, and clients depend on it."
+    }
+  ],
+  "applied": []
+}

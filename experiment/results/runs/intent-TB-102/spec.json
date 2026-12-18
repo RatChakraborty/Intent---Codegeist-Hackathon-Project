@@ -1,0 +1,17 @@
+{
+  "issueKey": "TB-102",
+  "createdAt": "2026-12-18T20:58:27Z",
+  "spec": "# Search tasks by text (TB-102)\n\nPeople can't find tasks once the board fills up. Add a `q` query parameter to `GET /tasks` that returns only tasks matching the search text. It should combine with the existing `status` and `assignee` filters.\n\n## Decisions\n- a1: Q: Which task fields should the `q` text be matched against? A: Search matches the description as well as the title.\n- a2: Q: How should matching work (case sensitivity and match type)? A: Multi-word queries match tasks containing every word in any order (word AND), case-insensitive, not the exact phrase.\n",
+  "decisions": [
+    {
+      "id": "a1",
+      "text": "Q: Which task fields should the `q` text be matched against? A: Search matches the description as well as the title.",
+      "source": "TB-102"
+    },
+    {
+      "id": "a2",
+      "text": "Q: How should matching work (case sensitivity and match type)? A: Multi-word queries match tasks containing every word in any order (word AND), case-insensitive, not the exact phrase.",
+      "source": "TB-102"
+    }
+  ]
+}

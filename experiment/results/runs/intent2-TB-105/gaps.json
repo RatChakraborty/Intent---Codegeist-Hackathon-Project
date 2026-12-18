@@ -1,0 +1,32 @@
+{
+  "gaps": [
+    {
+      "question": "Which status transitions are allowed?",
+      "options": [
+        "Linear only: todo→doing→done, with no backward moves",
+        "Forward plus reopen: todo→doing, doing→done, doing→todo, done→doing (no todo↔done skipping)",
+        "Forward moves can skip (todo→done allowed), and done→todo or doing is allowed as reopen"
+      ],
+      "why": "This is the core rule: it decides which PATCH requests are rejected, and 'sensible' could mean any of these."
+    },
+    {
+      "question": "How should a PATCH that sets status to the task's current value (e.g. todo→todo) be handled?",
+      "options": [
+        "Allow it as a no-op and still refresh updated_at",
+        "Allow it without treating it as a transition",
+        "Reject it as an invalid move"
+      ],
+      "why": "Clients often resend the full object, so rejecting same-status PATCHes would break updates to other fields."
+    },
+    {
+      "question": "What status code and message should an invalid transition return?",
+      "options": [
+        "400 with a message naming both statuses, e.g. 'invalid status transition: todo -> done'",
+        "409 Conflict with the same message",
+        "400 with a message that also lists the allowed next statuses"
+      ],
+      "why": "The code and message shape are part of the API contract that clients and tests will check."
+    }
+  ],
+  "applied": []
+}

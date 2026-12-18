@@ -1,0 +1,17 @@
+{
+  "issueKey": "TB-104",
+  "createdAt": "2026-12-18T20:58:28Z",
+  "spec": "# Flag overdue tasks (TB-104)\n\nManagers want to see at a glance which tasks are late. Add a boolean `overdue` field to every task returned by the API (list, get, create and update responses), based on the task's `due` date. Due dates are plain `YYYY-MM-DD` dates.\n\n## Decisions\n- a1: Q: Is a task due today overdue, and which date defines 'today'? A: A task due today is not overdue; it becomes overdue the day after its due date, with dates compared in UTC.\n- a2: Q: Should tasks with status `done` or no due date ever be flagged overdue? A: A task with status `done` is never overdue. Nothing is specified for tasks with no due date.\n",
+  "decisions": [
+    {
+      "id": "a1",
+      "text": "Q: Is a task due today overdue, and which date defines 'today'? A: A task due today is not overdue; it becomes overdue the day after its due date, with dates compared in UTC.",
+      "source": "TB-104"
+    },
+    {
+      "id": "a2",
+      "text": "Q: Should tasks with status `done` or no due date ever be flagged overdue? A: A task with status `done` is never overdue. Nothing is specified for tasks with no due date.",
+      "source": "TB-104"
+    }
+  ]
+}

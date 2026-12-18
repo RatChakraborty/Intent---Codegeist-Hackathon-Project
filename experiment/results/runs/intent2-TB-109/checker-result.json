@@ -1,0 +1,18 @@
+{
+  "issueKey": "TB-109",
+  "specCreatedAt": "2026-12-18T21:10:38Z",
+  "model": "qwen3.5:4b",
+  "checkedAt": "2026-12-18T21:12:22Z",
+  "results": [
+    {
+      "id": "a1",
+      "verdict": "followed",
+      "evidence": "raise ApiError(400, \"due must be a date in YYYY-MM-DD format or null\")"
+    },
+    {
+      "id": "a2",
+      "verdict": "followed",
+      "evidence": "if today is not None and due < today:"
+    }
+  ]
+}

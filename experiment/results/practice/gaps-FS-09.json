@@ -1,0 +1,32 @@
+{
+  "gaps": [
+    {
+      "question": "How long after purchase does a credit pack expire?",
+      "options": [
+        "12 months from purchase date",
+        "6 months from purchase date",
+        "90 days from purchase date"
+      ],
+      "why": "The expiry period determines the expires-at value stored and how soon members start losing credits."
+    },
+    {
+      "question": "Which credits can expire?",
+      "options": [
+        "Only purchased credits (basic members' packs); monthly_grant and admin_adjustment credits never expire",
+        "Purchased credits and monthly grants (monthly grants expire at the end of the month); admin adjustments never expire",
+        "All positive credits, including admin adjustments"
+      ],
+      "why": "The ticket says 'purchased credits', but the ledger has several positive reasons, and premium members' monthly grants would otherwise be affected differently."
+    },
+    {
+      "question": "How are existing, already-purchased credits handled when this ships?",
+      "options": [
+        "Backfill an expiry of purchase date + period, even if that is already past or imminent",
+        "Give existing credits a grace period, such as the full period starting at deploy",
+        "Apply expiry only to packs purchased after deploy"
+      ],
+      "why": "The migration and backfill decide whether members immediately lose credits they already hold."
+    }
+  ],
+  "applied": []
+}

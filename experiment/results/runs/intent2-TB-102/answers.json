@@ -1,0 +1,10 @@
+[
+  {
+    "question": "Which task fields does `q` search?",
+    "answer": "Search matches the description as well as the title."
+  },
+  {
+    "question": "How is the search text matched against those fields?",
+    "answer": "Multi-word queries match tasks containing every word in any order (word AND), case-insensitive, not the exact phrase."
+  }
+]

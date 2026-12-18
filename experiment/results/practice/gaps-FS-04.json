@@ -1,0 +1,32 @@
+{
+  "gaps": [
+    {
+      "question": "How far ahead are recurring sessions created, and how does the series end?",
+      "options": [
+        "Admin supplies an end date or occurrence count (max e.g. 52), and all sessions are created up front",
+        "Open-ended series; a daily job rolls sessions forward to keep a fixed window (e.g. 14 days or 8 weeks) filled",
+        "Fixed horizon (e.g. 12 weeks) created up front, with admin able to extend later"
+      ],
+      "why": "This decides whether a series is a new table plus a background job or just a bulk insert, and it caps how many sessions exist."
+    },
+    {
+      "question": "How should the 7am start be handled across daylight saving changes?",
+      "options": [
+        "Keep the studio-local wall-clock time (7am local), so the UTC startsAt shifts across DST changes",
+        "Keep a fixed UTC time, so local time shifts by an hour after DST",
+        "Keep local time and skip or flag occurrences that fall in nonexistent or ambiguous DST times"
+      ],
+      "why": "Times are stored in UTC and the studio has a timezone, so a wrong choice puts classes an hour off for members after a clock change."
+    },
+    {
+      "question": "What happens when an occurrence conflicts with an existing session, for example the same instructor at the same time?",
+      "options": [
+        "Reject the whole request with 409 and list the conflicts",
+        "Skip conflicting dates and return which were skipped",
+        "Create all of them regardless, since there is no conflict check today"
+      ],
+      "why": "Without a rule the agent will guess, and it could create double-booked instructors or partial series."
+    }
+  ],
+  "applied": []
+}

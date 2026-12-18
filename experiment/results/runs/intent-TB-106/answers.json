@@ -1,0 +1,10 @@
+[
+  {
+    "question": "If some ids in the list don't exist, what should happen?",
+    "answer": "All or nothing: if any id does not exist, respond 400 and change no task."
+  },
+  {
+    "question": "How should duplicate ids and tasks that are already `done` be handled?",
+    "answer": "Tasks already `done` are left untouched; their `updated_at` does not change, and the response is 200. Duplicate ids are not settled by any decision."
+  }
+]

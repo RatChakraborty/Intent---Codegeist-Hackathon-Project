@@ -1,0 +1,18 @@
+{
+  "issueKey": "TB-103",
+  "specCreatedAt": "2026-12-18T21:06:26Z",
+  "model": "qwen3.5:4b",
+  "checkedAt": "2026-12-18T21:09:05Z",
+  "results": [
+    {
+      "id": "a1",
+      "verdict": "followed",
+      "evidence": "| GET | `/tasks/{id}` | 404 if missing, 410 if deleted |"
+    },
+    {
+      "id": "a2",
+      "verdict": "followed",
+      "evidence": "self.assertEqual(self.app.request(\"POST\", \"/tasks/%d/restore\" % t[\"id\"]).status, 409)"
+    }
+  ]
+}

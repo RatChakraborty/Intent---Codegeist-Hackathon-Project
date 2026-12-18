@@ -1,0 +1,13 @@
+{
+  "issueKey": "TB-108",
+  "specCreatedAt": "2026-12-18T21:02:15Z",
+  "model": "qwen3.5:4b",
+  "checkedAt": "2026-12-18T21:03:47Z",
+  "results": [
+    {
+      "id": "a1",
+      "verdict": "followed",
+      "evidence": "| POST | `/tasks/{id}/comments` | `author` and `text` required non-empty strings; returns 201 and the comment `{\"id\", \"task_id\", \"author\", \"text\", \"created_at\"}` |"
+    }
+  ]
+}

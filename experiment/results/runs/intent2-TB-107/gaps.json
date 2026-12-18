@@ -1,0 +1,32 @@
+{
+  "gaps": [
+    {
+      "question": "Should the export accept the same `status` and `assignee` query filters as `GET /tasks`, or always export all tasks?",
+      "options": [
+        "Always export all tasks, ignore query params",
+        "Support the same exact-match `status` and `assignee` filters as GET /tasks",
+        "Support the filters and return 400 on unknown query params"
+      ],
+      "why": "Ops may want a filtered weekly export, and reusing the filter changes the handler and tests."
+    },
+    {
+      "question": "Which columns, and in what order, should the CSV contain?",
+      "options": [
+        "All task fields: id,title,description,status,assignee,due,created_at,updated_at",
+        "Only the user-facing fields: id,title,status,assignee,due",
+        "All fields except description"
+      ],
+      "why": "The header row and column set are the contract the spreadsheet depends on, and the ticket doesn't specify them."
+    },
+    {
+      "question": "How should cells be protected against spreadsheet formula injection, since titles, descriptions and assignees are free text that begin with =, +, -, or @?",
+      "options": [
+        "No special handling, only standard CSV quoting and escaping",
+        "Prefix cells starting with = + - @ with a single quote",
+        "Prefix with a tab character or apostrophe only for those cells and document it"
+      ],
+      "why": "The file is opened in a spreadsheet, so unescaped user text could run formulas, but altering values changes the exported data."
+    }
+  ],
+  "applied": []
+}

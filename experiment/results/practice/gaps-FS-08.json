@@ -1,0 +1,32 @@
+{
+  "gaps": [
+    {
+      "question": "What happens to the member's existing future bookings when a freeze starts?",
+      "options": [
+        "Block creating a freeze while future bookings exist; the member must cancel them first",
+        "Auto-cancel all bookings falling in the freeze window and refund the credits (+1 refund rows) in the same transaction",
+        "Leave the bookings as they are and let the member keep attending"
+      ],
+      "why": "This decides whether the freeze touches bookings and credits, which must be transactional and consistent with the studio's no-penalty policy."
+    },
+    {
+      "question": "What happens to the 12 monthly credit grant and the monthly fee during a freeze?",
+      "options": [
+        "No grant and no fee for frozen months; the freeze must cover whole billing periods",
+        "Fee is waived but the grant is skipped; unused credits are kept",
+        "Fee is reduced to a flat holding fee and no grant is made"
+      ],
+      "why": "The grant logic and any billing integration must know whether to skip frozen members, and this has financial impact."
+    },
+    {
+      "question": "How is the freeze duration set and limited?",
+      "options": [
+        "Member picks start and end dates, with a maximum length (for example 3 months) and a limit on freezes per year",
+        "Open-ended freeze that the member or an admin ends manually",
+        "Fixed-length freeze options (for example 1, 2 or 3 months)"
+      ],
+      "why": "The limits, validation and auto-unfreeze job depend on this."
+    }
+  ],
+  "applied": []
+}

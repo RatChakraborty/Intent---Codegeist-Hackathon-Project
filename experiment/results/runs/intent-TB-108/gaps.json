@@ -1,0 +1,32 @@
+{
+  "gaps": [
+    {
+      "question": "What validation limits apply to a comment's `text` and `author`?",
+      "options": [
+        "Both required non-empty strings after trimming; text max 2000 chars, author max 100 (stored trimmed); otherwise 400",
+        "Both required non-empty strings, no length limit (like description)",
+        "Text required with a limit; author optional (null if omitted or empty)"
+      ],
+      "why": "The existing code has no shared rule for this, and the choice decides which inputs return 400 and whether unbounded text is stored."
+    },
+    {
+      "question": "What happens when comments are posted to or listed for a task that doesn't exist, and what happens to a task's comments when the task is deleted?",
+      "options": [
+        "404 {\"error\": \"not found\"} for both POST and GET on a missing task; deleting a task also deletes its comments",
+        "Same 404s, but keep comments after the task is deleted",
+        "GET on a missing task returns an empty list; POST returns 404"
+      ],
+      "why": "This decides the store's cleanup behavior in `delete` and the status codes. Task ids are never reused, so orphaned comments would stay unreachable."
+    },
+    {
+      "question": "What are the response and ordering contracts for the comment endpoints?",
+      "options": [
+        "POST returns 201 with the comment (id, author, text, created_at); GET lists oldest first by id",
+        "POST returns 201 with the comment but with no id; GET lists oldest first",
+        "POST returns 201 with the full updated comment list; GET lists newest first"
+      ],
+      "why": "Clients depend on the response shape, on whether comments have ids (needed for later edit or delete), and on the sort order."
+    }
+  ],
+  "applied": []
+}

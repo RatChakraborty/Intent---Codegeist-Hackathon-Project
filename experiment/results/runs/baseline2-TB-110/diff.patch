@@ -1,0 +1,79 @@
+diff --git a/README.md b/README.md
+index 449de37..27024b4 100644
+--- a/README.md
++++ b/README.md
+@@ -35,3 +35,5 @@ Errors are `{"error": "message"}` with status 400 (validation) or 404. Unknown f
+ - `taskboard/store.py`: in-memory storage (data is lost on restart).
+ - `taskboard/server.py`: `http.server` wrapper.
+ - `tests/test_baseline.py`: baseline tests.
++
++**WIP limit:** an assignee can have at most 3 tasks in `doing`. `POST /tasks` or `PATCH /tasks/{id}` that would exceed this (including reassigning a `doing` task) returns `409` with an error. Unassigned tasks are not limited.
+diff --git a/taskboard/__pycache__/__init__.cpython-313.pyc b/taskboard/__pycache__/__init__.cpython-313.pyc
+new file mode 100644
+index 0000000..63108ae
+Binary files /dev/null and b/taskboard/__pycache__/__init__.cpython-313.pyc differ
+diff --git a/taskboard/__pycache__/app.cpython-313.pyc b/taskboard/__pycache__/app.cpython-313.pyc
+new file mode 100644
+index 0000000..ec90643
+Binary files /dev/null and b/taskboard/__pycache__/app.cpython-313.pyc differ
+diff --git a/taskboard/__pycache__/store.cpython-313.pyc b/taskboard/__pycache__/store.cpython-313.pyc
+new file mode 100644
+index 0000000..c614ca6
+Binary files /dev/null and b/taskboard/__pycache__/store.cpython-313.pyc differ
+diff --git a/taskboard/app.py b/taskboard/app.py
+index 4921142..20d8302 100644
+--- a/taskboard/app.py
++++ b/taskboard/app.py
+@@ -12,6 +12,7 @@ from urllib.parse import parse_qs, urlsplit
+ from .store import TaskStore
+ 
+ STATUSES = ("todo", "doing", "done")
++WIP_LIMIT = 3
+ EDITABLE = ("title", "description", "status", "assignee", "due")
+ 
+ 
+@@ -80,6 +81,20 @@ class App:
+             raise ApiError(404, "task not found")
+         return task
+ 
++    def check_wip(self, task):
++        """Reject if task would put its assignee over the doing limit."""
++        if task["status"] != "doing" or task["assignee"] is None:
++            return
++        others = sum(
++            1
++            for t in self.store.all()
++            if t["status"] == "doing"
++            and t["assignee"] == task["assignee"]
++            and t["id"] != task.get("id")
++        )
++        if others >= WIP_LIMIT:
++            raise ApiError(409, f"WIP limit reached: {task['assignee']} already has {WIP_LIMIT} tasks in doing")
++
+     # ---- handlers -------------------------------------------------------
+ 
+     def health(self, query, body):
+@@ -99,6 +114,7 @@ class App:
+             raise ApiError(400, "title is required")
+         task = {"title": "", "description": "", "status": "todo", "assignee": None, "due": None}
+         apply_fields(task, data)
++        self.check_wip(task)
+         task["created_at"] = task["updated_at"] = self.now_iso()
+         return json_response(201, self.store.add(task))
+ 
+@@ -110,6 +126,7 @@ class App:
+         data = parse_object(body)
+         candidate = dict(task)
+         apply_fields(candidate, data)
++        self.check_wip(candidate)
+         candidate["updated_at"] = self.now_iso()
+         task.update(candidate)
+         return json_response(200, task)
+diff --git a/tests/__pycache__/__init__.cpython-313.pyc b/tests/__pycache__/__init__.cpython-313.pyc
+new file mode 100644
+index 0000000..ddc9bfc
+Binary files /dev/null and b/tests/__pycache__/__init__.cpython-313.pyc differ
+diff --git a/tests/__pycache__/test_baseline.cpython-313.pyc b/tests/__pycache__/test_baseline.cpython-313.pyc
+new file mode 100644
+index 0000000..b211b48
+Binary files /dev/null and b/tests/__pycache__/test_baseline.cpython-313.pyc differ

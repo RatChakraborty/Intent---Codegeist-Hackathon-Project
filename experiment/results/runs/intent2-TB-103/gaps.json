@@ -1,0 +1,32 @@
+{
+  "gaps": [
+    {
+      "question": "How should a soft-deleted task behave on other endpoints (GET /tasks/{id}, PATCH /tasks/{id}, repeat DELETE)?",
+      "options": [
+        "GET, PATCH and repeat DELETE all return 404 while deleted; only restore can reach it",
+        "GET /tasks/{id} returns the task with a deleted marker; PATCH is rejected with 409/400; repeat DELETE returns 204 (idempotent)",
+        "GET returns it, PATCH still works, repeat DELETE returns 404"
+      ],
+      "why": "Today a missing task is 404 everywhere, and each choice changes the handlers and the tests for every route."
+    },
+    {
+      "question": "What should POST /tasks/{id}/restore return in the edge cases: success, task not deleted, and task id that never existed?",
+      "options": [
+        "200 with the restored task; 404 if the id is unknown; 409 if the task is not deleted",
+        "200 with the restored task; 404 if unknown; 200 no-op if the task is not deleted (idempotent)",
+        "204 empty body on success; 404 for unknown or not-deleted tasks"
+      ],
+      "why": "The status codes and response body are part of the API contract and must be fixed to write handlers and tests."
+    },
+    {
+      "question": "Should deleted tasks be listable, and should they be kept forever?",
+      "options": [
+        "Keep forever; add a `GET /tasks?deleted=true` filter to list deleted tasks so they can be found and restored",
+        "Keep forever; no listing, so restore needs a known id",
+        "Keep for a retention window (e.g. 30 days) after which they are purged and restore returns 404"
+      ],
+      "why": "Without a way to find deleted ids, recovery is hard, and a purge window adds expiry logic and clock use."
+    }
+  ],
+  "applied": []
+}

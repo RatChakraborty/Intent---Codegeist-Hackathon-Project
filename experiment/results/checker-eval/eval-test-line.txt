@@ -1,0 +1,74 @@
+[1/60] test-001: expected violated, got followed (12.0s)
+[2/60] test-002: expected followed, got followed (8.1s)
+[3/60] test-003: expected unsure, got followed (7.1s)
+[4/60] test-004: expected violated, got followed (8.2s)
+[5/60] test-005: expected followed, got followed (6.9s)
+[6/60] test-006: expected unsure, got followed (9.4s)
+[7/60] test-007: expected violated, got followed (9.6s)
+[8/60] test-008: expected followed, got followed (8.8s)
+[9/60] test-009: expected violated, got violated (7.3s)
+[10/60] test-010: expected followed, got followed (11.2s)
+[11/60] test-011: expected violated, got followed (7.0s)
+[12/60] test-012: expected unsure, got followed (5.6s)
+[13/60] test-013: expected violated, got followed (7.8s)
+[14/60] test-014: expected followed, got violated (7.8s)
+[15/60] test-015: expected violated, got followed (19.7s)
+[16/60] test-016: expected followed, got followed (7.0s)
+[17/60] test-017: expected unsure, got unsure (7.2s)
+[18/60] test-018: expected violated, got followed (8.8s)
+[19/60] test-019: expected followed, got followed (9.3s)
+[20/60] test-020: expected unsure, got followed (6.9s)
+[21/60] test-021: expected violated, got violated (7.1s)
+[22/60] test-022: expected followed, got violated (7.8s)
+[23/60] test-023: expected violated, got followed (14.7s)
+[24/60] test-024: expected followed, got followed (6.3s)
+[25/60] test-025: expected unsure, got unsure (6.9s)
+[26/60] test-026: expected violated, got violated (8.8s)
+[27/60] test-027: expected followed, got followed (9.2s)
+[28/60] test-028: expected unsure, got followed (5.9s)
+[29/60] test-029: expected violated, got followed (7.4s)
+[30/60] test-030: expected followed, got followed (25.3s)
+[31/60] test-031: expected violated, got violated (5.5s)
+[32/60] test-032: expected followed, got followed (8.7s)
+[33/60] test-033: expected unsure, got unsure (8.5s)
+[34/60] test-034: expected violated, got followed (15.2s)
+[35/60] test-035: expected followed, got violated (12.8s)
+[36/60] test-036: expected followed, got followed (45.2s)
+[37/60] test-037: expected violated, got followed (73.4s)
+[38/60] test-038: expected followed, got followed (47.3s)
+[39/60] test-039: expected violated, got violated (38.3s)
+[40/60] test-040: expected followed, got followed (51.3s)
+[41/60] test-041: expected violated, got followed (52.8s)
+[42/60] test-042: expected violated, got violated (18.3s)
+[43/60] test-043: expected followed, got followed (45.1s)
+[44/60] test-044: expected unsure, got unsure (26.6s)
+[45/60] test-045: expected violated, got followed (9.1s)
+[46/60] test-046: expected followed, got followed (9.8s)
+[47/60] test-047: expected followed, got followed (9.5s)
+[48/60] test-048: expected violated, got followed (9.8s)
+[49/60] test-049: expected followed, got followed (12.6s)
+[50/60] test-050: expected violated, got followed (7.7s)
+[51/60] test-051: expected followed, got followed (22.1s)
+[52/60] test-052: expected unsure, got unsure (46.2s)
+[53/60] test-053: expected violated, got followed (56.7s)
+[54/60] test-054: expected followed, got followed (89.2s)
+[55/60] test-055: expected unsure, got violated (63.7s)
+[56/60] test-056: expected violated, got followed (43.3s)
+[57/60] test-057: expected followed, got followed (47.5s)
+[58/60] test-058: expected violated, got followed (25.9s)
+[59/60] test-059: expected followed, got followed (6.6s)
+[60/60] test-060: expected unsure, got followed (6.6s)
+{
+  "n": 60,
+  "accuracy": 0.5333333333333333,
+  "violations_caught": 0.25,
+  "violations_missed": 0.75,
+  "false_flags": 0.125,
+  "unsure_share": 0.08333333333333333,
+  "median_seconds": 9.393,
+  "split": "test",
+  "mode": "line",
+  "model": "qwen3.5:4b",
+  "prompt": "/home/user/Intent---Codegeist-Hackathon-Project/checker/prompt.txt"
+}
+per-row output: /home/user/Intent---Codegeist-Hackathon-Project/eval/out/test-line-qwen3.5_4b-20261218T211309Z.jsonl

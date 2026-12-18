@@ -1,0 +1,32 @@
+{
+  "gaps": [
+    {
+      "question": "What should `overdue` be when `due` is not a parseable YYYY-MM-DD date (due is free-form today, e.g. 'next friday')?",
+      "options": [
+        "Treat as not overdue (false) and leave validation unchanged",
+        "Start validating `due` as YYYY-MM-DD on create/PATCH (400 on bad input); existing bad values are false",
+        "Return null for unparseable values"
+      ],
+      "why": "The code doesn't validate `due`, so stored values may not be dates and the field's type and validation rules depend on this."
+    },
+    {
+      "question": "Is a task due today overdue, and which date defines 'today'?",
+      "options": [
+        "Overdue only if due is strictly before today's UTC date (due today is not overdue)",
+        "Overdue if due is today or earlier",
+        "Strictly before today, using a configured timezone instead of UTC"
+      ],
+      "why": "This sets the boundary comparison, and the clock only provides UTC."
+    },
+    {
+      "question": "Should tasks with status `done` or no due date ever be flagged overdue?",
+      "options": [
+        "Never overdue if done or due is null",
+        "Done tasks can still be overdue if the due date has passed (null due is false)",
+        "Done tasks are overdue only if they were completed late (needs a completion timestamp)"
+      ],
+      "why": "Managers want to see late tasks, and flagging completed work would change what the field means."
+    }
+  ],
+  "applied": []
+}

@@ -1,0 +1,10 @@
+[
+  {
+    "question": "Which status transitions are allowed?",
+    "answer": "`todo` cannot go straight to `done`; it must pass through `doing`. A `done` task can only be reopened to `todo`; `done` to `doing` is rejected."
+  },
+  {
+    "question": "What status code and message should an invalid transition return?",
+    "answer": "Invalid transitions are rejected with 409 Conflict. No decision specifies the message text."
+  }
+]

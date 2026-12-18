@@ -1,0 +1,6 @@
+[
+  {
+    "question": "What should the default and maximum limit be when `limit` is omitted or very large?",
+    "answer": "When `limit` is omitted, return at most 20 tasks (default page size 20). A `limit` above 100 is rejected with 400, not silently clamped."
+  }
+]

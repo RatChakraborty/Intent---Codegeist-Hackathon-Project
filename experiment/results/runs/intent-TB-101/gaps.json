@@ -1,0 +1,32 @@
+{
+  "gaps": [
+    {
+      "question": "How should invalid limit/offset values (non-integer, negative, limit=0) be handled?",
+      "options": [
+        "Return 400 with {\"error\": ...} for any non-integer, negative offset, or limit < 1",
+        "Silently fall back to defaults for invalid values",
+        "400 for non-integers/negatives, but allow limit=0 to return an empty list"
+      ],
+      "why": "Existing validation errors return 400, but a lenient fallback would hide client bugs, and the choice changes the parsing code and tests."
+    },
+    {
+      "question": "What should the default and maximum limit be when `limit` is omitted or very large?",
+      "options": [
+        "No default (omitted limit returns everything, keeping old behavior) and no maximum",
+        "Default 50 with a maximum of 200 (larger values are clamped)",
+        "Default 50 with a maximum of 200 (larger values return 400)"
+      ],
+      "why": "Existing clients call GET /tasks with no params, so a default limit would silently truncate their results, while having no cap leaves the performance problem open."
+    },
+    {
+      "question": "Should the response include paging metadata such as the total count?",
+      "options": [
+        "No, keep exactly {\"tasks\": [...]}",
+        "Add a `total` key next to `tasks` (additive, so old clients still work)",
+        "Return paging info in headers such as X-Total-Count"
+      ],
+      "why": "The UI needs to know when to stop paging, and the choice determines the response shape and tests."
+    }
+  ],
+  "applied": []
+}

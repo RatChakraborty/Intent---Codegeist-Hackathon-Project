@@ -1,0 +1,32 @@
+{
+  "gaps": [
+    {
+      "question": "What is the late-cancellation window?",
+      "options": [
+        "Fixed 12 hours before startsAt for all studios",
+        "Fixed 24 hours before startsAt",
+        "Configurable per studio (new field on Studio, admin-editable)"
+      ],
+      "why": "This decides which cancellations are penalized and whether a schema change, migration, seed update and admin endpoint are needed."
+    },
+    {
+      "question": "What does a late cancellation cost the member?",
+      "options": [
+        "Forfeit the credit (no refund row, so the class's 1 credit is kept)",
+        "Refund the credit but charge an extra 1-credit fee (net -1 more, a ledger row)",
+        "Partial: refund only for premium members, forfeit for basic members"
+      ],
+      "why": "This sets the ledger rows written on cancel, including a possible new ledger reason and whether the balance can go negative."
+    },
+    {
+      "question": "Can the fee push a member below zero credits, and what happens if they have none?",
+      "options": [
+        "Fee only applies by withholding the refund, so the balance never goes below zero",
+        "Allow a negative balance and block new bookings until it is cleared",
+        "Cap the fee at the available balance"
+      ],
+      "why": "The ledger is balance-based and booking is blocked at zero, so the code must handle a fee larger than the balance."
+    }
+  ],
+  "applied": []
+}

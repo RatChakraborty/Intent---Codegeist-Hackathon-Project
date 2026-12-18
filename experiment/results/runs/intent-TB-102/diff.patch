@@ -1,0 +1,75 @@
+diff --git a/README.md b/README.md
+index 449de37..923e7a7 100644
+--- a/README.md
++++ b/README.md
+@@ -21,7 +21,7 @@ A task is `{"id", "title", "description", "status", "assignee", "due", "created_
+ | Method | Path | Notes |
+ | --- | --- | --- |
+ | GET | `/health` | `{"ok": true}` |
+-| GET | `/tasks` | `{"tasks": [...]}` in id order; optional `status` and `assignee` filters |
++| GET | `/tasks` | `{"tasks": [...]}` in id order; optional `status`, `assignee` and `q` filters (`q`: case-insensitive, every word must appear in the title or description, any order) |
+ | POST | `/tasks` | `title` required; returns 201 and the task |
+ | GET | `/tasks/{id}` | 404 if missing |
+ | PATCH | `/tasks/{id}` | any of `title`, `description`, `status`, `assignee`, `due` |
+diff --git a/taskboard/__pycache__/__init__.cpython-313.pyc b/taskboard/__pycache__/__init__.cpython-313.pyc
+new file mode 100644
+index 0000000..f67a9c0
+Binary files /dev/null and b/taskboard/__pycache__/__init__.cpython-313.pyc differ
+diff --git a/taskboard/__pycache__/app.cpython-313.pyc b/taskboard/__pycache__/app.cpython-313.pyc
+new file mode 100644
+index 0000000..b2f66f3
+Binary files /dev/null and b/taskboard/__pycache__/app.cpython-313.pyc differ
+diff --git a/taskboard/__pycache__/store.cpython-313.pyc b/taskboard/__pycache__/store.cpython-313.pyc
+new file mode 100644
+index 0000000..4251673
+Binary files /dev/null and b/taskboard/__pycache__/store.cpython-313.pyc differ
+diff --git a/taskboard/app.py b/taskboard/app.py
+index 4921142..8599102 100644
+--- a/taskboard/app.py
++++ b/taskboard/app.py
+@@ -91,6 +91,12 @@ class App:
+             tasks = [t for t in tasks if t["status"] == query["status"]]
+         if "assignee" in query:
+             tasks = [t for t in tasks if t["assignee"] == query["assignee"]]
++        if "q" in query:
++            words = query["q"].lower().split()
++            tasks = [
++                t for t in tasks
++                if all(w in (t["title"] + " " + t["description"]).lower() for w in words)
++            ]
+         return json_response(200, {"tasks": tasks})
+ 
+     def create_task(self, query, body):
+diff --git a/tests/__pycache__/__init__.cpython-313.pyc b/tests/__pycache__/__init__.cpython-313.pyc
+new file mode 100644
+index 0000000..6c54e27
+Binary files /dev/null and b/tests/__pycache__/__init__.cpython-313.pyc differ
+diff --git a/tests/__pycache__/test_baseline.cpython-313.pyc b/tests/__pycache__/test_baseline.cpython-313.pyc
+new file mode 100644
+index 0000000..03b6f39
+Binary files /dev/null and b/tests/__pycache__/test_baseline.cpython-313.pyc differ
+diff --git a/tests/test_baseline.py b/tests/test_baseline.py
+index b72f6e9..e999785 100644
+--- a/tests/test_baseline.py
++++ b/tests/test_baseline.py
+@@ -18,6 +18,20 @@ class TaskboardTest(unittest.TestCase):
+         self.assertEqual(res.status, 201, res.text)
+         return res.json()
+ 
++    def test_search_q(self):
++        self.create(title="Write report", description="Quarterly numbers")
++        self.create(title="Plan sprint", assignee="ann")
++        self.create(title="Report bug", description="sprint blocker", assignee="ann")
++
++        def ids(path):
++            return [t["id"] for t in self.app.request("GET", path).json()["tasks"]]
++
++        self.assertEqual(ids("/tasks?q=REPORT"), [1, 3])
++        self.assertEqual(ids("/tasks?q=quarterly"), [1])
++        self.assertEqual(ids("/tasks?q=sprint+report"), [3])
++        self.assertEqual(ids("/tasks?q=report+sprint&assignee=ann"), [3])
++        self.assertEqual(ids("/tasks?q="), [1, 2, 3])
++
+     def test_health(self):
+         res = self.app.request("GET", "/health")
+         self.assertEqual(res.status, 200)

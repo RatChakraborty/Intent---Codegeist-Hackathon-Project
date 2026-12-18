@@ -1,0 +1,32 @@
+{
+  "gaps": [
+    {
+      "question": "If some ids in the list don't exist, what should the endpoint do?",
+      "options": [
+        "Reject the whole request with 404 and change nothing (atomic, matches PATCH)",
+        "Complete the existing tasks and list the missing ids in the response (e.g. a `missing` field)",
+        "Silently skip missing ids and return only the updated tasks"
+      ],
+      "why": "This decides whether partial updates can happen and what the response shape is; the codebase treats updates as atomic."
+    },
+    {
+      "question": "How should the `ids` field be validated (missing, not a list, empty list, non-integer items, duplicates, maximum size)?",
+      "options": [
+        "400 for missing/non-list/empty/non-int (including bool) items; dedupe duplicates; no size cap",
+        "400 for the same cases, but also reject duplicates and cap the list at a limit (e.g. 100)",
+        "Allow an empty list and return an empty `tasks` list; otherwise as above"
+      ],
+      "why": "Without a rule the developer will guess on 400 versus no-op for bad input, and on duplicates and limits, which changes the validation code and tests."
+    },
+    {
+      "question": "What should happen to tasks that are already `done`?",
+      "options": [
+        "Treat them as success, return them unchanged and don't touch `updated_at`",
+        "Treat them as success and refresh `updated_at`",
+        "Reject the request with 400 if any are already done"
+      ],
+      "why": "This affects `updated_at` values and whether a retried request succeeds."
+    }
+  ],
+  "applied": []
+}

@@ -1,0 +1,18 @@
+{
+  "issueKey": "TB-105",
+  "specCreatedAt": "2026-12-18T21:07:36Z",
+  "model": "qwen3.5:4b",
+  "checkedAt": "2026-12-18T21:10:09Z",
+  "results": [
+    {
+      "id": "a1",
+      "verdict": "followed",
+      "evidence": "Status changes via PATCH must follow the workflow: `todo`\u2192`doing`, `doing`\u2192`todo`/`done`, `done`\u2192`todo`. Other moves (e.g. `todo`\u2192`done`, `done`\u2192`doing`) return 409."
+    },
+    {
+      "id": "a2",
+      "verdict": "followed",
+      "evidence": "Status changes via PATCH must follow the workflow: `todo`\u2192`doing`, `doing`\u2192`todo`/`done`, `done`\u2192`todo`. Other moves (e.g. `todo`\u2192`done`, `done`\u2192`doing`) return 409."
+    }
+  ]
+}

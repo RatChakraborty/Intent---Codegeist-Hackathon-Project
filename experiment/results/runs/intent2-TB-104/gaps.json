@@ -1,0 +1,32 @@
+{
+  "gaps": [
+    {
+      "question": "What should `overdue` be when `due` is not a valid YYYY-MM-DD date? `due` is currently free-form and unvalidated, so existing or new tasks may hold values like 'next friday'.",
+      "options": [
+        "Treat unparseable due as overdue=false and keep accepting free-form due values",
+        "Start validating `due` as YYYY-MM-DD on POST/PATCH (400 on bad input) and treat any legacy bad value as overdue=false",
+        "Validate on write and also return an error or null for `overdue` when stored value is unparseable"
+      ],
+      "why": "The code has to either parse defensively or change validation, and a wrong guess could cause 500s or break existing clients."
+    },
+    {
+      "question": "Is a task due today overdue, and which 'today' is used (UTC date from the injected clock, or another timezone)?",
+      "options": [
+        "Overdue only when due is strictly before today's UTC date (due today is not overdue)",
+        "Overdue when due is on or before today's UTC date",
+        "Strictly before today, using a configurable or team-local timezone instead of UTC"
+      ],
+      "why": "This sets the boundary comparison and timezone, which decide whether tasks due today are flagged."
+    },
+    {
+      "question": "Should tasks with status `done` ever be flagged overdue?",
+      "options": [
+        "Never: overdue = false when status is done",
+        "Yes: overdue depends only on the due date, regardless of status",
+        "Overdue only if not done, and the field is documented as such in the README"
+      ],
+      "why": "Managers want to see late tasks, and flagging completed work would mislead them, but the ticket says it is based only on `due`."
+    }
+  ],
+  "applied": []
+}

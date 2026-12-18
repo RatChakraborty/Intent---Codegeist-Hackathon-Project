@@ -1,0 +1,32 @@
+{
+  "gaps": [
+    {
+      "question": "What does a guest pass cost, and who pays?",
+      "options": [
+        "Guest takes 1 extra credit from the member's balance (member needs 2 credits in total, 402 no_credits otherwise)",
+        "Separate guest-pass allowance (e.g. premium gets N per month) that is not tied to credits",
+        "Guest passes are free but limited per member, with no credit charged"
+      ],
+      "why": "This decides the ledger rows, the balance check and whether a new allowance table is needed."
+    },
+    {
+      "question": "How is the guest represented, and what is collected about them?",
+      "options": [
+        "Guest is a flag/count on the member's booking (guestCount), with no guest details",
+        "Separate guest record on the booking with name and email (required)",
+        "Guest record with name only, and optional email"
+      ],
+      "why": "This decides the schema and migration, the unique (sessionId, memberId) constraint, and whether the guest can get notifications."
+    },
+    {
+      "question": "Can a member book a guest without booking themselves, and how many guests per booking?",
+      "options": [
+        "Guest only comes with the member's own booking, max 1 guest per booking",
+        "Guest only comes with the member's own booking, up to N guests, with N set in config",
+        "Member can book a guest pass alone, with no own place"
+      ],
+      "why": "This changes the API shape (POST /bookings with a guest field or a new endpoint) and the capacity check."
+    }
+  ],
+  "applied": []
+}

@@ -1,0 +1,32 @@
+{
+  "gaps": [
+    {
+      "question": "How long before the class start should the reminder be sent?",
+      "options": [
+        "24 hours before",
+        "2 hours before",
+        "Both: 24 hours and 2 hours before"
+      ],
+      "why": "This sets the job's time window and whether a sent-tracking record needs one or several entries per booking."
+    },
+    {
+      "question": "What happens with bookings made inside the reminder window (e.g. booked 1 hour before a class when the lead time is 2 hours or 24 hours)?",
+      "options": [
+        "Skip the reminder, since the booking confirmation was just sent",
+        "Send the reminder immediately on the next job run",
+        "Send it only if more than a minimum gap (e.g. 30 min) remains before start"
+      ],
+      "why": "The job runs every minute and a naive 'starts within N hours' query would either spam or silently skip late bookings."
+    },
+    {
+      "question": "How do we make sure each booking gets a reminder only once, and what happens if sending fails?",
+      "options": [
+        "Add a reminderSentAt column on Booking, set after a successful send, and retry on later runs until the class starts",
+        "Add a reminderSentAt column, set before sending, with no retry (at most once)",
+        "Create a separate reminders table with status and attempts, retrying a limited number of times"
+      ],
+      "why": "The cron runs every minute and overlaps, so without a persisted marker and a failure policy members get duplicates or no reminder, and the choice needs a migration and a seed update."
+    }
+  ],
+  "applied": []
+}

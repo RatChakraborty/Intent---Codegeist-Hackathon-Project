@@ -1,0 +1,10 @@
+[
+  {
+    "question": "Which date formats should `due` accept?",
+    "answer": "Only `YYYY-MM-DD` is accepted. Datetime strings such as `2027-04-01T10:00:00` are rejected with 400, not truncated."
+  },
+  {
+    "question": "Can `due` be a date in the past?",
+    "answer": "On create, a due date in the past (before today, UTC) is rejected with 400. Today is allowed."
+  }
+]

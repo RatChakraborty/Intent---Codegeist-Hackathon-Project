@@ -1,0 +1,134 @@
+diff --git a/README.md b/README.md
+index 449de37..ee7954a 100644
+--- a/README.md
++++ b/README.md
+@@ -25,9 +25,10 @@ A task is `{"id", "title", "description", "status", "assignee", "due", "created_
+ | POST | `/tasks` | `title` required; returns 201 and the task |
+ | GET | `/tasks/{id}` | 404 if missing |
+ | PATCH | `/tasks/{id}` | any of `title`, `description`, `status`, `assignee`, `due` |
+-| DELETE | `/tasks/{id}` | 204 |
++| DELETE | `/tasks/{id}` | 204; soft delete. The task disappears from `GET /tasks` and `GET`/`PATCH`/`DELETE /tasks/{id}` (404) but can be restored |
++| POST | `/tasks/{id}/restore` | restores a deleted task, returns 200 and the task; 404 if unknown, 409 if not deleted |
+ 
+-Errors are `{"error": "message"}` with status 400 (validation) or 404. Unknown fields are rejected. A failed update changes nothing.
++Errors are `{"error": "message"}` with status 400 (validation), 404 or 409. Unknown fields are rejected. A failed update changes nothing.
+ 
+ ## Layout
+ 
+diff --git a/taskboard/__pycache__/__init__.cpython-313.pyc b/taskboard/__pycache__/__init__.cpython-313.pyc
+new file mode 100644
+index 0000000..c68c4ba
+Binary files /dev/null and b/taskboard/__pycache__/__init__.cpython-313.pyc differ
+diff --git a/taskboard/__pycache__/app.cpython-313.pyc b/taskboard/__pycache__/app.cpython-313.pyc
+new file mode 100644
+index 0000000..7a42c3d
+Binary files /dev/null and b/taskboard/__pycache__/app.cpython-313.pyc differ
+diff --git a/taskboard/__pycache__/store.cpython-313.pyc b/taskboard/__pycache__/store.cpython-313.pyc
+new file mode 100644
+index 0000000..49c01a4
+Binary files /dev/null and b/taskboard/__pycache__/store.cpython-313.pyc differ
+diff --git a/taskboard/app.py b/taskboard/app.py
+index 4921142..71dac04 100644
+--- a/taskboard/app.py
++++ b/taskboard/app.py
+@@ -55,6 +55,7 @@ class App:
+             ("GET", r"/tasks/(\d+)", self.get_task),
+             ("PATCH", r"/tasks/(\d+)", self.update_task),
+             ("DELETE", r"/tasks/(\d+)", self.delete_task),
++            ("POST", r"/tasks/(\d+)/restore", self.restore_task),
+         ]
+ 
+     # ---- dispatch -------------------------------------------------------
+@@ -119,6 +120,14 @@ class App:
+         self.store.delete(int(task_id))
+         return Response(204)
+ 
++    def restore_task(self, task_id, query, body):
++        task = self.store.restore(int(task_id))
++        if task is None:
++            if self.store.get(int(task_id)) is not None:
++                raise ApiError(409, "task is not deleted")
++            raise ApiError(404, "task not found")
++        return json_response(200, task)
++
+ 
+ # ---- validation ---------------------------------------------------------
+ 
+diff --git a/taskboard/store.py b/taskboard/store.py
+index 4290c26..de1d8e5 100644
+--- a/taskboard/store.py
++++ b/taskboard/store.py
+@@ -4,6 +4,7 @@
+ class TaskStore:
+     def __init__(self):
+         self._tasks = {}
++        self._deleted = {}
+         self._next_id = 1
+ 
+     def add(self, task):
+@@ -13,10 +14,26 @@ class TaskStore:
+         return task
+ 
+     def get(self, task_id):
++        """Return a live (not deleted) task, or None."""
+         return self._tasks.get(task_id)
+ 
++    def get_deleted(self, task_id):
++        return self._deleted.get(task_id)
++
+     def all(self):
+         return [self._tasks[k] for k in sorted(self._tasks)]
+ 
+     def delete(self, task_id):
+-        return self._tasks.pop(task_id, None) is not None
++        """Soft delete: move the task aside so it can be restored."""
++        task = self._tasks.pop(task_id, None)
++        if task is None:
++            return False
++        self._deleted[task_id] = task
++        return True
++
++    def restore(self, task_id):
++        task = self._deleted.pop(task_id, None)
++        if task is None:
++            return None
++        self._tasks[task_id] = task
++        return task
+diff --git a/tests/__pycache__/__init__.cpython-313.pyc b/tests/__pycache__/__init__.cpython-313.pyc
+new file mode 100644
+index 0000000..61db2d2
+Binary files /dev/null and b/tests/__pycache__/__init__.cpython-313.pyc differ
+diff --git a/tests/__pycache__/test_baseline.cpython-313.pyc b/tests/__pycache__/test_baseline.cpython-313.pyc
+new file mode 100644
+index 0000000..a72e177
+Binary files /dev/null and b/tests/__pycache__/test_baseline.cpython-313.pyc differ
+diff --git a/tests/test_baseline.py b/tests/test_baseline.py
+index b72f6e9..11e713f 100644
+--- a/tests/test_baseline.py
++++ b/tests/test_baseline.py
+@@ -79,6 +79,25 @@ class TaskboardTest(unittest.TestCase):
+         self.assertEqual(self.app.request("GET", f"/tasks/{task['id']}").status, 404)
+         self.assertEqual(self.app.request("DELETE", f"/tasks/{task['id']}").status, 404)
+ 
++    def test_deleted_task_hidden_and_restorable(self):
++        task = self.create()
++        other = self.create(title="other")
++        tid = task["id"]
++        self.app.request("DELETE", f"/tasks/{tid}")
++        ids = [t["id"] for t in self.app.request("GET", "/tasks").json()["tasks"]]
++        self.assertEqual(ids, [other["id"]])
++        self.assertEqual(self.app.request("PATCH", f"/tasks/{tid}", {"title": "x"}).status, 404)
++        res = self.app.request("POST", f"/tasks/{tid}/restore")
++        self.assertEqual(res.status, 200)
++        self.assertEqual(res.json(), task)
++        ids = [t["id"] for t in self.app.request("GET", "/tasks").json()["tasks"]]
++        self.assertEqual(ids, [tid, other["id"]])
++
++    def test_restore_errors(self):
++        task = self.create()
++        self.assertEqual(self.app.request("POST", f"/tasks/{task['id']}/restore").status, 409)
++        self.assertEqual(self.app.request("POST", "/tasks/99/restore").status, 404)
++
+     def test_unknown_route(self):
+         self.assertEqual(self.app.request("GET", "/nope").status, 404)
+         self.assertEqual(self.app.request("PUT", "/tasks/1").status, 404)

@@ -1,0 +1,32 @@
+{
+  "gaps": [
+    {
+      "question": "What counts as a no-show, and when is it recorded?",
+      "options": [
+        "A 'booked' booking is marked no_show by a job once check-in closes (15 min after start); new status 'no_show'",
+        "Staff explicitly mark no-shows via a new admin endpoint after class",
+        "Automatic by the job, but staff/admin can reverse it afterwards"
+      ],
+      "why": "Check-in closes 15 minutes after start and the Booking status has no no-show value, so the trigger and data model depend on this."
+    },
+    {
+      "question": "What is the consequence for repeat offenders?",
+      "options": [
+        "Notification warning only (email at N no-shows)",
+        "Automatic temporary suspension of booking (existing status 'suspended' or a new booking-ban field with end date)",
+        "Credit penalty: no refund or an extra credit charge per no-show beyond a threshold"
+      ],
+      "why": "Each option changes the schema, ledger writes and the member's access, and suspension would also block members who are existing bookings holders."
+    },
+    {
+      "question": "What is the threshold and window for 'repeat offender'?",
+      "options": [
+        "3 no-shows in a rolling 30 days",
+        "3 no-shows in a calendar month in the studio's timezone",
+        "Lifetime count, reset by admin"
+      ],
+      "why": "The counting rule determines the query, the reset behaviour and the tests."
+    }
+  ],
+  "applied": []
+}

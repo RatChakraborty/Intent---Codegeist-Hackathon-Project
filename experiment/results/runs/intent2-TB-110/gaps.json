@@ -1,0 +1,32 @@
+{
+  "gaps": [
+    {
+      "question": "What HTTP status should be returned when the WIP limit is exceeded?",
+      "options": [
+        "409 Conflict",
+        "400 Bad Request (same as validation errors)",
+        "422 Unprocessable Entity"
+      ],
+      "why": "Existing code only uses 400 and 404, so the status code is a client-visible contract the developer would otherwise guess."
+    },
+    {
+      "question": "Which tasks count toward a person's limit of 3, and what about tasks with no assignee?",
+      "options": [
+        "Count tasks with status doing and the same assignee; unassigned tasks are exempt from the limit",
+        "Same as above, but treat all unassigned doing tasks as one shared pool limited to 3",
+        "Reject moving a task to doing if it has no assignee"
+      ],
+      "why": "The limit is per person, but assignee is nullable, so unassigned tasks need a defined rule."
+    },
+    {
+      "question": "Should the limit also apply when an already-doing task is reassigned to someone at the limit, or when a PATCH changes only the assignee?",
+      "options": [
+        "Yes, check whenever the resulting task is in doing and the assignee or status changed",
+        "Only check when status changes into doing",
+        "Check on every PATCH of a doing task, but exclude the task itself from the count"
+      ],
+      "why": "Reassigning a doing task can push another person over the limit without any status change, and the check must not count the task itself."
+    }
+  ],
+  "applied": []
+}

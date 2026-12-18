@@ -1,0 +1,10 @@
+[
+  {
+    "question": "If some ids in the list don't exist, what should the endpoint do?",
+    "answer": "It is all or nothing: if any id does not exist, respond 400 and change no task."
+  },
+  {
+    "question": "What should happen to tasks that are already `done`?",
+    "answer": "Tasks already `done` are left untouched, so their `updated_at` does not change, and the response is 200."
+  }
+]

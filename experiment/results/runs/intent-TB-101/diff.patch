@@ -1,0 +1,103 @@
+diff --git a/README.md b/README.md
+index 449de37..363dbb9 100644
+--- a/README.md
++++ b/README.md
+@@ -21,7 +21,7 @@ A task is `{"id", "title", "description", "status", "assignee", "due", "created_
+ | Method | Path | Notes |
+ | --- | --- | --- |
+ | GET | `/health` | `{"ok": true}` |
+-| GET | `/tasks` | `{"tasks": [...]}` in id order; optional `status` and `assignee` filters |
++| GET | `/tasks` | `{"tasks": [...]}` in id order; optional `status` and `assignee` filters; paged with `limit` (default 20, max 100, above that is 400) and `offset` (default 0) |
+ | POST | `/tasks` | `title` required; returns 201 and the task |
+ | GET | `/tasks/{id}` | 404 if missing |
+ | PATCH | `/tasks/{id}` | any of `title`, `description`, `status`, `assignee`, `due` |
+diff --git a/taskboard/__pycache__/__init__.cpython-313.pyc b/taskboard/__pycache__/__init__.cpython-313.pyc
+new file mode 100644
+index 0000000..9d43069
+Binary files /dev/null and b/taskboard/__pycache__/__init__.cpython-313.pyc differ
+diff --git a/taskboard/__pycache__/app.cpython-313.pyc b/taskboard/__pycache__/app.cpython-313.pyc
+new file mode 100644
+index 0000000..f3684b2
+Binary files /dev/null and b/taskboard/__pycache__/app.cpython-313.pyc differ
+diff --git a/taskboard/__pycache__/store.cpython-313.pyc b/taskboard/__pycache__/store.cpython-313.pyc
+new file mode 100644
+index 0000000..c7ba292
+Binary files /dev/null and b/taskboard/__pycache__/store.cpython-313.pyc differ
+diff --git a/taskboard/app.py b/taskboard/app.py
+index 4921142..10a056b 100644
+--- a/taskboard/app.py
++++ b/taskboard/app.py
+@@ -12,6 +12,8 @@ from urllib.parse import parse_qs, urlsplit
+ from .store import TaskStore
+ 
+ STATUSES = ("todo", "doing", "done")
++DEFAULT_LIMIT = 20
++MAX_LIMIT = 100
+ EDITABLE = ("title", "description", "status", "assignee", "due")
+ 
+ 
+@@ -91,7 +93,11 @@ class App:
+             tasks = [t for t in tasks if t["status"] == query["status"]]
+         if "assignee" in query:
+             tasks = [t for t in tasks if t["assignee"] == query["assignee"]]
+-        return json_response(200, {"tasks": tasks})
++        limit = parse_int(query, "limit", DEFAULT_LIMIT, 1)
++        if limit > MAX_LIMIT:
++            raise ApiError(400, "limit must be at most %d" % MAX_LIMIT)
++        offset = parse_int(query, "offset", 0, 0)
++        return json_response(200, {"tasks": tasks[offset:offset + limit]})
+ 
+     def create_task(self, query, body):
+         data = parse_object(body)
+@@ -123,6 +129,18 @@ class App:
+ # ---- validation ---------------------------------------------------------
+ 
+ 
++def parse_int(query, name, default, minimum):
++    if name not in query:
++        return default
++    try:
++        value = int(query[name])
++    except ValueError:
++        raise ApiError(400, "%s must be an integer" % name)
++    if value < minimum:
++        raise ApiError(400, "%s must be at least %d" % (name, minimum))
++    return value
++
++
+ def parse_object(body):
+     if isinstance(body, (bytes, str)):
+         try:
+diff --git a/tests/__pycache__/__init__.cpython-313.pyc b/tests/__pycache__/__init__.cpython-313.pyc
+new file mode 100644
+index 0000000..3d53e69
+Binary files /dev/null and b/tests/__pycache__/__init__.cpython-313.pyc differ
+diff --git a/tests/__pycache__/test_baseline.cpython-313.pyc b/tests/__pycache__/test_baseline.cpython-313.pyc
+new file mode 100644
+index 0000000..c817b4d
+Binary files /dev/null and b/tests/__pycache__/test_baseline.cpython-313.pyc differ
+diff --git a/tests/test_baseline.py b/tests/test_baseline.py
+index b72f6e9..d712acd 100644
+--- a/tests/test_baseline.py
++++ b/tests/test_baseline.py
+@@ -84,5 +84,20 @@ class TaskboardTest(unittest.TestCase):
+         self.assertEqual(self.app.request("PUT", "/tasks/1").status, 404)
+ 
+ 
++    def test_list_pagination(self):
++        for i in range(25):
++            self.create(title="t%d" % i, assignee="a" if i % 2 == 0 else "b")
++        ids = lambda path: [t["id"] for t in self.app.request("GET", path).json()["tasks"]]
++        self.assertEqual(len(ids("/tasks")), 20)
++        self.assertEqual(ids("/tasks?limit=3&offset=2"), [3, 4, 5])
++        self.assertEqual(len(ids("/tasks?limit=100")), 25)
++        self.assertEqual(ids("/tasks?offset=30"), [])
++        self.assertEqual(ids("/tasks?assignee=a&limit=2&offset=1"), [3, 5])
++
++    def test_list_pagination_rejects_bad_values(self):
++        for q in ("limit=101", "limit=0", "limit=x", "offset=-1", "offset=x"):
++            self.assertEqual(self.app.request("GET", "/tasks?" + q).status, 400, q)
++
++
+ if __name__ == "__main__":
+     unittest.main()

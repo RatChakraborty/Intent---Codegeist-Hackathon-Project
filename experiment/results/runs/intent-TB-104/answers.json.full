@@ -1,0 +1,21 @@
+[
+  {
+    "question": "What should `overdue` be when `due` is not a parseable YYYY-MM-DD date (due is free-form today, e.g. 'next friday')?",
+    "answer": null,
+    "decisions": []
+  },
+  {
+    "question": "Is a task due today overdue, and which date defines 'today'?",
+    "answer": "A task due today is not overdue; it becomes overdue the day after its due date, with dates compared in UTC.",
+    "decisions": [
+      "TB-104.1"
+    ]
+  },
+  {
+    "question": "Should tasks with status `done` or no due date ever be flagged overdue?",
+    "answer": "A task with status `done` is never overdue. Nothing is specified for tasks with no due date.",
+    "decisions": [
+      "TB-104.2"
+    ]
+  }
+]

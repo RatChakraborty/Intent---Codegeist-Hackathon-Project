@@ -1,0 +1,32 @@
+{
+  "gaps": [
+    {
+      "question": "If some ids in the list don't exist, what should happen?",
+      "options": [
+        "Atomic: return 404 naming the missing ids and change nothing",
+        "Partial: complete the existing tasks and return the updated tasks plus a list of missing ids",
+        "Silently skip missing ids and return only the updated tasks"
+      ],
+      "why": "Existing PATCH is atomic and 404s on missing tasks, so the bulk behavior for missing ids decides whether any data changes and which status code is returned."
+    },
+    {
+      "question": "How should an invalid `ids` value be handled (missing key, not a list, empty list, non-integer or boolean items)?",
+      "options": [
+        "400 with a specific error message for each case, including an empty list",
+        "Treat an empty list as a success returning {\"tasks\": []} and 400 for the other invalid cases",
+        "Coerce numeric strings to ints and 400 only on what can't be coerced"
+      ],
+      "why": "The validation rules and error messages are written into the handler and tests, and an empty list could be an error or a no-op."
+    },
+    {
+      "question": "How should duplicate ids and tasks that are already `done` be handled?",
+      "options": [
+        "Dedupe ids, and include already-done tasks in the response without changing updated_at",
+        "Dedupe ids, and refresh updated_at on all tasks, including already-done ones",
+        "Reject duplicates with 400"
+      ],
+      "why": "This determines whether updated_at changes on tasks that are already done and how many tasks the response contains."
+    }
+  ],
+  "applied": []
+}

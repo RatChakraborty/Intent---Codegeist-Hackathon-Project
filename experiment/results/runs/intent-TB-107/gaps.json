@@ -1,0 +1,32 @@
+{
+  "gaps": [
+    {
+      "question": "Should the export accept the same `status` and `assignee` query filters as GET /tasks, or always export every task?",
+      "options": [
+        "Always export all tasks, ignoring query params",
+        "Support the same exact-match `status` and `assignee` filters as GET /tasks",
+        "Support the filters and reject unknown query params with 400"
+      ],
+      "why": "Ops may want a subset, and the handler must decide whether to reuse the list filtering logic."
+    },
+    {
+      "question": "Which columns, in what order, should the CSV contain?",
+      "options": [
+        "All task fields: id,title,description,status,assignee,due,created_at,updated_at",
+        "Only the user-facing fields: id,title,status,assignee,due",
+        "All fields except description"
+      ],
+      "why": "The header row and the values written per row depend on the column set, and tests will assert it."
+    },
+    {
+      "question": "How should cells that start with =, +, -, or @ (spreadsheet formula injection) be handled?",
+      "options": [
+        "Export values as-is (only standard CSV quoting)",
+        "Prefix such cells with a single quote to neutralize formulas",
+        "Prefix with a tab character"
+      ],
+      "why": "Titles and descriptions are free-form user input opened in a spreadsheet, so unsafe values could execute formulas, but altering them changes the exported data."
+    }
+  ],
+  "applied": []
+}

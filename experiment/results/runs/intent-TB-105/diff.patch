@@ -1,0 +1,64 @@
+diff --git a/taskboard/__pycache__/__init__.cpython-313.pyc b/taskboard/__pycache__/__init__.cpython-313.pyc
+new file mode 100644
+index 0000000..4f9f231
+Binary files /dev/null and b/taskboard/__pycache__/__init__.cpython-313.pyc differ
+diff --git a/taskboard/__pycache__/app.cpython-313.pyc b/taskboard/__pycache__/app.cpython-313.pyc
+new file mode 100644
+index 0000000..e847965
+Binary files /dev/null and b/taskboard/__pycache__/app.cpython-313.pyc differ
+diff --git a/taskboard/__pycache__/store.cpython-313.pyc b/taskboard/__pycache__/store.cpython-313.pyc
+new file mode 100644
+index 0000000..d66f719
+Binary files /dev/null and b/taskboard/__pycache__/store.cpython-313.pyc differ
+diff --git a/taskboard/app.py b/taskboard/app.py
+index 4921142..ea50755 100644
+--- a/taskboard/app.py
++++ b/taskboard/app.py
+@@ -12,7 +12,8 @@ from urllib.parse import parse_qs, urlsplit
+ from .store import TaskStore
+ 
+ STATUSES = ("todo", "doing", "done")
+-EDITABLE = ("title", "description", "status", "assignee", "due")
++INVALID_TRANSITIONS = {("todo", "done"), ("done", "doing")}
++EDITABLE =("title", "description", "status", "assignee", "due")
+ 
+ 
+ class Response:
+@@ -110,6 +111,9 @@ class App:
+         data = parse_object(body)
+         candidate = dict(task)
+         apply_fields(candidate, data)
++        old, new = task["status"], candidate["status"]
++        if old != new and (old, new) in INVALID_TRANSITIONS:
++            raise ApiError(409, "invalid status transition: %s to %s" % (old, new))
+         candidate["updated_at"] = self.now_iso()
+         task.update(candidate)
+         return json_response(200, task)
+diff --git a/tests/__pycache__/test_baseline.cpython-313.pyc b/tests/__pycache__/test_baseline.cpython-313.pyc
+new file mode 100644
+index 0000000..13d0bf7
+Binary files /dev/null and b/tests/__pycache__/test_baseline.cpython-313.pyc differ
+diff --git a/tests/test_baseline.py b/tests/test_baseline.py
+index b72f6e9..6a56c25 100644
+--- a/tests/test_baseline.py
++++ b/tests/test_baseline.py
+@@ -83,6 +83,19 @@ class TaskboardTest(unittest.TestCase):
+         self.assertEqual(self.app.request("GET", "/nope").status, 404)
+         self.assertEqual(self.app.request("PUT", "/tasks/1").status, 404)
+ 
++    def patch_status(self, task_id, status):
++        return self.app.request("PATCH", "/tasks/%d" % task_id, {"status": status})
++
++    def test_status_workflow(self):
++        task = self.create()
++        tid = task["id"]
++        self.assertEqual(self.patch_status(tid, "done").status, 409)
++        self.assertEqual(self.app.request("GET", "/tasks/%d" % tid).json()["status"], "todo")
++        self.assertEqual(self.patch_status(tid, "doing").status, 200)
++        self.assertEqual(self.patch_status(tid, "done").status, 200)
++        self.assertEqual(self.patch_status(tid, "doing").status, 409)
++        self.assertEqual(self.patch_status(tid, "todo").status, 200)
++
+ 
+ if __name__ == "__main__":
+     unittest.main()

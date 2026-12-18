@@ -1,0 +1,32 @@
+{
+  "gaps": [
+    {
+      "question": "Which task fields should the `q` text be matched against?",
+      "options": [
+        "title only",
+        "title and description",
+        "title, description, and assignee"
+      ],
+      "why": "This decides which tasks are returned, and developers would otherwise guess the searchable fields."
+    },
+    {
+      "question": "How should matching work (case sensitivity and match type)?",
+      "options": [
+        "Case-insensitive substring match on the whole query string",
+        "Case-insensitive match where every whitespace-separated word must appear (any order)",
+        "Case-sensitive substring match"
+      ],
+      "why": "This changes which tasks match for ordinary queries such as multi-word or mixed-case searches."
+    },
+    {
+      "question": "How should an empty or whitespace-only `q` (e.g. `?q=`) be handled?",
+      "options": [
+        "Ignore it and return all tasks, as if `q` were absent",
+        "Return 400 with an error such as \"q must not be empty\"",
+        "Trim it first, then ignore it if empty"
+      ],
+      "why": "Clients often send an empty search box, and the choice between a filter, an error and no filter changes the response."
+    }
+  ],
+  "applied": []
+}

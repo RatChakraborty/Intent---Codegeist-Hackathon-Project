@@ -1,0 +1,10 @@
+Traceback (most recent call last):
+  File "/home/user/Intent---Codegeist-Hackathon-Project/eval/run_eval.py", line 88, in <module>
+    sys.exit(main())
+             ~~~~^^
+  File "/home/user/Intent---Codegeist-Hackathon-Project/eval/run_eval.py", line 48, in main
+    line_call = claude_line_call_factory() if args.mode != "legacy" else checker.call_line_model
+                ~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/home/user/Intent---Codegeist-Hackathon-Project/eval/common.py", line 67, in claude_line_call_factory
+    import anthropic
+ModuleNotFoundError: No module named 'anthropic'

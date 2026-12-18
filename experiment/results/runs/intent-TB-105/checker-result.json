@@ -1,0 +1,18 @@
+{
+  "issueKey": "TB-105",
+  "specCreatedAt": "2026-12-18T21:00:27Z",
+  "model": "qwen3.5:4b",
+  "checkedAt": "2026-12-18T21:02:01Z",
+  "results": [
+    {
+      "id": "a1",
+      "verdict": "followed",
+      "evidence": "INVALID_TRANSITIONS = {(\"todo\", \"done\"), (\"done\", \"doing\")}"
+    },
+    {
+      "id": "a2",
+      "verdict": "followed",
+      "evidence": "if old != new and (old, new) in INVALID_TRANSITIONS:"
+    }
+  ]
+}

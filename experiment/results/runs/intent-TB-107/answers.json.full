@@ -1,0 +1,21 @@
+[
+  {
+    "question": "Should the export accept the same `status` and `assignee` query filters as GET /tasks, or always export every task?",
+    "answer": "The export honours the same `status` and `assignee` filters as `GET /tasks`.",
+    "decisions": [
+      "TB-107.1"
+    ]
+  },
+  {
+    "question": "Which columns, in what order, should the CSV contain?",
+    "answer": "The columns are exactly `id,title,status,assignee,due` in that order, with no description or timestamps.",
+    "decisions": [
+      "TB-107.2"
+    ]
+  },
+  {
+    "question": "How should cells that start with =, +, -, or @ (spreadsheet formula injection) be handled?",
+    "answer": null,
+    "decisions": []
+  }
+]

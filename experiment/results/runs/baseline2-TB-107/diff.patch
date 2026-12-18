@@ -1,0 +1,138 @@
+diff --git a/README.md b/README.md
+index 449de37..63e260c 100644
+--- a/README.md
++++ b/README.md
+@@ -23,6 +23,7 @@ A task is `{"id", "title", "description", "status", "assignee", "due", "created_
+ | GET | `/health` | `{"ok": true}` |
+ | GET | `/tasks` | `{"tasks": [...]}` in id order; optional `status` and `assignee` filters |
+ | POST | `/tasks` | `title` required; returns 201 and the task |
++| GET | `/tasks/export.csv` | CSV download (`text/csv`) with a header row; same `status`/`assignee` filters. Cells starting with `=`, `+`, `-` or `@` are prefixed with `'` so spreadsheets don't run them as formulas |
+ | GET | `/tasks/{id}` | 404 if missing |
+ | PATCH | `/tasks/{id}` | any of `title`, `description`, `status`, `assignee`, `due` |
+ | DELETE | `/tasks/{id}` | 204 |
+diff --git a/taskboard/__pycache__/__init__.cpython-313.pyc b/taskboard/__pycache__/__init__.cpython-313.pyc
+new file mode 100644
+index 0000000..26ce6ae
+Binary files /dev/null and b/taskboard/__pycache__/__init__.cpython-313.pyc differ
+diff --git a/taskboard/__pycache__/app.cpython-313.pyc b/taskboard/__pycache__/app.cpython-313.pyc
+new file mode 100644
+index 0000000..60ac5f2
+Binary files /dev/null and b/taskboard/__pycache__/app.cpython-313.pyc differ
+diff --git a/taskboard/__pycache__/store.cpython-313.pyc b/taskboard/__pycache__/store.cpython-313.pyc
+new file mode 100644
+index 0000000..07f380a
+Binary files /dev/null and b/taskboard/__pycache__/store.cpython-313.pyc differ
+diff --git a/taskboard/app.py b/taskboard/app.py
+index 4921142..8e044fc 100644
+--- a/taskboard/app.py
++++ b/taskboard/app.py
+@@ -4,6 +4,8 @@ App.request(method, path, body=None) returns a Response. The HTTP server in
+ server.py and the tests both go through it, so no sockets are needed in tests.
+ """
+ 
++import csv
++import io
+ import json
+ import re
+ from datetime import datetime, timezone
+@@ -13,6 +15,7 @@ from .store import TaskStore
+ 
+ STATUSES = ("todo", "doing", "done")
+ EDITABLE = ("title", "description", "status", "assignee", "due")
++CSV_COLUMNS = ("id", "title", "description", "status", "assignee", "due", "created_at", "updated_at")
+ 
+ 
+ class Response:
+@@ -51,6 +54,7 @@ class App:
+         self.routes = [
+             ("GET", r"/health", self.health),
+             ("GET", r"/tasks", self.list_tasks),
++            ("GET", r"/tasks/export\.csv", self.export_tasks),
+             ("POST", r"/tasks", self.create_task),
+             ("GET", r"/tasks/(\d+)", self.get_task),
+             ("PATCH", r"/tasks/(\d+)", self.update_task),
+@@ -85,13 +89,24 @@ class App:
+     def health(self, query, body):
+         return json_response(200, {"ok": True})
+ 
+-    def list_tasks(self, query, body):
++    def filtered(self, query):
+         tasks = self.store.all()
+         if "status" in query:
+             tasks = [t for t in tasks if t["status"] == query["status"]]
+         if "assignee" in query:
+             tasks = [t for t in tasks if t["assignee"] == query["assignee"]]
+-        return json_response(200, {"tasks": tasks})
++        return tasks
++
++    def list_tasks(self, query, body):
++        return json_response(200, {"tasks": self.filtered(query)})
++
++    def export_tasks(self, query, body):
++        out = io.StringIO()
++        writer = csv.writer(out, lineterminator="\r\n")
++        writer.writerow(CSV_COLUMNS)
++        for task in self.filtered(query):
++            writer.writerow([csv_cell(task[c]) for c in CSV_COLUMNS])
++        return Response(200, out.getvalue().encode("utf-8"), "text/csv; charset=utf-8")
+ 
+     def create_task(self, query, body):
+         data = parse_object(body)
+@@ -120,6 +135,16 @@ class App:
+         return Response(204)
+ 
+ 
++def csv_cell(value):
++    """Render a value for CSV; neutralise spreadsheet formula injection."""
++    if value is None:
++        return ""
++    text = str(value)
++    if text and text[0] in "=+-@\t\r":
++        text = "'" + text
++    return text
++
++
+ # ---- validation ---------------------------------------------------------
+ 
+ 
+diff --git a/tests/__pycache__/__init__.cpython-313.pyc b/tests/__pycache__/__init__.cpython-313.pyc
+new file mode 100644
+index 0000000..fb62f0f
+Binary files /dev/null and b/tests/__pycache__/__init__.cpython-313.pyc differ
+diff --git a/tests/__pycache__/test_baseline.cpython-313.pyc b/tests/__pycache__/test_baseline.cpython-313.pyc
+new file mode 100644
+index 0000000..ba5c76e
+Binary files /dev/null and b/tests/__pycache__/test_baseline.cpython-313.pyc differ
+diff --git a/tests/test_baseline.py b/tests/test_baseline.py
+index b72f6e9..3a2058d 100644
+--- a/tests/test_baseline.py
++++ b/tests/test_baseline.py
+@@ -18,6 +18,28 @@ class TaskboardTest(unittest.TestCase):
+         self.assertEqual(res.status, 201, res.text)
+         return res.json()
+ 
++    def test_export_csv(self):
++        self.create(title="First", assignee="sam")
++        self.create(title='=HYPERLINK("x"), "q"', description="line1\nline2")
++        res = self.app.request("GET", "/tasks/export.csv")
++        self.assertEqual(res.status, 200)
++        self.assertTrue(res.headers["Content-Type"].startswith("text/csv"))
++        import csv, io
++        rows = list(csv.reader(io.StringIO(res.text, newline="")))
++        self.assertEqual(rows[0][:4], ["id", "title", "description", "status"])
++        self.assertEqual(len(rows), 3)
++        self.assertEqual(rows[1][1:5], ["First", "", "todo", "sam"])
++        self.assertEqual(rows[2][1], "'=HYPERLINK(\"x\"), \"q\"")
++        self.assertEqual(rows[2][2], "line1\nline2")
++
++    def test_export_csv_empty_and_filtered(self):
++        res = self.app.request("GET", "/tasks/export.csv")
++        self.assertEqual(res.text.count("\n"), 1)
++        self.create(title="a", status="done")
++        self.create(title="b")
++        res = self.app.request("GET", "/tasks/export.csv?status=done")
++        self.assertEqual(res.text.count("\n"), 2)
++
+     def test_health(self):
+         res = self.app.request("GET", "/health")
+         self.assertEqual(res.status, 200)

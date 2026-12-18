@@ -1,0 +1,31 @@
+{
+  "gaps": [
+    {
+      "question": "Which date formats should `due` accept?",
+      "options": [
+        "Date only, strict YYYY-MM-DD (e.g. 2027-03-12)",
+        "Date only or full ISO 8601 datetime (with optional time and timezone)",
+        "Strict ISO 8601 datetime in UTC only, matching created_at/updated_at"
+      ],
+      "why": "This decides the parser and what stored values reporting has to handle."
+    },
+    {
+      "question": "Should `due` be normalized when stored, or kept exactly as the client sent it?",
+      "options": [
+        "Store exactly as submitted once it is valid",
+        "Normalize to a single canonical format (e.g. YYYY-MM-DD, or UTC ISO with seconds)"
+      ],
+      "why": "Reporting needs one consistent format, and normalizing changes the value that clients get back."
+    },
+    {
+      "question": "Can `due` be a date in the past?",
+      "options": [
+        "Allow past dates (only the format is validated)",
+        "Reject dates before today by the injected clock on POST and PATCH",
+        "Reject past dates only on POST. On PATCH, allow them so old tasks can still be edited"
+      ],
+      "why": "Rejecting past dates needs a clock comparison and could block updates to overdue tasks."
+    }
+  ],
+  "applied": []
+}

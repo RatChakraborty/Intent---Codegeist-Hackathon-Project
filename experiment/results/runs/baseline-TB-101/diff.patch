@@ -1,0 +1,87 @@
+diff --git a/README.md b/README.md
+index 449de37..959d002 100644
+--- a/README.md
++++ b/README.md
+@@ -21,7 +21,7 @@ A task is `{"id", "title", "description", "status", "assignee", "due", "created_
+ | Method | Path | Notes |
+ | --- | --- | --- |
+ | GET | `/health` | `{"ok": true}` |
+-| GET | `/tasks` | `{"tasks": [...]}` in id order; optional `status` and `assignee` filters |
++| GET | `/tasks` | `{"tasks": [...]}` in id order; optional `status` and `assignee` filters; optional `limit` (>= 1) and `offset` (>= 0) apply after filtering, invalid values return 400 |
+ | POST | `/tasks` | `title` required; returns 201 and the task |
+ | GET | `/tasks/{id}` | 404 if missing |
+ | PATCH | `/tasks/{id}` | any of `title`, `description`, `status`, `assignee`, `due` |
+diff --git a/taskboard/__pycache__/__init__.cpython-313.pyc b/taskboard/__pycache__/__init__.cpython-313.pyc
+new file mode 100644
+index 0000000..97a124e
+Binary files /dev/null and b/taskboard/__pycache__/__init__.cpython-313.pyc differ
+diff --git a/taskboard/__pycache__/app.cpython-313.pyc b/taskboard/__pycache__/app.cpython-313.pyc
+new file mode 100644
+index 0000000..13315ec
+Binary files /dev/null and b/taskboard/__pycache__/app.cpython-313.pyc differ
+diff --git a/taskboard/__pycache__/store.cpython-313.pyc b/taskboard/__pycache__/store.cpython-313.pyc
+new file mode 100644
+index 0000000..0ec0386
+Binary files /dev/null and b/taskboard/__pycache__/store.cpython-313.pyc differ
+diff --git a/taskboard/app.py b/taskboard/app.py
+index 4921142..860ad00 100644
+--- a/taskboard/app.py
++++ b/taskboard/app.py
+@@ -91,6 +91,9 @@ class App:
+             tasks = [t for t in tasks if t["status"] == query["status"]]
+         if "assignee" in query:
+             tasks = [t for t in tasks if t["assignee"] == query["assignee"]]
++        offset = parse_int(query, "offset", minimum=0) or 0
++        limit = parse_int(query, "limit", minimum=1)
++        tasks = tasks[offset:] if limit is None else tasks[offset:offset + limit]
+         return json_response(200, {"tasks": tasks})
+ 
+     def create_task(self, query, body):
+@@ -123,6 +126,15 @@ class App:
+ # ---- validation ---------------------------------------------------------
+ 
+ 
++def parse_int(query, name, minimum):
++    if name not in query:
++        return None
++    raw = query[name]
++    if not re.fullmatch(r"\d+", raw) or int(raw) < minimum:
++        raise ApiError(400, f"{name} must be an integer >= {minimum}")
++    return int(raw)
++
++
+ def parse_object(body):
+     if isinstance(body, (bytes, str)):
+         try:
+diff --git a/tests/__pycache__/test_baseline.cpython-313.pyc b/tests/__pycache__/test_baseline.cpython-313.pyc
+new file mode 100644
+index 0000000..585651c
+Binary files /dev/null and b/tests/__pycache__/test_baseline.cpython-313.pyc differ
+diff --git a/tests/test_baseline.py b/tests/test_baseline.py
+index b72f6e9..bd598a4 100644
+--- a/tests/test_baseline.py
++++ b/tests/test_baseline.py
+@@ -55,6 +55,23 @@ class TaskboardTest(unittest.TestCase):
+         ana = self.app.request("GET", "/tasks?assignee=ana").json()["tasks"]
+         self.assertEqual([t["title"] for t in ana], ["a", "c"])
+ 
++    def test_paging(self):
++        for i in range(5):
++            self.create(title=f"t{i}", assignee="ana" if i % 2 == 0 else "ben")
++
++        def titles(qs):
++            res = self.app.request("GET", "/tasks" + qs)
++            self.assertEqual(res.status, 200)
++            return [t["title"] for t in res.json()["tasks"]]
++
++        self.assertEqual(titles("?limit=2"), ["t0", "t1"])
++        self.assertEqual(titles("?limit=2&offset=2"), ["t2", "t3"])
++        self.assertEqual(titles("?offset=4"), ["t4"])
++        self.assertEqual(titles("?offset=10"), [])
++        self.assertEqual(titles("?assignee=ana&limit=2&offset=1"), ["t2", "t4"])
++        for bad in ("limit=0", "limit=-1", "limit=x", "offset=-1", "offset=", "limit=1.5"):
++            self.assertEqual(self.app.request("GET", "/tasks?" + bad).status, 400, bad)
++
+     def test_get_and_missing(self):
+         task = self.create()
+         self.assertEqual(self.app.request("GET", f"/tasks/{task['id']}").json(), task)

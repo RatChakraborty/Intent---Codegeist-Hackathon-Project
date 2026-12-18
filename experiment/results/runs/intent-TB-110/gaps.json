@@ -1,0 +1,32 @@
+{
+  "gaps": [
+    {
+      "question": "What HTTP status code and error message should be returned when the WIP limit is exceeded?",
+      "options": [
+        "409 Conflict with {\"error\": \"WIP limit reached: ... \"}",
+        "400 with {\"error\": \"WIP limit exceeded\"} like other validation failures",
+        "422 with a descriptive message"
+      ],
+      "why": "Existing code only uses 400 and 404, so clients and tests depend on the chosen status and message."
+    },
+    {
+      "question": "How should tasks with no assignee (null) be treated by the limit?",
+      "options": [
+        "Unassigned tasks are exempt from the limit",
+        "Unassigned tasks share one pool capped at 3",
+        "Reject moving to doing without an assignee"
+      ],
+      "why": "The limit is per person, but assignee is optional, so null-assignee behavior must be decided."
+    },
+    {
+      "question": "On PATCH, which changes should be checked against the limit besides status changing to doing?",
+      "options": [
+        "Also check when assignee changes on a task already in doing (reassigning to someone at 3)",
+        "Only check when status changes to doing",
+        "Check on every PATCH where the resulting task is in doing and the assignee has more than 3"
+      ],
+      "why": "Reassigning a doing task can push another person over the limit without any status change."
+    }
+  ],
+  "applied": []
+}

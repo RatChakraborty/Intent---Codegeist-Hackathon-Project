@@ -1,0 +1,32 @@
+{
+  "gaps": [
+    {
+      "question": "Which date formats should `due` accept?",
+      "options": [
+        "Date only, strict ISO 8601 `YYYY-MM-DD`",
+        "ISO 8601 date or full datetime (e.g. `2027-03-10T09:00:00Z`)",
+        "Either of the above, with the datetime form requiring a timezone"
+      ],
+      "why": "This defines the validator and what reporting receives, and a developer would otherwise guess the format."
+    },
+    {
+      "question": "Should past due dates be rejected?",
+      "options": [
+        "Allow any valid date, including past ones",
+        "Reject dates before today by the injected clock on POST and PATCH",
+        "Reject past dates only on POST, so PATCH can still edit old tasks"
+      ],
+      "why": "Rejecting past dates changes which requests return 400, and it affects PATCHes to existing overdue tasks."
+    },
+    {
+      "question": "Should the stored `due` value be normalized, and what happens to the empty string and whitespace?",
+      "options": [
+        "Store the validated string as given, and keep treating `\"\"` as null",
+        "Trim whitespace and store a canonical form, with `\"\"` still becoming null",
+        "Reject `\"\"` and whitespace-only strings with 400, and only `null` clears the date"
+      ],
+      "why": "Today `\"\"` is normalized to null, so the ticket's \"null clears\" rule may conflict with it, and whitespace or format variants affect reporting."
+    }
+  ],
+  "applied": []
+}

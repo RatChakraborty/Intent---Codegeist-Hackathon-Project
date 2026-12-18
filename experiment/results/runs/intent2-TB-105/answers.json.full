@@ -1,0 +1,23 @@
+[
+  {
+    "question": "Which status transitions are allowed?",
+    "answer": "`todo` cannot go straight to `done`; it must pass through `doing`. A `done` task can only be reopened to `todo`; `done` to `doing` is rejected.",
+    "decisions": [
+      "TB-105.1",
+      "TB-105.2"
+    ]
+  },
+  {
+    "question": "How should a PATCH that sets status to the task's current value (e.g. todo\u2192todo) be handled?",
+    "answer": null,
+    "decisions": []
+  },
+  {
+    "question": "What status code and message should an invalid transition return?",
+    "answer": "Invalid transitions are rejected with 409 Conflict. No decision specifies the message text.",
+    "decisions": [
+      "TB-105.1",
+      "TB-105.2"
+    ]
+  }
+]

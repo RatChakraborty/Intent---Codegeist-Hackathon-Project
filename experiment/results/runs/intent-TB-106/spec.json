@@ -1,0 +1,17 @@
+{
+  "issueKey": "TB-106",
+  "createdAt": "2026-12-18T21:00:51Z",
+  "spec": "# Bulk-complete tasks (TB-106)\n\nAt the end of a sprint people close a dozen tasks one at a time. Add `POST /tasks/bulk-complete` taking a JSON body `{\"ids\": [1, 2, 3]}` that marks all of those tasks as `done`. Return the updated tasks.\n\n## Decisions\n- a1: Q: If some ids in the list don't exist, what should happen? A: All or nothing: if any id does not exist, respond 400 and change no task.\n- a2: Q: How should duplicate ids and tasks that are already `done` be handled? A: Tasks already `done` are left untouched; their `updated_at` does not change, and the response is 200. Duplicate ids are not settled by any decision.\n",
+  "decisions": [
+    {
+      "id": "a1",
+      "text": "Q: If some ids in the list don't exist, what should happen? A: All or nothing: if any id does not exist, respond 400 and change no task.",
+      "source": "TB-106"
+    },
+    {
+      "id": "a2",
+      "text": "Q: How should duplicate ids and tasks that are already `done` be handled? A: Tasks already `done` are left untouched; their `updated_at` does not change, and the response is 200. Duplicate ids are not settled by any decision.",
+      "source": "TB-106"
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+[
+  {
+    "question": "What validation limits apply to comment `text` and `author`?",
+    "answer": null,
+    "decisions": []
+  },
+  {
+    "question": "What happens when comments are requested for, or posted to, a task that doesn't exist, and what happens to comments when a task is deleted?",
+    "answer": null,
+    "decisions": []
+  },
+  {
+    "question": "What should the POST success response and comment shape be?",
+    "answer": null,
+    "decisions": []
+  }
+]

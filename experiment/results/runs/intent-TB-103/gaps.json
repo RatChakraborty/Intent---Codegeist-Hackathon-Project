@@ -1,0 +1,32 @@
+{
+  "gaps": [
+    {
+      "question": "How should a soft-deleted task behave on direct access: GET, PATCH and a repeat DELETE on /tasks/{id}?",
+      "options": [
+        "Treat it as missing: 404 for GET, PATCH and DELETE, and only restore can reach it",
+        "GET still returns it, with a deleted marker; PATCH is rejected with 400/409; DELETE is idempotent (204)",
+        "GET returns it with a deleted marker; PATCH and DELETE return 404"
+      ],
+      "why": "The existing handlers and the store's get/delete are used everywhere, so this decides how the store and each handler treat deleted tasks."
+    },
+    {
+      "question": "What should POST /tasks/{id}/restore return in each case: success, task not deleted, and missing id?",
+      "options": [
+        "200 with the restored task; 409 if the task is not deleted; 404 if the id doesn't exist",
+        "200 with the restored task; 200 and a no-op if the task is not deleted; 404 if the id doesn't exist",
+        "201 with the task; 404 for both a not-deleted and a nonexistent task"
+      ],
+      "why": "Clients and tests depend on the status codes and on whether a repeat restore is an error."
+    },
+    {
+      "question": "Should deleted tasks be viewable in any way, such as a list filter, so users can find the one they want to restore?",
+      "options": [
+        "No new listing: restore works only if the caller already knows the id",
+        "Add a query param to GET /tasks, such as ?deleted=true, that returns only deleted tasks",
+        "Add a query param such as ?include_deleted=true that returns both deleted and active tasks"
+      ],
+      "why": "Without a way to find deleted tasks, recovery by someone who doesn't know the id is impractical, and it adds a new query contract."
+    }
+  ],
+  "applied": []
+}

@@ -1,0 +1,17 @@
+{
+  "issueKey": "TB-103",
+  "createdAt": "2026-12-18T20:58:29Z",
+  "spec": "# Make deleting a task recoverable (TB-103)\n\nSomeone deleted a task by accident last week and we had no way to get it back. Change `DELETE /tasks/{id}` so a deleted task can be recovered, and add `POST /tasks/{id}/restore` to bring it back. Deleted tasks should not clutter the normal task list.\n\n## Decisions\n- a1: Q: How should a soft-deleted task behave on direct access: GET, PATCH and a repeat DELETE on /tasks/{id}? A: GET /tasks/{id} on a deleted task returns 410 Gone (not 404, not 200).\n- a2: Q: What should POST /tasks/{id}/restore return in each case: success, task not deleted, and missing id? A: Restoring a task that is not deleted returns 409 Conflict.\n",
+  "decisions": [
+    {
+      "id": "a1",
+      "text": "Q: How should a soft-deleted task behave on direct access: GET, PATCH and a repeat DELETE on /tasks/{id}? A: GET /tasks/{id} on a deleted task returns 410 Gone (not 404, not 200).",
+      "source": "TB-103"
+    },
+    {
+      "id": "a2",
+      "text": "Q: What should POST /tasks/{id}/restore return in each case: success, task not deleted, and missing id? A: Restoring a task that is not deleted returns 409 Conflict.",
+      "source": "TB-103"
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "issueKey": "TB-104",
+  "specCreatedAt": "2026-12-18T21:06:59Z",
+  "model": "qwen3.5:4b",
+  "checkedAt": "2026-12-18T21:09:48Z",
+  "results": [
+    {
+      "id": "a1",
+      "verdict": "followed",
+      "evidence": "return due < self.clock().astimezone(timezone.utc).date()"
+    },
+    {
+      "id": "a2",
+      "verdict": "followed",
+      "evidence": "if task[\"status\"] == \"done\" or not task[\"due\"]:"
+    }
+  ]
+}

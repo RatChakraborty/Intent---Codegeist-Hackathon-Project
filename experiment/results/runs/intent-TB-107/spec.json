@@ -1,0 +1,17 @@
+{
+  "issueKey": "TB-107",
+  "createdAt": "2026-12-18T21:01:27Z",
+  "spec": "# Export tasks as CSV (TB-107)\n\nThe ops team wants to pull the task list into a spreadsheet each week. Add `GET /tasks/export.csv` that returns the tasks as a CSV file with a header row (`Content-Type: text/csv`).\n\n## Decisions\n- a1: Q: Should the export accept the same `status` and `assignee` query filters as GET /tasks, or always export every task? A: The export honours the same `status` and `assignee` filters as `GET /tasks`.\n- a2: Q: Which columns, in what order, should the CSV contain? A: The columns are exactly `id,title,status,assignee,due` in that order, with no description or timestamps.\n",
+  "decisions": [
+    {
+      "id": "a1",
+      "text": "Q: Should the export accept the same `status` and `assignee` query filters as GET /tasks, or always export every task? A: The export honours the same `status` and `assignee` filters as `GET /tasks`.",
+      "source": "TB-107"
+    },
+    {
+      "id": "a2",
+      "text": "Q: Which columns, in what order, should the CSV contain? A: The columns are exactly `id,title,status,assignee,due` in that order, with no description or timestamps.",
+      "source": "TB-107"
+    }
+  ]
+}

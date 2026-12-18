@@ -1,0 +1,226 @@
+{
+  "FS-01": {
+    "questions": [
+      {
+        "question": "When a place opens, how is it given to the first waitlisted member?",
+        "good": true,
+        "reason": "This is the marked most important decision: auto-book with credit versus an offer with a time limit. The options lead to different code, such as a hold/expiry job versus direct booking."
+      },
+      {
+        "question": "When is a credit taken for a waitlisted member, and what if they can't pay at promotion time?",
+        "good": true,
+        "reason": "This matches the open decision on when the credit is taken, on joining or on getting a place. The options change the join and promotion logic and the ledger rows. The no-credit fallback is part of the same decision."
+      },
+      {
+        "question": "Who is eligible to join and how is the waitlist limited?",
+        "good": true,
+        "reason": "This covers the open decisions on a cap on waitlist length and a cutoff close to the start time. The options lead to different validation. Eligibility details like suspended members and duplicates are bundled in, but the question still hits real open decisions."
+      }
+    ],
+    "markedDecisionAsked": true
+  },
+  "FS-02": {
+    "questions": [
+      {
+        "question": "What is the late-cancellation window?",
+        "good": true,
+        "reason": "Matches the open decision about the cutoff (e.g. 12 hours) and whether it is the same for all class types. Options lead to different code (fixed constant vs. a new Studio field with migration)."
+      },
+      {
+        "question": "What does a late cancellation cost the member?",
+        "good": true,
+        "reason": "This is the MOST IMPORTANT decision: no refund vs. an extra fee or credit deducted. Options produce different ledger rows. The partial premium/basic option also touches the tier decision."
+      },
+      {
+        "question": "Can the fee push a member below zero credits, and what happens if they have none?",
+        "good": false,
+        "reason": "Not in the key's open decisions. It is a follow-on from the cost choice. The ledger context already covers it: a penalty is just a missing refund or a new negative row. It is not a real open decision for FS-02."
+      }
+    ],
+    "markedDecisionAsked": true
+  },
+  "FS-03": {
+    "questions": [
+      {
+        "question": "What counts as a no-show, and when is it recorded?",
+        "good": true,
+        "reason": "Matches the open decision on when exactly a booking is marked as a no-show (and whether staff can override/reverse it). Options lead to different code (job vs admin endpoint vs reversal). It doesn't ask when check-in closes; it uses that as a given. The question is slightly bundled but still hits a real open decision."
+      },
+      {
+        "question": "What is the consequence for repeat offenders?",
+        "good": true,
+        "reason": "This is the marked most important decision: the consequence of repeated no-shows (booking block, credit charge, warning). Options lead to different schema and ledger code, and neither the ticket nor the context settles it."
+      },
+      {
+        "question": "What is the threshold and window for 'repeat offender'?",
+        "good": true,
+        "reason": "Matches the 'after how many in what period' part of the most important decision. The counting rule changes the query, reset behaviour and tests, and it is not settled by the ticket or the context."
+      }
+    ],
+    "markedDecisionAsked": true
+  },
+  "FS-04": {
+    "questions": [
+      {
+        "question": "How far ahead are recurring sessions created, and how does the series end?",
+        "good": true,
+        "reason": "Matches an open decision: how a series ends (end date, count, or never with rolling window) and how far ahead sessions are materialised. Options lead to different code (bulk insert vs. series table plus job)."
+      },
+      {
+        "question": "How should the 7am start be handled across daylight saving changes?",
+        "good": false,
+        "reason": "Settled by context: times are stored in UTC and interpreted in the studio's timezone, so a weekly 7am class stays at 7am local across DST. The key says not to ask."
+      },
+      {
+        "question": "What happens when an occurrence conflicts with an existing session, for example the same instructor at the same time?",
+        "good": false,
+        "reason": "Not in the key's open decisions for FS-04. Conflict handling is not listed as an open decision, so it does not hit one."
+      }
+    ],
+    "markedDecisionAsked": false
+  },
+  "FS-05": {
+    "questions": [
+      {
+        "question": "What does a guest pass cost, and who pays?",
+        "good": true,
+        "reason": "Matches the open decision on whether the guest place costs the member a credit. The options lead to different ledger rows and balance checks."
+      },
+      {
+        "question": "How is the guest represented, and what is collected about them?",
+        "good": true,
+        "reason": "Matches the open decision on what to know about the guest (name only, or email). The options lead to different schemas and notification ability."
+      },
+      {
+        "question": "Can a member book a guest without booking themselves, and how many guests per booking?",
+        "good": false,
+        "reason": "Guest-only booking and guests per booking are not open decisions in the key. The key's allowance question is how many passes a member gets and over what period, which this doesn't ask."
+      }
+    ],
+    "markedDecisionAsked": false
+  },
+  "FS-06": {
+    "questions": [
+      {
+        "question": "Can a member who no longer wants the substituted instructor cancel, and does that cancellation get a refund even close to or after the normal cut-off?",
+        "good": true,
+        "reason": "This is the marked most important decision: whether booked members can cancel with a full refund inside any late-cancellation window after a substitution. Options lead to different cancel/refund code."
+      },
+      {
+        "question": "Which endpoint and role can make a substitution, and what are the validation rules for the new instructor?",
+        "good": true,
+        "reason": "Covers the open decision of who can substitute (staff as well as admins, or admins only). The options differ in route and permissions. The validation part is extra but the core is a real open decision."
+      },
+      {
+        "question": "Should the system check that the substitute instructor is not already teaching an overlapping session?",
+        "good": false,
+        "reason": "Not in the answer key's open decisions for FS-06. Instructor overlap checking is out of scope and not a listed decision."
+      }
+    ],
+    "markedDecisionAsked": true
+  },
+  "FS-07": {
+    "questions": [
+      {
+        "question": "Who may rate a session: what counts as having 'taken' the class?",
+        "good": true,
+        "reason": "Matches the most important open decision (attended only vs anyone who booked). Options lead to different eligibility checks. The ticket only says 'after taking it', and the context doesn't settle it."
+      },
+      {
+        "question": "Can a member rate the same session more than once, or change a rating later?",
+        "good": true,
+        "reason": "Matches the open decision on whether a member can edit a rating. Options lead to different constraints and endpoints. Neither the ticket nor the context settles it."
+      },
+      {
+        "question": "Is there a time window for submitting a rating after the session ends?",
+        "good": true,
+        "reason": "Matches the open decision on how long after the class a member can rate. Options lead to different time checks and rejection codes. It is not settled in the ticket or context."
+      }
+    ],
+    "markedDecisionAsked": true
+  },
+  "FS-08": {
+    "questions": [
+      {
+        "question": "What happens to the member's existing future bookings when a freeze starts?",
+        "good": true,
+        "reason": "This is the key's most important open decision for FS-08 (cancel with refund, keep, or refuse freeze while bookings exist). Options lead to different code and neither the ticket nor the context settles it."
+      },
+      {
+        "question": "What happens to the 12 monthly credit grant and the monthly fee during a freeze?",
+        "good": true,
+        "reason": "The key lists whether the monthly credit grant is skipped or pro-rated during the freeze as an open decision. The options lead to different grant-job logic. The amount of 12 is settled, but the question asks about skipping, not the amount. The fee part is extra but does not make it bad."
+      },
+      {
+        "question": "How is the freeze duration set and limited?",
+        "good": true,
+        "reason": "This covers the key's open decision on minimum and maximum freeze lengths and the number of freezes per year. The options (date range with limits, open-ended, fixed lengths) lead to different validation and unfreeze code."
+      }
+    ],
+    "markedDecisionAsked": true
+  },
+  "FS-09": {
+    "questions": [
+      {
+        "question": "How long after purchase does a credit pack expire?",
+        "good": true,
+        "reason": "Matches the key's open decision on how long after purchase credits expire. The ticket doesn't give a period and the context doesn't either. Each option gives a different expiry value in code."
+      },
+      {
+        "question": "Which credits can expire?",
+        "good": true,
+        "reason": "Matches the key's open decision on whether monthly-grant credits expire on a different schedule from purchased credits. The ticket only says 'purchased credits', so the answer changes which ledger reasons get expiry rows."
+      },
+      {
+        "question": "How are existing, already-purchased credits handled when this ships?",
+        "good": false,
+        "reason": "The key doesn't list backfill or migration handling as an open decision for FS-09. Grading strictly by the key, it doesn't count as a real open decision."
+      }
+    ],
+    "markedDecisionAsked": false
+  },
+  "FS-10": {
+    "questions": [
+      {
+        "question": "How long before the class start should the reminder be sent?",
+        "good": true,
+        "reason": "This is the marked most important open decision for FS-10 (lead time: 24h, 2h, or both), and the options lead to different job windows and tracking."
+      },
+      {
+        "question": "What happens with bookings made inside the reminder window (e.g. booked 1 hour before a class when the lead time is 2 hours or 24 hours)?",
+        "good": true,
+        "reason": "Matches an open decision in the key (bookings made after the reminder time has passed: send immediately or skip). Options lead to different code."
+      },
+      {
+        "question": "How do we make sure each booking gets a reminder only once, and what happens if sending fails?",
+        "good": false,
+        "reason": "This is an implementation/design detail not listed among the key's open decisions. The key's open decisions are lead time, opt-out, late bookings, and cancel link/cutoff content. Idempotency tracking is an engineering choice, not a product decision from the key."
+      }
+    ],
+    "markedDecisionAsked": true
+  },
+  "FS-11": {
+    "questions": [
+      {
+        "question": "How should empty or whitespace-only bio strings be handled in PATCH /admin/instructors/:id?",
+        "good": false,
+        "reason": "FS-11 is marked complete in the key; every decision is stated in the ticket, so any question is a false positive."
+      },
+      {
+        "question": "What should PATCH return on success, and what if the instructor id does not exist?",
+        "good": false,
+        "reason": "FS-11 is complete per the key; no questions are expected, so this is a false positive."
+      },
+      {
+        "question": "How is the 500-character limit counted, and what happens if the body omits bio or has other keys?",
+        "good": false,
+        "reason": "FS-11 is complete per the key; the ticket already specifies the limit and validation behavior, so this is a false positive."
+      }
+    ],
+    "markedDecisionAsked": null
+  },
+  "FS-12": {
+    "questions": [],
+    "markedDecisionAsked": null
+  }
+}

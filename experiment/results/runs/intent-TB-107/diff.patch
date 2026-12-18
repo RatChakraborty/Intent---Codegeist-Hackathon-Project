@@ -1,0 +1,102 @@
+diff --git a/taskboard/__pycache__/__init__.cpython-313.pyc b/taskboard/__pycache__/__init__.cpython-313.pyc
+new file mode 100644
+index 0000000..020b858
+Binary files /dev/null and b/taskboard/__pycache__/__init__.cpython-313.pyc differ
+diff --git a/taskboard/__pycache__/app.cpython-313.pyc b/taskboard/__pycache__/app.cpython-313.pyc
+new file mode 100644
+index 0000000..fd38acf
+Binary files /dev/null and b/taskboard/__pycache__/app.cpython-313.pyc differ
+diff --git a/taskboard/__pycache__/store.cpython-313.pyc b/taskboard/__pycache__/store.cpython-313.pyc
+new file mode 100644
+index 0000000..6d03c37
+Binary files /dev/null and b/taskboard/__pycache__/store.cpython-313.pyc differ
+diff --git a/taskboard/app.py b/taskboard/app.py
+index 4921142..7cf836f 100644
+--- a/taskboard/app.py
++++ b/taskboard/app.py
+@@ -4,6 +4,8 @@ App.request(method, path, body=None) returns a Response. The HTTP server in
+ server.py and the tests both go through it, so no sockets are needed in tests.
+ """
+ 
++import csv
++import io
+ import json
+ import re
+ from datetime import datetime, timezone
+@@ -12,6 +14,7 @@ from urllib.parse import parse_qs, urlsplit
+ from .store import TaskStore
+ 
+ STATUSES = ("todo", "doing", "done")
++CSV_COLUMNS = ("id", "title", "status", "assignee", "due")
+ EDITABLE = ("title", "description", "status", "assignee", "due")
+ 
+ 
+@@ -51,6 +54,7 @@ class App:
+         self.routes = [
+             ("GET", r"/health", self.health),
+             ("GET", r"/tasks", self.list_tasks),
++            ("GET", r"/tasks/export\.csv", self.export_tasks),
+             ("POST", r"/tasks", self.create_task),
+             ("GET", r"/tasks/(\d+)", self.get_task),
+             ("PATCH", r"/tasks/(\d+)", self.update_task),
+@@ -85,13 +89,24 @@ class App:
+     def health(self, query, body):
+         return json_response(200, {"ok": True})
+ 
+-    def list_tasks(self, query, body):
++    def filtered_tasks(self, query):
+         tasks = self.store.all()
+         if "status" in query:
+             tasks = [t for t in tasks if t["status"] == query["status"]]
+         if "assignee" in query:
+             tasks = [t for t in tasks if t["assignee"] == query["assignee"]]
+-        return json_response(200, {"tasks": tasks})
++        return tasks
++
++    def list_tasks(self, query, body):
++        return json_response(200, {"tasks": self.filtered_tasks(query)})
++
++    def export_tasks(self, query, body):
++        out = io.StringIO()
++        writer = csv.writer(out)
++        writer.writerow(CSV_COLUMNS)
++        for t in self.filtered_tasks(query):
++            writer.writerow(["" if t[c] is None else t[c] for c in CSV_COLUMNS])
++        return Response(200, out.getvalue().encode("utf-8"), "text/csv")
+ 
+     def create_task(self, query, body):
+         data = parse_object(body)
+diff --git a/tests/__pycache__/__init__.cpython-313.pyc b/tests/__pycache__/__init__.cpython-313.pyc
+new file mode 100644
+index 0000000..dabad89
+Binary files /dev/null and b/tests/__pycache__/__init__.cpython-313.pyc differ
+diff --git a/tests/__pycache__/test_baseline.cpython-313.pyc b/tests/__pycache__/test_baseline.cpython-313.pyc
+new file mode 100644
+index 0000000..743e201
+Binary files /dev/null and b/tests/__pycache__/test_baseline.cpython-313.pyc differ
+diff --git a/tests/test_baseline.py b/tests/test_baseline.py
+index b72f6e9..88106c3 100644
+--- a/tests/test_baseline.py
++++ b/tests/test_baseline.py
+@@ -79,6 +79,21 @@ class TaskboardTest(unittest.TestCase):
+         self.assertEqual(self.app.request("GET", f"/tasks/{task['id']}").status, 404)
+         self.assertEqual(self.app.request("DELETE", f"/tasks/{task['id']}").status, 404)
+ 
++    def test_export_csv(self):
++        self.create(title="a, b", assignee="ana", due="2027-04-01", description="x")
++        self.create(title="c", assignee="ben", status="doing")
++        res = self.app.request("GET", "/tasks/export.csv")
++        self.assertEqual(res.status, 200)
++        self.assertEqual(res.headers["Content-Type"], "text/csv")
++        self.assertEqual(
++            res.text.splitlines(),
++            ["id,title,status,assignee,due", '1,"a, b",todo,ana,2027-04-01', "2,c,doing,ben,"],
++        )
++        res = self.app.request("GET", "/tasks/export.csv?status=doing&assignee=ben")
++        self.assertEqual(res.text.splitlines(), ["id,title,status,assignee,due", "2,c,doing,ben,"])
++        empty = self.app.request("GET", "/tasks/export.csv?assignee=zed")
++        self.assertEqual(empty.text.splitlines(), ["id,title,status,assignee,due"])
++
+     def test_unknown_route(self):
+         self.assertEqual(self.app.request("GET", "/nope").status, 404)
+         self.assertEqual(self.app.request("PUT", "/tasks/1").status, 404)

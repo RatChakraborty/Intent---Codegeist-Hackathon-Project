@@ -1,0 +1,80 @@
+diff --git a/README.md b/README.md
+index 449de37..a3afe49 100644
+--- a/README.md
++++ b/README.md
+@@ -27,7 +27,7 @@ A task is `{"id", "title", "description", "status", "assignee", "due", "created_
+ | PATCH | `/tasks/{id}` | any of `title`, `description`, `status`, `assignee`, `due` |
+ | DELETE | `/tasks/{id}` | 204 |
+ 
+-Errors are `{"error": "message"}` with status 400 (validation) or 404. Unknown fields are rejected. A failed update changes nothing.
++Errors are `{"error": "message"}` with status 400 (validation) or 404. Unknown fields are rejected. Status changes via PATCH must follow the workflow `todo` → `doing` → `done`, plus `doing` → `todo` and `done` → `doing` (reopen); other moves (e.g. `todo` → `done`) return 400. Setting the current status is a no-op. A failed update changes nothing.
+ 
+ ## Layout
+ 
+diff --git a/taskboard/__pycache__/__init__.cpython-313.pyc b/taskboard/__pycache__/__init__.cpython-313.pyc
+new file mode 100644
+index 0000000..f2917f6
+Binary files /dev/null and b/taskboard/__pycache__/__init__.cpython-313.pyc differ
+diff --git a/taskboard/__pycache__/app.cpython-313.pyc b/taskboard/__pycache__/app.cpython-313.pyc
+new file mode 100644
+index 0000000..936f848
+Binary files /dev/null and b/taskboard/__pycache__/app.cpython-313.pyc differ
+diff --git a/taskboard/__pycache__/store.cpython-313.pyc b/taskboard/__pycache__/store.cpython-313.pyc
+new file mode 100644
+index 0000000..95b5029
+Binary files /dev/null and b/taskboard/__pycache__/store.cpython-313.pyc differ
+diff --git a/taskboard/app.py b/taskboard/app.py
+index 4921142..f8399de 100644
+--- a/taskboard/app.py
++++ b/taskboard/app.py
+@@ -12,6 +12,13 @@ from urllib.parse import parse_qs, urlsplit
+ from .store import TaskStore
+ 
+ STATUSES = ("todo", "doing", "done")
++# Allowed status moves via PATCH: work starts via "doing", can be returned to
++# "todo", and finished work can be reopened to "doing" but not skipped around.
++TRANSITIONS = {
++    "todo": ("doing",),
++    "doing": ("todo", "done"),
++    "done": ("doing",),
++}
+ EDITABLE = ("title", "description", "status", "assignee", "due")
+ 
+ 
+@@ -110,6 +117,10 @@ class App:
+         data = parse_object(body)
+         candidate = dict(task)
+         apply_fields(candidate, data)
++        old, new = task["status"], candidate["status"]
++        if new != old and new not in TRANSITIONS[old]:
++            allowed = ", ".join(TRANSITIONS[old])
++            raise ApiError(400, f"invalid status transition: {old} -> {new} (allowed from {old}: {allowed})")
+         candidate["updated_at"] = self.now_iso()
+         task.update(candidate)
+         return json_response(200, task)
+diff --git a/tests/__pycache__/test_baseline.cpython-313.pyc b/tests/__pycache__/test_baseline.cpython-313.pyc
+new file mode 100644
+index 0000000..8687fa3
+Binary files /dev/null and b/tests/__pycache__/test_baseline.cpython-313.pyc differ
+diff --git a/tests/test_baseline.py b/tests/test_baseline.py
+index b72f6e9..43c4eea 100644
+--- a/tests/test_baseline.py
++++ b/tests/test_baseline.py
+@@ -67,6 +67,17 @@ class TaskboardTest(unittest.TestCase):
+         self.assertEqual(res.json()["status"], "doing")
+         self.assertEqual(res.json()["assignee"], "ana")
+ 
++    def test_status_workflow(self):
++        task = self.create()
++        url = f"/tasks/{task['id']}"
++        patch = lambda st: self.app.request("PATCH", url, {"status": st})
++        self.assertEqual(patch("done").status, 400)
++        self.assertEqual(patch("doing").status, 200)
++        self.assertEqual(patch("doing").status, 200)
++        self.assertEqual(patch("done").status, 200)
++        self.assertEqual(patch("todo").status, 400)
++        self.assertEqual(patch("doing").status, 200)
++
+     def test_failed_update_changes_nothing(self):
+         task = self.create()
+         res = self.app.request("PATCH", f"/tasks/{task['id']}", {"assignee": "ana", "status": "nope"})

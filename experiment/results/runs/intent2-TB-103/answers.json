@@ -1,0 +1,10 @@
+[
+  {
+    "question": "How should a soft-deleted task behave on other endpoints (GET /tasks/{id}, PATCH /tasks/{id}, repeat DELETE)?",
+    "answer": "GET /tasks/{id} on a deleted task returns 410 Gone (not 404, not 200)."
+  },
+  {
+    "question": "What should POST /tasks/{id}/restore return in the edge cases: success, task not deleted, and task id that never existed?",
+    "answer": "Restoring a task that is not deleted returns 409 Conflict."
+  }
+]

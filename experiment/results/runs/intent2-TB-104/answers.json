@@ -1,0 +1,10 @@
+[
+  {
+    "question": "Is a task due today overdue, and which 'today' is used (UTC date from the injected clock, or another timezone)?",
+    "answer": "A task due today is not overdue; it becomes overdue the day after its due date, with dates compared in UTC."
+  },
+  {
+    "question": "Should tasks with status `done` ever be flagged overdue?",
+    "answer": "No. A task with status `done` is never overdue."
+  }
+]

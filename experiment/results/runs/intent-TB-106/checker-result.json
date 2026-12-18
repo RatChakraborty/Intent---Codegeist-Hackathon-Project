@@ -1,0 +1,18 @@
+{
+  "issueKey": "TB-106",
+  "specCreatedAt": "2026-12-18T21:00:51Z",
+  "model": "qwen3.5:4b",
+  "checkedAt": "2026-12-18T21:02:50Z",
+  "results": [
+    {
+      "id": "a1",
+      "verdict": "followed",
+      "evidence": "if any(t is None for t in tasks):"
+    },
+    {
+      "id": "a2",
+      "verdict": "followed",
+      "evidence": "if task[\"status\"] != \"done\":"
+    }
+  ]
+}

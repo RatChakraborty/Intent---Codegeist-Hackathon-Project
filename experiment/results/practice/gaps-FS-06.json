@@ -1,0 +1,32 @@
+{
+  "gaps": [
+    {
+      "question": "Can a member who no longer wants the substituted instructor cancel, and does that cancellation get a refund even close to or after the normal cut-off?",
+      "options": [
+        "Treat it as a studio-caused change: allow cancel with full refund (consistent with the existing policy) until the session starts",
+        "Use the normal cancellation rules, with no special handling",
+        "Allow a free cancel only for a limited window after the substitution notice (e.g. until 2 hours before start)"
+      ],
+      "why": "Company policy says studio-caused changes never cost members anything, and this decides whether the cancel/refund code needs a substitution-specific path."
+    },
+    {
+      "question": "Which endpoint and role can make a substitution, and what are the validation rules for the new instructor?",
+      "options": [
+        "Use the existing PATCH /admin/sessions/:id with instructorId, admin only (schedule change)",
+        "Add a dedicated POST /admin/sessions/:id/substitute open to staff and admin, with an optional reason",
+        "Dedicated endpoint, admin only, rejecting the same instructor, a nonexistent instructor, and sessions that are cancelled or already started"
+      ],
+      "why": "Schedule changes need admin, but the ill-instructor scenario may need front-desk staff to act quickly, and the choice determines the route, the permissions and the validation errors."
+    },
+    {
+      "question": "Should the system check that the substitute instructor is not already teaching an overlapping session?",
+      "options": [
+        "No check; staff are responsible",
+        "Reject with 409 if the instructor has an overlapping session",
+        "Allow it but return a warning in the response"
+      ],
+      "why": "There is no instructor availability logic today, so double-booking a substitute would otherwise go unnoticed."
+    }
+  ],
+  "applied": []
+}

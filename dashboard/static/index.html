@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Intent build dashboard</title>
+<link rel="stylesheet" href="/static/app.css">
+<script src="/static/app.js" defer></script>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">Intent</div>
+  <div class="issue"><span id="issue-key" class="key"></span> <span id="issue-summary" class="summary"></span></div>
+  <div id="status-pill" class="pill pill-idle" role="status"><span class="dot" aria-hidden="true"></span><span class="pill-text">Loading…</span></div>
+  <div id="updated" class="updated"></div>
+</header>
+<div class="layout">
+  <nav class="sidenav" aria-label="Sections">
+    <a href="#summary">Summary</a>
+    <a href="#timeline">Timeline</a>
+    <a href="#ticket">Ticket and context</a>
+    <a href="#questions">Questions and decisions</a>
+    <a href="#monitor">Monitor</a>
+    <a href="#checker">Checker</a>
+    <a href="#code">The code</a>
+    <a href="#lessons">Lessons and rules</a>
+    <a href="#context-tab">Project context</a>
+    <a href="#about">About this build</a>
+  </nav>
+  <main id="main">
+    <div id="error-banner" class="banner banner-error" hidden></div>
+    <section id="summary" aria-labelledby="h-summary"><h2 id="h-summary">Summary</h2><div class="body"></div></section>
+    <section id="timeline" aria-labelledby="h-timeline"><h2 id="h-timeline">Timeline: the whole cycle</h2><div class="body"></div></section>
+    <section id="ticket" aria-labelledby="h-ticket"><h2 id="h-ticket">Ticket and context</h2><div class="body"></div></section>
+    <section id="questions" aria-labelledby="h-questions"><h2 id="h-questions">Questions and decisions</h2><div class="body"></div></section>
+    <section id="monitor" aria-labelledby="h-monitor"><h2 id="h-monitor">Monitor: what was stopped and what went through</h2><div class="body"></div></section>
+    <section id="checker" aria-labelledby="h-checker"><h2 id="h-checker">Checker: was the spec met?</h2><div class="body"></div></section>
+    <section id="code" aria-labelledby="h-code"><h2 id="h-code">The code</h2><div class="body"></div></section>
+    <section id="lessons" aria-labelledby="h-lessons"><h2 id="h-lessons">Lessons and rules</h2><div class="body"></div></section>
+    <section id="context-tab" aria-labelledby="h-context"><h2 id="h-context">Project context</h2><div class="body"></div></section>
+    <section id="about" aria-labelledby="h-about"><h2 id="h-about">About this build</h2><div class="body"></div></section>
+  </main>
+</div>
+</body>
+</html>

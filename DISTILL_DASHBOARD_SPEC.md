@@ -142,7 +142,8 @@ The Forge app writes this property on the issue when someone clicks **Find gaps*
   "spec": {
     "createdAt": "…",
     "answers": [ { "question": "…", "answer": "…", "confirmed": true } ],
-    "ruleIds": ["…"]
+    "ruleIds": ["…"],
+    "decisions": [ { "id": "a1", "text": "Q: … A: …", "source": "DEMO-1" } ]
   },
   "feedback": { "at": "…", "questions": [ { "question": "…", "options": ["…"], "why": "…", "recommended": 0 } ] }
 }

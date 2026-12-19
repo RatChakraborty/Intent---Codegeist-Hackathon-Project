@@ -15,7 +15,12 @@ export type Trace = {
   updatedAt: string;
   context: { updatedAt: string; source: string; text: string } | null;
   gaps: { at: string; model: string; questions: TraceQuestion[]; appliedRules: { id: string; text: string; source: string }[] } | null;
-  spec: { createdAt: string; answers: { question: string; answer: string; confirmed: boolean }[]; ruleIds: string[] } | null;
+  spec: {
+    createdAt: string;
+    answers: { question: string; answer: string; confirmed: boolean }[];
+    ruleIds: string[];
+    decisions: { id: string; text: string; source: string }[];
+  } | null;
   feedback: { at: string; questions: TraceQuestion[] } | null;
 };
 

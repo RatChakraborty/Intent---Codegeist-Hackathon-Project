@@ -126,7 +126,12 @@ export async function saveSpec(req: Req): Promise<IntentSpec> {
   await store.setSpec(spec);
   await recordTrace(key, {
     context: traceContext(await store.getContext(ticket.project)),
-    spec: { createdAt: spec.createdAt, answers: traceAnswers(answers), ruleIds: rules.map((r) => r.id) },
+    spec: {
+      createdAt: spec.createdAt,
+      answers: traceAnswers(answers),
+      ruleIds: rules.map((r) => r.id),
+      decisions: spec.decisions.map((d) => ({ id: d.id, text: d.text, source: d.source })),
+    },
   });
   return spec;
 }

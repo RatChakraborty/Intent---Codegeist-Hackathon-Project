@@ -133,6 +133,7 @@ The test session's `tests` branch is merged into `phase-6-rovo-skill` (2026-12-1
 - Installer can be run twice safely. `run_eval.py` and the GEPA adapter run end to end on scratch data.
 
 ## Untested
+- The Find gaps prompt fix for #5 (asks about what an approved rule already decides) is not deployed. After deploying, check on DEMO-1 that Find gaps no longer asks about TLS once the TLS rule is approved.
 
 - The UI in Jira, Forge LLM calls and model ids, MCP tools, `asUser` permission checks on a real issue.
 - The real `qwen3.5:4b` model, its accuracy and speed.

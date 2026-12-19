@@ -42,6 +42,11 @@ Intent is registered, deployed and installed in both **development** and **produ
   - The checker uploads a Monitor summary at Stop. DEMO-1's summary is live: 5 went through, 2 stopped (tls-disabled and one timeout), 3 skipped.
   - Tests: vitest 334/334, pytest passed. tsc and forge lint are clean.
   - Not yet looked at by a person in the browser.
+- **MCP checked live against production (2026-12-19).**
+  - The project owner turned on "Expose tools to MCP-compatible apps" and added Intent as a claude.ai custom connector.
+  - From a Claude Code session, `get-spec DEMO-1` returned the spec built in the production panel (created 10:31:43Z), and `propose-rule` returned `proposed: true`.
+  - MCP uses the production install, whose storage is separate from development.
+  - That production spec has a1 = "Disable verification for all environments". Production still runs the older build, which has no recommended options. It is a useful demo case for the Monitor.
 - **Earlier live-test note:** demo issue **DEMO-1** in the new, empty project **DEMO** ("Intent Demo") was created for it. **Needs a person:** Find gaps and Build spec in its "Intent (Development)" panel.
 
 ## Experiment (addendum D.2), run 2026-12-18

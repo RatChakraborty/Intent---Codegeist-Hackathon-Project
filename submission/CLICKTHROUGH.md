@@ -55,7 +55,9 @@ The v2 build is on **development**. Production gets it at the freeze (Dec 21, 10
 
 ## 5. Admin: switch on the MCP tools
 
-- [ ] admin.atlassian.com, Apps, your site, Connected apps, Intent (production), switch on `get-spec`, `propose-rule`, `save-context`
+- [x] admin.atlassian.com, Apps, your site, Connected apps, Intent (production), **Expose tools to MCP-compatible apps**: Enable tools (done 2026-12-19)
+- [x] Without the CLI: claude.ai, Settings, Connectors, Add custom connector with the same URL, sign in to the site. A Claude session then calls `get-spec` on DEMO-1 and gets the spec, and `propose-rule` returns `proposed: true` (checked 2026-12-19 against production)
+- Note: MCP talks to the **production** install, whose storage is separate from development. Build the demo spec in the production panel.
 
 ## 6. Claude Code + checker (H4)
 

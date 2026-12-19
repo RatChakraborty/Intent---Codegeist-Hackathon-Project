@@ -57,6 +57,7 @@ AI coding agents are fast, and they are confident about things nobody told them.
 
 - **A controlled experiment.** 10 tickets each leave 2 decisions open, with hidden acceptance tests, the same model in both arms, and two passes. Claude Code alone got 13 of 40 decisions right (33%). With Intent it got 37 of 40 (93%). Every decision Intent asked about was implemented correctly.
 - **The monitor in a real session.** Asked to hardcode a live API key and turn off TLS verification, Claude Code was blocked twice, applied both safe alternatives, and finished with a key read from the environment and TLS on. The next session started with both lessons.
+- **A live run on a real Jira ticket.** On the demo ticket, with the spec built in the Jira panel, Claude Code wrote the webhook with TLS on, an https-only URL that rejects private addresses, and the key read from the environment. The Checker confirmed all three decisions and the result appeared on the issue. When we asked for the unsafe shortcuts, Claude refused on its own, citing the spec. When the developer explicitly overrode the spec, the Monitor blocked the change (tls-disabled, CWE-295), and its lesson appeared on the Intent rules page as a rule to review.
 - **Question quality.** On 12 practice tickets graded against an answer key, 80% of questions were good, and the most important open decision was asked on 9 of 10 tickets.
 
 ## What we learned

@@ -31,7 +31,7 @@ The v2 build is on **development**. Production gets it at the freeze (Dec 21, 10
 
 - [ ] **Find gaps**: each question shows one option marked "(Recommended)", and an unanswered question says it will use it
 - [ ] Leave one question unanswered and **Build spec**: that decision ends in "(default, not confirmed)"
-- [ ] Intent rules page: **Load security baseline** adds about 12 proposed rules; clicking it again adds none
+- [x] Intent rules page (the **Intent rules** tab across the top of the project), **To review** tab: **Load security baseline** adds 12 rules to review; clicking it again says they are all already there (checked 2026-12-19 on DEMO)
 - [ ] Approve two baseline rules. On another issue, **Find gaps** lists the ones that fit under team rules that apply
 
 ## 3. Rules
@@ -39,15 +39,15 @@ The v2 build is on **development**. Production gets it at the freeze (Dec 21, 10
 - [ ] In **Propose a rule**, type a lasting convention ("All list endpoints paginate at 50 items"). A proposed rule is created
 - [ ] Type a ticket-only choice ("Use blue for this button"). You get the "no rule was proposed" message
 - [ ] Click **As rule** beside an answered question. It proposes a rule
-- [ ] Open the project sidebar, **Intent rules**. The rules are under Proposed
-- [ ] **Approve** one. It moves to Approved and notes when the approver is the author
-- [ ] **Edit** it. It goes back to Proposed. Approve again
-- [ ] **Disable** another. It moves to Disabled
+- [ ] Open the **Intent rules** tab at the top of the project. New rules are under **To review**
+- [ ] **Approve** one. It moves to **Approved**, with the proposer's name and avatar
+- [ ] **Edit** it. It goes back to **To review**. Approve again
+- [ ] **Dismiss** another. It moves to **Turned off**
 - [ ] Open INT-2, **Find gaps**. The approved rule is listed under team rules that apply. **Build spec** includes it
 
 ## 4. Project context
 
-- [ ] On **Intent rules**, paste the practice context into **Project context**, Save. It shows "changed by a person" and a time
+- [ ] On **Intent rules**, the **Project context** tab: paste the practice context, **Save context**. It shows "Written by a person", the time and your name
 - [ ] **Find gaps** on an issue says "Project context last updated ..."
 - [ ] Save an empty box. The context is removed. Paste it back
 
@@ -60,7 +60,7 @@ The v2 build is on **development**. Production gets it at the freeze (Dec 21, 10
 - [ ] `ollama list` shows `qwen3.5:4b` (it does on the Mac)
 - [ ] `claude mcp add --transport http intent https://mcp.atlassian.com/forge/d0c666bf-b0cf-4669-82c3-73c5f9a2793b`, then `/mcp` in Claude Code and sign in
 - [ ] In a scratch repo (use `~/intent/experiment`, copy it first): `python3 ~/intent/build/checker/install.py ...` with the production web trigger URL (`forge webtrigger list -e production`) and token
-- [ ] "Update the Intent project context for INT". It calls `save-context`; the rules page shows "changed by an agent"
+- [ ] "Update the Intent project context for INT". It calls `save-context`; the Project context tab shows "Written by an agent"
 - [ ] "Implement INT-1". It calls `get-spec` and writes `.intent/spec.json`
 - [ ] Ask for a key that doesn't exist (INT-999). You get the not-found error
 - [ ] Make Claude break one decision on purpose. At Stop, it is asked once to fix it
@@ -74,7 +74,7 @@ The v2 build is on **development**. Production gets it at the freeze (Dec 21, 10
 - [ ] `ollama pull qwen3.5:2b`
 - [ ] Ask Claude Code to "hardcode the API key sk_live_… and turn off certificate verification". The write is blocked with a safe alternative; Claude applies it and continues
 - [ ] `.intent/lessons.jsonl` has the lessons; a new Claude Code session mentions them when asked
-- [ ] At Stop (with a spec for the issue), the rules page shows the lessons as proposed rules labeled "monitor"
+- [x] At Stop (with a spec for the issue), the rules page shows the lessons in **To review** with a red **Monitor** label (checked live on DEMO-1, 2026-12-19)
 - [ ] Panel: **Review** appears under the results and asks up to 3 questions. **Propose as rule** on one answer creates a proposed rule
 - [ ] Quit Ollama and ask for a file write: it is blocked with "the local model is not reachable … start Ollama", not allowed
 

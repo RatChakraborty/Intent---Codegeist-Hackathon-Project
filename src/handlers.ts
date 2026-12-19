@@ -8,6 +8,7 @@ import { newContext } from './core/context';
 import { decideRule, MAX_RULE_LENGTH, newRule, reviewRule, usableRules } from './core/rules';
 import { matchesSpec, parseCheckReport } from './core/results';
 import { isLessonsBody, lessonRules, parseLessons } from './core/lessons';
+import { baselineRules } from './core/baseline';
 import type { Answer, CheckReport, Gap, IntentSpec, ProjectContext, Rule, Ticket } from './core/types';
 
 /** An error whose message is safe and useful to show to the person. */
@@ -137,6 +138,21 @@ export async function proposeRule(req: Req): Promise<{ proposed: boolean; rule?:
 
 export async function listRules(req: Req): Promise<Rule[]> {
   return store.listRules(projectKeyOf(req));
+}
+
+/** Adds the security baseline as proposed rules; a person approves each one (ADDENDUM-2 section 6). */
+export async function loadBaseline(req: Req): Promise<{ added: number; rules: Rule[] }> {
+  const projectKey = projectKeyOf(req);
+  const accountId = accountIdOf(req);
+  const added = baselineRules({
+    projectKey,
+    existing: await store.listRules(projectKey),
+    owner: accountId,
+    now: new Date().toISOString(),
+    newId: randomUUID,
+  });
+  for (const rule of added) await store.saveRule(rule);
+  return { added: added.length, rules: await store.listRules(projectKey) };
 }
 
 /** Approve, disable or edit a rule. Reachable only from the Jira UI: no action exposes it. */

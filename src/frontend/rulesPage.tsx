@@ -151,7 +151,8 @@ const RuleItem = ({
             <Lozenge appearance="removed">{SOURCE_LABEL[rule.source]}</Lozenge>
           ) : null}
           <Text size="small">
-            From {rule.sourceIssue}, proposed by {who(rule.owner, me)}
+            {rule.source === 'baseline' ? 'From the security baseline' : `From ${rule.sourceIssue}`}, proposed by{' '}
+            {who(rule.owner, me)}
             {rule.source === 'monitor' && rule.category ? ` after it blocked a ${rule.category} change` : ''}.
             {rule.reviewedBy
               ? ` ${rule.status === 'approved' ? 'Approved' : 'Disabled'} by ${who(rule.reviewedBy, me)}${
@@ -220,6 +221,27 @@ const App = () => {
       .finally(() => setLoading(false));
   }, []);
 
+  const [baselineNote, setBaselineNote] = useState('');
+
+  const loadBaseline = async () => {
+    setBusy(true);
+    setError('');
+    setBaselineNote('');
+    try {
+      const r = await call<{ added: number; rules: Rule[] }>('loadBaseline');
+      setRules(r.rules);
+      setBaselineNote(
+        r.added > 0
+          ? `Added ${r.added} security rules as proposed. Review and approve them below.`
+          : 'Every baseline rule is already in this project.',
+      );
+    } catch (e: any) {
+      setError(e.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const change = async (c: { id: string; action: 'approve' | 'disable' | 'edit'; text?: string }) => {
     setBusy(true);
     setError('');
@@ -249,6 +271,13 @@ const App = () => {
           </SectionMessage>
         ) : null}
         {loading ? <Spinner label="Loading rules" /> : null}
+        <Inline space="space.100" alignBlock="center">
+          <Button isDisabled={busy || loading} onClick={loadBaseline}>
+            Load security baseline
+          </Button>
+          <Text size="small">Adds about a dozen common security rules as proposed. Approve the ones your team wants.</Text>
+        </Inline>
+        {baselineNote ? <Text size="small">{baselineNote}</Text> : null}
         {!loading && rules.length === 0 && !error ? (
           <Text>No rules yet. Propose one from the Intent panel on an issue.</Text>
         ) : null}

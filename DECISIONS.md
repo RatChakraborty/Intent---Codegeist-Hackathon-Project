@@ -69,4 +69,9 @@ Small gaps in SPEC.md and ADDENDUM.md, and the option chosen.
 
     - **Unanswered questions.** `Answer.confirmed === false` marks an answer taken from the recommended option. `buildSpec` appends "(default, not confirmed)". `saveSpec` accepts the flag.
     - **Panel.** The panel does not preselect the radio button. It labels the recommended option "(Recommended)" and says an unanswered question will use it. With a preselected button, "kept" and "never looked at" would be the same input, so an unconfirmed default could not be marked honestly. This deviates from the "preselects" wording in ADDENDUM-2 3.2.
+32. **Security baseline (ADDENDUM-2 phase 5).**
+    - **Rules.** `src/core/baseline.ts` holds 12 rules worded as concrete instructions, so the monitor and checker can test code against them.
+    - **Button.** **Load security baseline** on the rules page (resolver `loadBaseline`) adds the rules that are missing as `proposed` project rules: `source: "baseline"`, `sourceIssue: "baseline"`, and owner the person who clicked. A rule whose normalized text is already in the project, in any status, is skipped, so a disabled rule is not re-added.
+    - **Approval.** Each rule still needs approval, as model output and button presses never approve rules.
+    - **Specs.** As with any rule, Find gaps picks which approved rules apply to a ticket, and a spec holds at most 7 rules (`MAX_SPEC_RULES`).
 

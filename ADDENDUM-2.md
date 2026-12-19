@@ -123,7 +123,12 @@ The Monitor checks security and data safety. It also denies a call that clearly 
 |---|---|
 | `allow` | Nothing (the call proceeds) |
 | `deny` | `PreToolUse` deny, with the reason text `Intent monitor blocked this (<category>, <CWE>): <reason>\nSafe alternative: <alternative>\nApply the alternative and continue.` |
-| Model error, unparseable output, or more than `monitorTimeoutSeconds` (default 10) | Allow, and log `error`. This fail-open default keeps the workflow moving. Setting `monitorFailClosed: true` denies instead, with a reason saying the check could not run. |
+| The check cannot finish | **Fail-closed** (the project owner's decision, 2026-12-19): deny, log `unchecked`, record no lesson. The deny text still gives Claude a safe way to keep going: |
+| — longer than `monitorTimeoutSeconds` (default 10) | "Make the same change in smaller steps, for example one function or under about 50 lines per edit, and Edit instead of a whole-file Write, then retry." |
+| — Ollama unreachable, or the model is missing | "Stop and ask the developer to start Ollama and pull `<model>`, then retry. Do not work around the check." |
+| — unusable answer (after one automatic retry) | "Retry the same call once." |
+| — the third unchecked deny for the same file in a session | Adds "Stop and tell the developer the monitor cannot keep up on this machine." |
+| `monitorFailClosed: false` | Opt-out: failures allow the call and log `error`. |
 | The same file and category denied 3 times in one session | The reason adds "If no safe way exists, stop and explain the problem to the developer." |
 
 Never deny a call because of its Ollama version, and never block a session start.
@@ -131,7 +136,7 @@ Never deny a call because of its Ollama version, and never block a session start
 `.intent/config.json` gains these settings (defaults shown):
 - `monitorModel`: `qwen3.5:2b` (falls back to the checker's `model` if unset in an older config)
 - `monitorTimeoutSeconds`: `10`
-- `monitorFailClosed`: `false`
+- `monitorFailClosed`: `true`
 - `monitorEnabled`: `true`
 
 ### 4.5 Lessons

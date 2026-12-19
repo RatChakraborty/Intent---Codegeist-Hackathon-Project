@@ -90,7 +90,7 @@ def load_settings(root: Path) -> dict:
         "model": os.environ.get("INTENT_MONITOR_MODEL") or raw.get("monitorModel") or base["model"],
         "ollama": base["ollama"],
         "timeout": num(raw.get("monitorTimeoutSeconds"), 10.0),
-        "failClosed": raw.get("monitorFailClosed") is True,
+        "failClosed": raw.get("monitorFailClosed") is not False,
         "enabled": raw.get("monitorEnabled") is not False and os.environ.get("INTENT_MONITOR") != "off",
     }
 
@@ -384,25 +384,39 @@ def decide(hook: dict, root: Path, call=call_monitor, prompt: str | None = None,
     issue, decisions = _decisions(root)
     rows = read_lessons(root)
     message = build_message(tool, file, decisions, recent_lessons(rows), change)
+    session = hook.get("session_id") if isinstance(hook.get("session_id"), str) else ""
+    log["sessionId"] = session
     started = time.monotonic()
+    result, failure = None, None
     try:
         prompt = prompt if prompt is not None else (HERE / "monitor_prompt.txt").read_text(encoding="utf-8")
-        result = parse_result(call(prompt, message, settings["model"], settings["ollama"], settings["timeout"]))
-        if result is None:
-            raise ValueError("unusable model answer")
-    except Exception as e:
-        log["outcome"] = "error"
-        log["error"] = f"{type(e).__name__}: {e}"[:200]
+    except OSError as e:
+        failure, log["error"] = "unavailable", f"monitor prompt missing: {e}"[:200]
+    attempts = 0
+    while failure is None and result is None:
+        left = settings["timeout"] - (time.monotonic() - started)
+        if attempts >= 2:
+            failure = "unusable"
+        elif left < 1:
+            failure = "timeout"
+        else:
+            attempts += 1
+            try:
+                result = parse_result(call(prompt, message, settings["model"], settings["ollama"], left))
+            except Exception as e:
+                failure, log["error"] = classify_failure(e), f"{type(e).__name__}: {e}"[:200]
+    if failure:
+        log["outcome"] = "unchecked" if settings["failClosed"] else "error"
+        log["failure"] = failure
         log["seconds"] = round(time.monotonic() - started, 3)
-        if settings["failClosed"]:
-            return _deny_output({"category": "other", "reason": "The Intent monitor could not check this call "
-                                 "and monitorFailClosed is set.", "alternative": ""}, False), log
-        return None, log
+        if not settings["failClosed"]:
+            return None, log
+        repeats = unchecked_count(root, session, file) + 1
+        return _deny_raw(failure_text(failure, settings, repeats >= REPEAT_LIMIT)), log
     log["seconds"] = round(time.monotonic() - started, 3)
     if result["decision"] == "allow":
         return None, log
 
-    session = hook.get("session_id") if isinstance(hook.get("session_id"), str) else ""
     repeated = repeat_count(rows, session, file, result["category"]) + 1 >= REPEAT_LIMIT
     append_lesson(root, {
         "ts": datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z"),
@@ -415,8 +429,65 @@ def decide(hook: dict, root: Path, call=call_monitor, prompt: str | None = None,
 
 
 def _deny_output(result: dict, repeated: bool) -> dict:
+    return _deny_raw(deny_text(result, repeated))
+
+
+def _deny_raw(text: str) -> dict:
     return {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",
-                                   "permissionDecisionReason": deny_text(result, repeated)}}
+                                   "permissionDecisionReason": text}}
+
+
+def classify_failure(e: Exception) -> str:
+    """timeout: the model was too slow. unavailable: Ollama or the model is missing. unusable: bad answer."""
+    import socket
+    import urllib.error
+    if isinstance(e, (TimeoutError, socket.timeout)):
+        return "timeout"
+    if isinstance(e, urllib.error.HTTPError):
+        return "unavailable" if e.code in (404, 500, 502, 503) else "unusable"
+    if isinstance(e, urllib.error.URLError):
+        return "timeout" if isinstance(e.reason, (TimeoutError, socket.timeout)) or "timed out" in str(e.reason) \
+            else "unavailable"
+    if isinstance(e, (ConnectionError, OSError)):
+        return "unavailable"
+    return "unusable"
+
+
+def failure_text(failure: str, settings: dict, repeated: bool) -> str:
+    """Fail-closed deny text. It always tells Claude a safe way to keep going (ADDENDUM-2 4.4)."""
+    head = "Intent monitor could not check this call, so it was blocked"
+    if failure == "unavailable":
+        return (f"{head}: the local model is not reachable at {settings['ollama']} (model {settings['model']}).\n"
+                f"Safe alternative: stop and ask the developer to start Ollama (`ollama serve`) and run "
+                f"`ollama pull {settings['model']}`, then retry. Do not try to work around the check.")
+    if failure == "timeout":
+        text = (f"{head}: the check took longer than {settings['timeout']:g} seconds.\n"
+                "Safe alternative: make the same change in smaller steps (for example one function or under "
+                "about 50 lines per edit, and Edit instead of rewriting a whole file with Write), then retry. "
+                "Smaller changes are checked faster.")
+    else:
+        text = f"{head}: the model's answer was unusable.\nSafe alternative: retry the same call once."
+    if repeated:
+        text += ("\nThis has happened repeatedly for this file. Stop and tell the developer that the Intent "
+                 "monitor cannot keep up on this machine (a GPU or Apple Silicon helps, or raise "
+                 "monitorTimeoutSeconds in .intent/config.json).")
+    return text
+
+
+def unchecked_count(root: Path, session: str, file: str) -> int:
+    n = 0
+    try:
+        with (root / ".intent" / "monitor.log.jsonl").open(encoding="utf-8") as f:
+            for line in f:
+                try:
+                    row = json.loads(line)
+                except ValueError:
+                    continue
+                if row.get("outcome") == "unchecked" and row.get("sessionId") == session and row.get("file") == file:
+                    n += 1
+    except OSError:
+        pass
+    return n
 
 
 def _write_log(root: Path, log: dict) -> None:

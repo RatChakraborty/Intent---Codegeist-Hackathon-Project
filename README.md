@@ -60,7 +60,11 @@ Then set up a repository:
 5. Build a spec for an issue in the Intent panel, then ask Claude Code: "Implement INT-12." It fetches the spec with `get-spec` and writes it to `.intent/spec.json` before editing code.
 6. When Claude Code stops, the checker runs. If a decision looks violated, Claude Code is asked once to fix the code or explain why. The results appear in the issue's Intent panel.
 
-While Claude Code works, the monitor checks every file write and shell command with the local monitor model before it runs. Read-only commands and documentation edits skip the check. An unsafe call is blocked with a reason and a safe alternative, so Claude Code applies the fix and keeps going. Each block is saved as a lesson in `.intent/lessons.jsonl`, and the next Claude Code session in the repository starts with these lessons. The monitor needs a GPU or Apple Silicon to keep up: on a CPU-only machine a check takes 4–10 seconds. A check that takes longer than `monitorTimeoutSeconds` (default 10) lets the call through and is logged in `.intent/monitor.log.jsonl`. To block instead, set `"monitorFailClosed": true` in `.intent/config.json`.
+While Claude Code works, the monitor checks every file write and shell command with the local monitor model before it runs. Read-only commands and documentation edits skip the check. An unsafe call is blocked with a reason and a safe alternative, so Claude Code applies the fix and keeps going. Each block is saved as a lesson in `.intent/lessons.jsonl`, and the next Claude Code session in the repository starts with these lessons. The monitor needs a GPU or Apple Silicon to keep up: on a CPU-only machine a check takes 4–10 seconds. A call the monitor cannot check is blocked, never let through, and Claude Code is told how to continue safely:
+- **Too slow** (longer than `monitorTimeoutSeconds`, default 10): make the change in smaller steps.
+- **Ollama not running:** ask you to start it.
+
+Every check is logged in `.intent/monitor.log.jsonl`. To let unchecked calls through instead, set `"monitorFailClosed": false` in `.intent/config.json`.
 
 If MCP is not available, copy the spec JSON from the panel into `.intent/spec.json` yourself. The checker works the same way.
 

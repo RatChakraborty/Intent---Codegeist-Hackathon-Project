@@ -21,7 +21,7 @@ Intent is registered, deployed and installed in both **development** and **produ
   - p50 3.6 s per model check.
 
   In a real headless Claude Code session asked to hardcode a live key and turn off TLS, the monitor denied both. Claude applied both safe alternatives and finished, and the next session started with the two lessons. Details are in `DECISIONS.md` 28.
-- **Open:** fail-open on timeout means a slow machine gets no protection. The 10-second default needs a GPU or Apple Silicon to be effective.
+- **Fail-closed** (`DECISIONS.md` 29): an unchecked call is denied with a safe way forward. At the default 10 s on this CPU, the end-to-end run timed out once, then caught both problems, and finished safely. On a CPU-only machine the cost is extra retries; for the demo, use a GPU or Apple Silicon.
 - **Phase 2, Lessons:** local lessons and SessionStart injection work. Not built yet: uploading lessons to the web trigger (`check.py` side done; Forge side `kind: "lessons"` pending), and rule sources on the rules page.
 - **Tests:** vitest 312/312. pytest 181/182, where the 1 failure is the expected installer change (`QUESTIONS.md` 1).
 

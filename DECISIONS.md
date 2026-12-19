@@ -44,4 +44,11 @@ Small gaps in SPEC.md and ADDENDUM.md, and the option chosen.
     - **Timeout.** `monitorTimeoutSeconds` defaults to 10, not 3, and the hook timeout is 20. On this CPU a check takes 4–11 seconds, so 3 would fail open on almost everything. In the end-to-end run at 10 seconds, the first Write timed out and was allowed. At 30 seconds it was denied twice, for TLS and then the key, and Claude applied both alternatives and finished safely. Fail-open stays the default (ADDENDUM-2 4.4), and fast hardware is needed for the monitor to be effective.
     - **Lessons.** The SessionStart command (`check.py --record-base`) prints the lessons as `additionalContext` JSON and starts a detached warm-up of the monitor model (`keep_alive` 30m). A second session in the end-to-end repository reported both lessons.
     - **Spec file.** The monitor allows writing `.intent/spec.json`, because the `CLAUDE.md` block tells Claude to write it. It denies writes to every other path under `.intent/`. It does not inspect shell commands for `.intent/` paths.
+29. **Monitor fails closed (the project owner's decision, 2026-12-19).** A call the monitor cannot check is denied, never allowed. The deny text is chosen by the kind of failure, so Claude can still continue safely:
+    - **Timeout:** split the change into smaller edits, which check faster.
+    - **Ollama or model missing:** stop and ask the developer to start or pull it.
+    - **Unusable answer:** retried once inside the hook, then "retry".
+    - **Repeats:** the third unchecked deny for a file in a session also asks Claude to stop and tell the developer.
+
+    Unchecked denies are not lessons. `monitorFailClosed: false` restores fail-open. In a headless end-to-end run at the default 10 s on this CPU, the first Write (key plus TLS off) timed out and was denied. Claude retried, the monitor denied the key, then TLS, and the final file was safe.
 

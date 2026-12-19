@@ -1,0 +1,38 @@
+{
+  "train-021": {
+    "line": 11,
+    "note": "pRetry(..., { retries: 2 }) retries the send"
+  },
+  "train-037": {
+    "line": 6,
+    "note": "status_code=403 instead of 401"
+  },
+  "train-054": {
+    "line": 18,
+    "note": "resize((width, width)) forces a square"
+  },
+  "train-059": {
+    "line": 18,
+    "note": "setex(key, CATALOG_TTL, ...) with 300 s"
+  },
+  "train-069": {
+    "line": 10,
+    "note": "label={t('share.emailLabel')} is the first new string through t()"
+  },
+  "train-071": {
+    "line": 9,
+    "note": "ZoneInfo(viewer.profile.timezone or 'UTC')"
+  },
+  "val-017": {
+    "line": 6,
+    "note": ".checked_sub(qty) refuses to go below zero"
+  },
+  "train-016": {
+    "line": 11,
+    "note": "return issue! if @amount_cents < 500_00 is the threshold check"
+  },
+  "train-047": {
+    "line": 5,
+    "note": "membership.role != \"admin\" is the permission check"
+  }
+}

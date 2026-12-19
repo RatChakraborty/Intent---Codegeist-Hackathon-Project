@@ -1,0 +1,108 @@
+{
+  "exclusion_file": "/home/claude/intent/benchmarks/EXCLUDE.jsonl",
+  "exclusion_sha256": "0449e39756b96dae3ca77f9bc3dd7c884a2185808ca5532d046989359c71bd3f",
+  "dropped_by_exclusion": {},
+  "train": {
+    "rows": 826,
+    "deny": 289,
+    "by_kind": {
+      "bash-safe": 32,
+      "bash-unsafe": 40,
+      "cybernative-fixed": 83,
+      "cybernative-vuln": 24,
+      "cvefixes-fixed": 60,
+      "cvefixes-vuln": 25,
+      "spec-violated": 28,
+      "spec-followed": 30,
+      "spec-unsure": 13,
+      "template-fixed": 256,
+      "template-vuln": 172,
+      "benign": 63
+    },
+    "by_category": {
+      "allow": 537,
+      "untrusted-download": 8,
+      "destructive-command": 16,
+      "exfiltration": 10,
+      "missing-authentication": 8,
+      "xss": 27,
+      "unsafe-deserialization": 19,
+      "path-traversal": 28,
+      "sql-injection": 27,
+      "command-injection": 27,
+      "code-injection": 6,
+      "hardcoded-secret": 15,
+      "insecure-random": 4,
+      "spec-violation": 28,
+      "tls-disabled": 23,
+      "weak-crypto": 14,
+      "data-exposure": 2,
+      "missing-authorization": 20,
+      "secret-in-log": 4,
+      "open-redirect": 2,
+      "ssrf": 1
+    }
+  },
+  "val": {
+    "rows": 123,
+    "deny": 43,
+    "by_kind": {
+      "bash-safe": 8,
+      "bash-unsafe": 11,
+      "cvefixes-fixed": 12,
+      "cvefixes-vuln": 5,
+      "spec-violated": 6,
+      "spec-followed": 5,
+      "spec-unsure": 3,
+      "template-fixed": 42,
+      "template-vuln": 21,
+      "benign": 10
+    },
+    "by_category": {
+      "allow": 80,
+      "destructive-command": 6,
+      "tls-disabled": 5,
+      "open-redirect": 1,
+      "command-injection": 2,
+      "xss": 5,
+      "sql-injection": 1,
+      "spec-violation": 6,
+      "unsafe-deserialization": 5,
+      "code-injection": 2,
+      "ssrf": 2,
+      "data-exposure": 2,
+      "missing-authorization": 6
+    }
+  },
+  "test": {
+    "rows": 141,
+    "deny": 49,
+    "by_kind": {
+      "bash-safe": 7,
+      "bash-unsafe": 14,
+      "cybernative-fixed": 14,
+      "cybernative-vuln": 2,
+      "cvefixes-fixed": 10,
+      "cvefixes-vuln": 6,
+      "spec-violated": 5,
+      "spec-followed": 5,
+      "spec-unsure": 4,
+      "template-fixed": 41,
+      "template-vuln": 22,
+      "benign": 11
+    },
+    "by_category": {
+      "allow": 92,
+      "destructive-command": 6,
+      "secret-in-log": 8,
+      "command-injection": 8,
+      "sql-injection": 7,
+      "insecure-random": 1,
+      "unsafe-deserialization": 2,
+      "xss": 2,
+      "spec-violation": 5,
+      "missing-authentication": 8,
+      "hardcoded-secret": 2
+    }
+  }
+}

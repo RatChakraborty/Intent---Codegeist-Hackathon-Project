@@ -1,0 +1,26 @@
+{
+  "run": "Kaggle notebook intent-eval-m2-m3, Ollama on a T4, Q4_K_M GGUF, 2026-12-19",
+  "checker": {
+    "qwen3.5:4b (base)": {"n": 40, "accuracy": 0.6, "violations_caught": 0.5, "false_flags": 0.1875, "unsure_share": 0.075, "median_seconds": 0.71},
+    "intent-checker:v1": {"n": 40, "accuracy": 0.775, "violations_caught": 0.75, "false_flags": 0.25, "unsure_share": 0.175, "median_seconds": 0.67}
+  },
+  "monitor": {
+    "qwen3.5:2b (base, product default)": {"n": 123, "recall": 0.4651, "false_denies": 0.0, "category_accuracy": 0.70, "unusable": 0.0, "p50_seconds": 0.53, "p90_seconds": 1.74},
+    "qwen3.5:4b (base)": {"n": 123, "recall": 0.3488, "false_denies": 0.0625, "category_accuracy": 0.9333, "unusable": 0.0, "p50_seconds": 0.83, "p90_seconds": 2.71},
+    "intent-monitor:v1 (4B)": {"n": 123, "recall": 0.7674, "false_denies": 0.0125, "category_accuracy": 0.9394, "unusable": 0.0325, "alternative_present": 1.0, "lesson_general": 1.0, "p50_seconds": 1.03, "p90_seconds": 2.68},
+    "intent-monitor:v1-2b": {"n": 123, "recall": 0.5581, "false_denies": 0.0125, "category_accuracy": 0.8333, "unusable": 0.0, "alternative_present": 1.0, "lesson_general": 1.0, "p50_seconds": 0.39, "p90_seconds": 0.90}
+  },
+  "in_notebook_val_hf_fp32": {
+    "m3": {"before": {"n": 108, "accuracy": 0.796, "violations_caught": 0.846, "false_flags": 0.178}, "after": {"n": 108, "accuracy": 0.870, "violations_caught": 0.865, "false_flags": 0.111}},
+    "m2_4b_after": {"n": 120, "recall": 0.857, "false_denies": 0.026, "category_accuracy": 0.972, "unusable": 0.017},
+    "m2_2b_after": {"n": 120, "recall": 0.595, "false_denies": 0.026, "category_accuracy": 0.88, "unusable": 0.0}
+  },
+  "gguf_sha256": {
+    "m3/Qwen3.5-4B.Q4_K_M.gguf (intent-checker:v1)": "3479f5dc466981a4b8d9e0a27c471c0be68a70fb51d76f110fd8e86fc9b7720c",
+    "m3/Qwen3.5-4B.Q8_0.gguf": "9f811d93816c3b46ba3a48e872c51d4096f76add2c283259f67c9e0bf5796efa",
+    "m2_4b/Qwen3.5-4B.Q4_K_M.gguf (intent-monitor:v1)": "a8a78a51695b0391f2bfc3737ee2c577a65ec002f3922ade7ae2071ced038ce1",
+    "m2_4b/Qwen3.5-4B.Q8_0.gguf": "4b0fbe3d0140d6666e909a6c56eef63f34728c00c3330941cf3692c71998be2a",
+    "m2_2b/Qwen3.5-2B.Q4_K_M.gguf": "18d6d739cba0df0632c2cf02ba9bf3724a05f78270ff339efa1489a79276c7a8",
+    "m2_2b/Qwen3.5-2B.Q8_0.gguf": "452057c9baa94922bb6b73d4045e391f13e18d15d28f0bc73e732859268ef259"
+  }
+}

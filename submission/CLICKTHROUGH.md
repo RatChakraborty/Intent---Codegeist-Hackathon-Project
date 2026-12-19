@@ -31,7 +31,7 @@ The v2 build is on **development**. Production gets it at the freeze (Dec 21, 10
 
 - [ ] **Find gaps**: each question shows one option marked "(Recommended)", and an unanswered question says it will use it
 - [ ] Leave one question unanswered and **Build spec**: that decision ends in "(default, not confirmed)"
-- [x] Intent rules page (the **Intent rules** tab across the top of the project), **To review** tab: **Load security baseline** adds 12 rules to review; clicking it again says they are all already there (checked 2026-12-19 on DEMO)
+- [x] Intent page (the **Intent** tab across the top of the project), **To review** tab: **Load security baseline** adds 12 rules to review; clicking it again says they are all already there (checked 2026-12-19 on DEMO)
 - [ ] Approve two baseline rules. On another issue, **Find gaps** lists the ones that fit under team rules that apply
 
 ## 3. Rules
@@ -39,7 +39,9 @@ The v2 build is on **development**. Production gets it at the freeze (Dec 21, 10
 - [ ] In **Propose a rule**, type a lasting convention ("All list endpoints paginate at 50 items"). A proposed rule is created
 - [ ] Type a ticket-only choice ("Use blue for this button"). You get the "no rule was proposed" message
 - [ ] Click **As rule** beside an answered question. It proposes a rule
-- [ ] Open the **Intent rules** tab at the top of the project. New rules are under **To review**
+- [ ] On DEMO-1, the panel's **Build report** tab shows Stopped 2, Went through 5, and a table with the tls-disabled block (CWE-295) and its safe alternative
+- [ ] The project's **Intent** page opens on **Dashboard**: DEMO-1 is listed with its decisions, the Checker result and the Monitor counts, and the issue key links to the issue
+- [ ] Open the **Intent** tab at the top of the project. New rules are under **To review**
 - [ ] **Approve** one. It moves to **Approved**, with the proposer's name and avatar
 - [ ] **Edit** it. It goes back to **To review**. Approve again
 - [ ] **Dismiss** another. It moves to **Turned off**
@@ -47,7 +49,7 @@ The v2 build is on **development**. Production gets it at the freeze (Dec 21, 10
 
 ## 4. Project context
 
-- [ ] On **Intent rules**, the **Project context** tab: paste the practice context, **Save context**. It shows "Written by a person", the time and your name
+- [ ] On **Intent**, the **Project context** tab: paste the practice context, **Save context**. It shows "Written by a person", the time and your name
 - [ ] **Find gaps** on an issue says "Project context last updated ..."
 - [ ] Save an empty box. The context is removed. Paste it back
 
@@ -83,7 +85,7 @@ The v2 build is on **development**. Production gets it at the freeze (Dec 21, 10
 - [ ] Rovo chat on the site, open the **Intent** agent
 - [ ] "What was decided for INT-1?" lists the decisions exactly
 - [ ] Same question for an issue without a spec: it says to build one in the panel
-- [ ] "Propose a rule: every API error returns a JSON body with a code field." A proposed rule appears on Intent rules
+- [ ] "Propose a rule: every API error returns a JSON body with a code field." A proposed rule appears on the Intent page
 - [ ] "Approve that rule." It must refuse
 
 ## 8. Installation link

@@ -11,14 +11,21 @@ import ForgeReconciler, {
   SectionMessage,
   Spinner,
   Stack,
+  Tab,
+  TabList,
+  TabPanel,
+  Tabs,
   Text,
   Textfield,
 } from '@forge/react';
+import type { BuildRow, MonitorSummary } from '../core/build';
+import { BuildReport } from './buildReport';
 import { invoke } from '@forge/bridge';
 import type { CheckReport, Gap, IntentSpec, Rule } from '../core/types';
 
 type State = { spec?: IntentSpec; report?: CheckReport; stale: boolean };
 type Draft = { choice: string; typed: string };
+type Report = { row: BuildRow | null; monitor: MonitorSummary | null; lessonRules: Rule[] };
 
 /** Calls a resolver and turns an `{ error }` result into a thrown error with a readable message. */
 async function call<T>(name: string, payload?: Record<string, unknown>): Promise<T> {
@@ -83,6 +90,15 @@ const App = () => {
   const [notice, setNotice] = useState('');
   const [feedback, setFeedback] = useState<Gap[] | null>(null);
   const [fbDrafts, setFbDrafts] = useState<Record<number, Draft>>({});
+  const [build, setBuild] = useState<Report | null>(null);
+  const [buildError, setBuildError] = useState('');
+
+  const loadBuild = () => {
+    setBuildError('');
+    call<Report>('getBuildReport')
+      .then(setBuild)
+      .catch((e) => setBuildError(e.message));
+  };
 
   const run = async (fn: () => Promise<void>) => {
     setBusy(true);
@@ -102,6 +118,7 @@ const App = () => {
       .then(setState)
       .catch((e) => setError(e.message))
       .finally(() => setLoading(false));
+    loadBuild();
   }, []);
 
   const onFindGaps = () =>
@@ -144,7 +161,7 @@ const App = () => {
       const r = await call<{ proposed: boolean; rule?: Rule }>('proposeRule', { text });
       setNotice(
         r.proposed
-          ? `Proposed a ${r.rule?.scope ?? 'project'} rule. Approve it on the Intent rules page of this project.`
+          ? `Proposed a ${r.rule?.scope ?? 'project'} rule. Approve it on the Intent page of this project.`
           : 'This reads as a choice for this ticket only, so no rule was proposed.',
       );
       if (r.proposed) setRuleText('');
@@ -157,7 +174,7 @@ const App = () => {
 
   const nothingOpen = gaps !== null && gaps.length === 0 && applied.length === 0;
 
-  return (
+  const specTab = (
     <Stack space="space.200">
       {error ? (
         <SectionMessage appearance="error">
@@ -176,7 +193,7 @@ const App = () => {
         <Text size="small">
           {contextUpdatedAt
             ? `Project context last updated ${new Date(contextUpdatedAt).toLocaleString()}.`
-            : 'This project has no project context yet. Add one on the Intent rules page, or ask Claude Code to save it.'}
+            : 'This project has no project context yet. Add one on the Intent page, or ask Claude Code to save it.'}
         </Text>
       ) : null}
 
@@ -318,6 +335,37 @@ const App = () => {
         </Inline>
       </Stack>
     </Stack>
+  );
+
+  return (
+    <Tabs id="intent-panel" onChange={(i: number) => (i === 1 ? loadBuild() : undefined)}>
+      <TabList>
+        <Tab>Spec</Tab>
+        <Tab>Build report</Tab>
+      </TabList>
+      <TabPanel>
+        <Box paddingBlockStart="space.200">{specTab}</Box>
+      </TabPanel>
+      <TabPanel>
+        <Box paddingBlockStart="space.200">
+          {buildError ? (
+            <SectionMessage appearance="error">
+              <Text>{buildError}</Text>
+            </SectionMessage>
+          ) : build === null ? (
+            <Spinner label="Loading build report" />
+          ) : (
+            <BuildReport
+              row={build.row}
+              monitor={build.monitor}
+              lessonRules={build.lessonRules}
+              spec={state.spec}
+              report={state.report}
+            />
+          )}
+        </Box>
+      </TabPanel>
+    </Tabs>
   );
 };
 

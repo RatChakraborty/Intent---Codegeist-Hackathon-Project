@@ -4,7 +4,9 @@ import ForgeReconciler, {
   Button,
   DynamicTable,
   EmptyState,
+  Heading,
   Inline,
+  Link,
   Lozenge,
   SectionMessage,
   Spinner,
@@ -19,6 +21,8 @@ import ForgeReconciler, {
 } from '@forge/react';
 import { invoke } from '@forge/bridge';
 import type { ProjectContext, Rule } from '../core/types';
+import type { BuildRow } from '../core/build';
+import { Stat, coverageText } from './buildReport';
 
 const MAX_CONTEXT = 8000;
 const MAX_RULE = 300;
@@ -232,6 +236,139 @@ const ContextTab = () => {
   );
 };
 
+/** One row per issue with a spec: was it checked, what the Monitor stopped, what it taught. */
+const DashboardTab = ({ toReview }: { toReview: number }) => {
+  const [data, setData] = useState<{ rows: BuildRow[]; contextUpdatedAt: string | null } | null>(null);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    call<{ rows: BuildRow[]; contextUpdatedAt: string | null }>('projectDashboard')
+      .then(setData)
+      .catch((e) => setError(e.message));
+  }, []);
+
+  if (error) return <SectionMessage appearance="error"><Text>{error}</Text></SectionMessage>;
+  if (!data) return <Spinner label="Loading dashboard" />;
+  if (data.rows.length === 0) {
+    return (
+      <EmptyState
+        header="No issues built with Intent yet"
+        description="Open an issue, use Find gaps and Build spec in the Intent panel, then build it with Claude Code. Each issue with a spec appears here."
+      />
+    );
+  }
+
+  const rows = data.rows;
+  const checked = rows.filter((r) => r.check);
+  const followed = checked.reduce((n, r) => n + (r.check?.followed ?? 0), 0);
+  const checkedDecisions = checked.reduce((n, r) => n + r.decisions, 0);
+  const stopped = rows.reduce((n, r) => n + (r.monitor?.stopped ?? 0), 0);
+  const through = rows.reduce((n, r) => n + (r.monitor?.wentThrough ?? 0), 0);
+
+  const head = {
+    cells: [
+      { key: 'issue', content: 'Issue', width: 30 },
+      { key: 'spec', content: 'Spec', width: 18 },
+      { key: 'check', content: 'Decisions followed', width: 18 },
+      { key: 'monitor', content: 'Monitor', width: 18 },
+      { key: 'rules', content: 'Rules learned', width: 16 },
+    ],
+  };
+  const table = rows.map((r) => ({
+    key: r.issueKey,
+    cells: [
+      {
+        key: 'issue',
+        content: (
+          <Stack space="space.050">
+            <Link href={`/browse/${r.issueKey}`}>{r.issueKey}</Link>
+            <Text size="small">{r.title}</Text>
+          </Stack>
+        ),
+      },
+      {
+        key: 'spec',
+        content: (
+          <Stack space="space.050">
+            <Text>{`${r.decisions} decision${r.decisions === 1 ? '' : 's'}`}</Text>
+            <Text size="small">{r.unconfirmed ? `${r.unconfirmed} not confirmed · ${when(r.specCreatedAt)}` : when(r.specCreatedAt)}</Text>
+          </Stack>
+        ),
+      },
+      {
+        key: 'check',
+        content: !r.check ? (
+          <Text size="small">Not checked</Text>
+        ) : (
+          <Stack space="space.050">
+            <Lozenge appearance={!r.check.current ? 'default' : r.check.violated ? 'removed' : r.check.unsure ? 'moved' : 'success'}>
+              {coverageText(r)}
+            </Lozenge>
+            {!r.check.current ? <Text size="small">Out of date</Text> : r.check.violated ? <Text size="small">{`${r.check.violated} violated`}</Text> : null}
+          </Stack>
+        ),
+      },
+      {
+        key: 'monitor',
+        content: !r.monitor ? (
+          <Text size="small">No report</Text>
+        ) : (
+          <Stack space="space.050">
+            {r.monitor.stopped ? <Lozenge appearance="removed">{`${r.monitor.stopped} stopped`}</Lozenge> : <Lozenge appearance="success">None stopped</Lozenge>}
+            <Text size="small">{`${r.monitor.wentThrough} went through`}</Text>
+          </Stack>
+        ),
+      },
+      {
+        key: 'rules',
+        content: r.lessonRules.proposed + r.lessonRules.approved + r.lessonRules.disabled === 0 ? (
+          <Text size="small">None</Text>
+        ) : (
+          <Text size="small">
+            {[
+              r.lessonRules.proposed ? `${r.lessonRules.proposed} to review` : '',
+              r.lessonRules.approved ? `${r.lessonRules.approved} approved` : '',
+              r.lessonRules.disabled ? `${r.lessonRules.disabled} turned off` : '',
+            ].filter(Boolean).join(', ')}
+          </Text>
+        ),
+      },
+    ],
+  }));
+
+  return (
+    <Box paddingBlock="space.200">
+      <Stack space="space.300">
+        <Inline space="space.150" shouldWrap>
+          <Stat value={String(rows.length)} label="Issues with a spec" note={`${checked.length} checked after the build`} />
+          <Stat
+            value={checkedDecisions ? `${followed}/${checkedDecisions}` : '—'}
+            label="Decisions followed"
+            note={checkedDecisions ? 'Across checked issues (advisory)' : 'No checks reported yet'}
+          />
+          <Stat value={String(stopped)} label="Changes stopped" note={`${through} checked and allowed`} />
+          <Stat value={String(toReview)} label="Rules to review" note="In the To review tab" />
+        </Inline>
+        {!data.contextUpdatedAt ? (
+          <SectionMessage appearance="information">
+            <Text>This project has no project context yet. Add it in the Project context tab so questions and specs fit your codebase.</Text>
+          </SectionMessage>
+        ) : (
+          <Text size="small">{`Project context last updated ${when(data.contextUpdatedAt)}.`}</Text>
+        )}
+        <Stack space="space.100">
+          <Heading size="small">Issues</Heading>
+          <DynamicTable head={head} rows={table} rowsPerPage={20} label="Issues built with Intent" />
+        </Stack>
+        <Text size="small">
+          Decisions are checked by a small local model and are advisory. Monitor reports hold counts and reasons only; code
+          never leaves the developer's machine.
+        </Text>
+      </Stack>
+    </Box>
+  );
+};
+
 const App = () => {
   const [rules, setRules] = useState<Rule[]>([]);
   const [loading, setLoading] = useState(true);
@@ -285,22 +422,26 @@ const App = () => {
 
   return (
     <Stack space="space.200">
-      <Text>
-        Approved rules go into the spec of every later ticket in this project. People approve rules; agents and the Intent
-        monitor can only propose them. Editing a rule sends it back for review.
-      </Text>
       {error ? <SectionMessage appearance="error"><Text>{error}</Text></SectionMessage> : null}
-      {loading ? <Spinner label="Loading rules" /> : (
+      {loading ? <Spinner label="Loading Intent" /> : (
         <Tabs id="intent-rules-tabs">
           <TabList>
+            <Tab>Dashboard</Tab>
             <Tab>{`To review (${proposed.length})`}</Tab>
             <Tab>{`Approved (${approved.length})`}</Tab>
             <Tab>{`Turned off (${disabled.length})`}</Tab>
             <Tab>Project context</Tab>
           </TabList>
           <TabPanel>
+            <DashboardTab toReview={proposed.length} />
+          </TabPanel>
+          <TabPanel>
             <Box paddingBlock="space.200">
               <Stack space="space.200">
+                <Text>
+                  Approved rules go into the spec of every later ticket in this project. People approve rules; agents and the
+                  Intent monitor can only propose them. Editing a rule sends it back for review.
+                </Text>
                 <Inline space="space.200" alignBlock="center" spread="space-between" shouldWrap>
                   <Text>Rules proposed from issues, by agents, by the Intent monitor or from the security baseline.</Text>
                   <Button isDisabled={busy} onClick={loadBaseline}>Load security baseline</Button>

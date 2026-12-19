@@ -333,6 +333,25 @@ Content-Type: application/json
 
 Add `POST /api/context` to the server API (A.3), with `{text}` in the body and the token header check, plus a test that the response never contains the web trigger URL or token.
 
+## A.11 In-Jira Build report (product side, live on development since 3.3.0): do not rebuild it
+
+Jira now has a short, read-only view of each build, so judges see results without the local dashboard:
+- the issue panel has two tabs, **Spec** and **Build report** (decisions followed, stopped, went through, rules learned, a table of what the Monitor stopped, and verdicts per decision);
+- the project page, now titled **Intent**, opens on a **Dashboard** tab with one row per issue with a spec.
+
+Your local dashboard stays the full view: timeline, code and diff, the "agent code kept" metric, per-call detail, and distillation results. Do not copy the Jira views; link to the issue instead.
+
+At Stop, `check.py` now also uploads a **Monitor summary**, with no code and reasons redacted, through the same web trigger:
+
+```
+{"kind": "monitor", "issueKey": "DEMO-1",
+ "summary": {"model", "counts": {"allow","deny","unchecked","skipped","error","disabled"},
+             "p50Seconds", "p95Seconds", "firstAt", "lastAt", "sessions"},
+ "blocked": [{"ts","tool","file" ("" for Bash),"outcome" (deny|unchecked),"category","cwe","reason","alternative","failure"}]}
+```
+
+`blocked` holds the newest 50. The responses are 200, 400 (bad body), 401 (bad token) and 404 (no spec). Use `check.monitor_summary(root, issue)` if you want the same numbers; do not change its output.
+
 ## A.6 Files
 
 ```
@@ -514,5 +533,7 @@ So that you are not blocked:
 3. The functions listed in A.2.4 keep their signatures.
 4. On Dec 21 the project owner merges `dashboard/` into `main` if D1–D5 pass the real-run check.
 5. **Done 2026-12-19 on development (3.2.0):** setting project context through the web trigger (A.10). Checked live: 200 on DEMO-1, 404 for an issue without a spec, 401 with a wrong token, 400 without text.
+
+6. **Done 2026-12-19 on development (3.3.0):** the in-Jira Build report and the Monitor summary upload (A.11). Checked live on DEMO-1: 200, then 400, 401 and 404 for a bad body, a bad token and an issue with no spec.
 
 Questions or changes to these contracts go in your `REQUESTS.md` and to the project owner.

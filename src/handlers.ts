@@ -5,6 +5,7 @@ import * as store from './adapters/store';
 import { findGaps as coreFindGaps } from './core/gaps';
 import { buildSpec } from './core/spec';
 import { DASHBOARD_AUTHOR, isContextBody, newContext, parseContextBody } from './core/context';
+import { buildRow, isMonitorBody, parseMonitorBody, type BuildRow, type MonitorSummary } from './core/build';
 import { decideRule, MAX_RULE_LENGTH, newRule, reviewRule, usableRules } from './core/rules';
 import { matchesSpec, parseCheckReport } from './core/results';
 import { isLessonsBody, lessonRules, parseLessons } from './core/lessons';
@@ -298,6 +299,7 @@ export async function checkResultsTrigger(request: TriggerRequest): Promise<Trig
   const body = typeof request.body === 'string' ? request.body : '';
   if (isLessonsBody(body)) return receiveLessons(body);
   if (isContextBody(body)) return receiveContext(body);
+  if (isMonitorBody(body)) return receiveMonitor(body);
   const parsed = parseCheckReport(typeof request.body === 'string' ? request.body : '');
   if (!parsed.ok) return respond(400, { error: parsed.error });
   const spec = await store.getSpec(parsed.report.issueKey);
@@ -347,6 +349,46 @@ async function receiveContext(body: string): Promise<TriggerResponse> {
     return respond(400, { error: e.message });
   }
   return respond(200, { ok: true });
+}
+
+/** The Monitor's summary of a build, for the Build report. Replaces the previous summary for the issue. */
+async function receiveMonitor(body: string): Promise<TriggerResponse> {
+  const parsed = parseMonitorBody(body, new Date().toISOString());
+  if (!parsed.ok) return respond(400, { error: parsed.error });
+  if (!(await store.getSpec(parsed.summary.issueKey))) return respond(404, { error: 'No spec for this issue.' });
+  await store.setMonitor(parsed.summary);
+  return respond(200, { ok: true });
+}
+
+// ---------- Build report and project dashboard ----------
+
+/** The issue's Build report: the dashboard row plus the Monitor's blocked calls. */
+export async function getBuildReport(req: Req): Promise<{ row: BuildRow | null; monitor: MonitorSummary | null; lessonRules: Rule[] }> {
+  const key = issueKeyOf(req);
+  accountIdOf(req);
+  const projectKey = key.slice(0, key.lastIndexOf('-'));
+  const [spec, report, monitor, rules] = await Promise.all([
+    store.getSpec(key), store.getReport(key), store.getMonitor(key), store.listRules(projectKey),
+  ]);
+  const lessonRules = rules.filter((r) => r.source === 'monitor' && r.sourceIssue === key);
+  if (!spec) return { row: null, monitor: monitor ?? null, lessonRules };
+  return { row: buildRow(spec, report, monitor, rules), monitor: monitor ?? null, lessonRules };
+}
+
+/** Every issue in the project with a spec, newest first, for the Dashboard tab. */
+export async function projectDashboard(req: Req): Promise<{ rows: BuildRow[]; contextUpdatedAt: string | null }> {
+  const projectKey = projectKeyOf(req);
+  accountIdOf(req);
+  const [specs, rules, context] = await Promise.all([
+    store.listSpecs(projectKey), store.listRules(projectKey), store.getContext(projectKey),
+  ]);
+  const rows = await Promise.all(
+    specs.map(async (spec) => {
+      const [report, monitor] = await Promise.all([store.getReport(spec.issueKey), store.getMonitor(spec.issueKey)]);
+      return buildRow(spec, report, monitor, rules);
+    }),
+  );
+  return { rows, contextUpdatedAt: context?.updatedAt ?? null };
 }
 
 // ---------- Project context ----------

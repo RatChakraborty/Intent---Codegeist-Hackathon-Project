@@ -1,5 +1,6 @@
 import { kvs, WhereConditions } from '@forge/kvs';
 import type { CheckReport, IntentSpec, ProjectContext, Rule } from '../core/types';
+import type { MonitorSummary } from '../core/build';
 
 const MAX_RULES = 200;
 
@@ -31,3 +32,22 @@ export async function listRules(projectKey: string): Promise<Rule[]> {
 export const getContext = (projectKey: string) => kvs.get<ProjectContext>(`context:${projectKey}`);
 export const setContext = (value: ProjectContext) => kvs.set(`context:${value.projectKey}`, value);
 export const deleteContext = (projectKey: string) => kvs.delete(`context:${projectKey}`);
+
+export const getMonitor = (issueKey: string) => kvs.get<MonitorSummary>(`monitor:${issueKey}`);
+export const setMonitor = (summary: MonitorSummary) => kvs.set(`monitor:${summary.issueKey}`, summary);
+
+const MAX_SPECS = 100;
+
+/** Specs of a project's issues, newest first, at most 100. */
+export async function listSpecs(projectKey: string): Promise<IntentSpec[]> {
+  const specs: IntentSpec[] = [];
+  let cursor: string | undefined;
+  do {
+    let q = kvs.query().where('key', WhereConditions.beginsWith(`spec:${projectKey}-`)).limit(100);
+    if (cursor) q = q.cursor(cursor);
+    const page = await q.getMany<IntentSpec>();
+    for (const r of page.results) specs.push(r.value);
+    cursor = page.nextCursor;
+  } while (cursor && specs.length < MAX_SPECS);
+  return specs.sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, MAX_SPECS);
+}

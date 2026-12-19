@@ -9,7 +9,7 @@ modules:
       render: native
   jira:projectPage:
     - key: intent-rules
-      title: Intent rules
+      title: Intent
       resource: rules
       resolver:
         function: resolver

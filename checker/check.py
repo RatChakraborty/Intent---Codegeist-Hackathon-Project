@@ -599,6 +599,64 @@ def upload_lessons(root: Path, url: str, token: str, fallback_issue: str) -> Non
         i = j
 
 
+MONITOR_OUTCOMES = ("allow", "deny", "unchecked", "skipped", "error", "disabled")
+MAX_BLOCKED_UPLOAD = 50
+_SECRET_PATTERNS = [
+    re.compile(r"\bsk_(?:live|test)_[A-Za-z0-9]{8,}"),
+    re.compile(r"\bAKIA[0-9A-Z]{16}\b"),
+    re.compile(r"\bgh[pousr]_[A-Za-z0-9]{20,}"),
+    re.compile(r"\bxox[abprs]-[A-Za-z0-9-]{10,}"),
+    re.compile(r"\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}"),
+    re.compile(r"\b[A-Za-z0-9+/_-]{40,}={0,2}"),
+]
+
+
+def redact(text: str) -> str:
+    """Removes secrets the model may have quoted in a reason, before anything leaves the machine."""
+    for p in _SECRET_PATTERNS:
+        text = p.sub("[redacted]", text)
+    return text
+
+
+def monitor_summary(root: Path, issue: str) -> dict | None:
+    """The Build report body for one issue: counts and blocked calls, never code or commands."""
+    rows = []
+    try:
+        with (root / ".intent" / "monitor.log.jsonl").open(encoding="utf-8") as f:
+            for line in f:
+                try:
+                    row = json.loads(line)
+                except ValueError:
+                    continue
+                if isinstance(row, dict) and row.get("issueKey") == issue:
+                    rows.append(row)
+    except OSError:
+        return None
+    if not rows:
+        return None
+    counts = {o: sum(1 for r in rows if r.get("outcome") == o) for o in MONITOR_OUTCOMES}
+    times = sorted(r["seconds"] for r in rows if isinstance(r.get("seconds"), (int, float)))
+    pick = lambda q: round(times[min(len(times) - 1, int(len(times) * q))], 2) if times else None  # noqa: E731
+    blocked = [{
+        "ts": r.get("ts", ""), "tool": r.get("tool", ""),
+        "file": "" if r.get("tool") == "Bash" else r.get("file", ""),
+        "outcome": r["outcome"], "category": r.get("category", ""), "cwe": r.get("cwe", ""),
+        "reason": redact(r.get("reason", "")), "alternative": redact(r.get("alternative", "")),
+        "failure": r.get("failure", ""),
+    } for r in rows if r.get("outcome") in ("deny", "unchecked")][-MAX_BLOCKED_UPLOAD:]
+    stamps = [r.get("ts", "") for r in rows if r.get("ts")]
+    return {
+        "kind": "monitor", "issueKey": issue,
+        "summary": {
+            "model": next((r["model"] for r in reversed(rows) if r.get("model")), ""),
+            "counts": counts, "p50Seconds": pick(0.5), "p95Seconds": pick(0.95),
+            "firstAt": min(stamps) if stamps else "", "lastAt": max(stamps) if stamps else "",
+            "sessions": len({r.get("sessionId") for r in rows if r.get("sessionId")}),
+        },
+        "blocked": blocked,
+    }
+
+
 def _read_hook(stdin) -> dict | None:
     """Returns the hook input, or None when it cannot be read as a JSON object."""
     try:
@@ -631,6 +689,10 @@ def _run(argv: list[str], stdin) -> int:
         upload_lessons(root, config["url"], config["token"], spec["issueKey"] if spec else "")
     if spec is None:
         return 0
+    if config["url"] and config["token"]:
+        summary = monitor_summary(root, spec["issueKey"])
+        if summary:
+            upload(summary, config["url"], config["token"])
 
     base = None
     try:

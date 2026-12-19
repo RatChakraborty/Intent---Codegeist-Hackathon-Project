@@ -20,10 +20,10 @@ Built on Atlassian Forge for Codegeist 2026, category "Apps for Software Teams".
 2. Open any issue. The **Intent** panel appears on the issue.
 3. Click **Find gaps**. Intent shows up to three questions with options, one marked **(Recommended)** as the safest choice. Pick an option, type a different answer, or leave it: an unanswered question uses the recommended option, marked "default, not confirmed" in the spec.
 4. Click **Build spec**. The panel shows the numbered decisions and the exact spec JSON.
-5. Type a convention into **Propose a rule**, or click **As rule** beside an answer. Open the project's **Intent rules** page and approve the rule. On another issue where the rule fits, **Find gaps** lists it under the team rules that apply, and **Build spec** adds it to the spec.
-6. On the **Intent rules** page, **Load security baseline** adds a dozen common security rules as proposed. Approve the ones your team wants, and they flow into later specs like any rule.
+5. Type a convention into **Propose a rule**, or click **As rule** beside an answer. Open the project's **Intent** page and approve the rule. On another issue where the rule fits, **Find gaps** lists it under the team rules that apply, and **Build spec** adds it to the spec.
+6. On the **Intent** page, **Load security baseline** adds a dozen common security rules as proposed. Approve the ones your team wants, and they flow into later specs like any rule.
 7. After Claude Code reports a check, **Review** on the issue asks up to three questions about what went wrong: violated or unsure decisions, and anything the local monitor blocked. **Propose as rule** turns an answer into a proposed rule.
-8. On the **Intent rules** page you can also write a **Project context**: a short summary of the codebase. Intent then avoids asking about things the code already settles.
+8. On the **Intent** page you can also write a **Project context**: a short summary of the codebase. Intent then avoids asking about things the code already settles.
 
 ## For developers: the checker and Claude Code
 
@@ -58,7 +58,7 @@ Then set up a repository:
    ```
 
    This copies the checker to `.intent/checker/`, writes `.intent/config.json`, adds `.intent/` to `.gitignore`, merges the SessionStart, PreToolUse (monitor) and Stop hooks into `.claude/settings.json`, and adds instructions to `CLAUDE.md`. Running it again is safe.
-4. Start Claude Code in that repository and ask it to update the project context, for example: "Update the Intent project context for Jira project INT." Claude Code reads the code and calls `save-context`. Check the result on the project's Intent rules page.
+4. Start Claude Code in that repository and ask it to update the project context, for example: "Update the Intent project context for Jira project INT." Claude Code reads the code and calls `save-context`. Check the result on the project's Intent page.
 5. Build a spec for an issue in the Intent panel, then ask Claude Code: "Implement INT-12." It fetches the spec with `get-spec` and writes it to `.intent/spec.json` before editing code.
 6. When Claude Code stops, the checker runs. If a decision looks violated, Claude Code is asked once to fix the code or explain why. The results appear in the issue's Intent panel.
 

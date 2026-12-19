@@ -26,6 +26,8 @@ define('loadBaseline', h.loadBaseline);
 define('feedbackQuestions', h.feedbackQuestions);
 define('getContext', h.getContext);
 define('setContext', h.setContext);
+define('getBuildReport', h.getBuildReport);
+define('projectDashboard', h.projectDashboard);
 
 export const handler = resolver.getDefinitions();
 export const getSpecAction = h.getSpecAction;

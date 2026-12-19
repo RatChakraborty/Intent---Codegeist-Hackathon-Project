@@ -13,6 +13,16 @@ You have two jobs:
 
 You never tune the product or the models, and your benchmark data never leaves your branch.
 
+## Deadline mode (read this first)
+
+This is for the Codegeist submission, due **Dec 22, 12:00 pm Pacific**. Follow the schedule and cut lines in `WORK_SPLIT.md` ("Codegeist schedule"), which override the order below:
+- `EXCLUDE.jsonl` within hours.
+- Harness and T0 on Dec 19.
+- Track D small (8–10 Taskboard tickets) and track C small (about 100 items) on Dec 20.
+- Unit tests for the Monitor and lessons only.
+- `v2` runs and `REPORT.md` by Dec 21, 18:00 Pacific. The numbers go in the submission video.
+- **Skip tracks A and B** until after the deadline, apart from an optional 5-ticket A pilot.
+
 ## Read first, in this order
 
 1. `WORK_SPLIT.md`: your scope, branches, dependencies and ground rules.

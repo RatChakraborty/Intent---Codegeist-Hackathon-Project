@@ -9,6 +9,14 @@ You are the **training workstream** for Intent. Intent is a Jira (Forge) app plu
 
 Your job is to make the two local models good enough to trust, and to produce training data that improves the question prompt. You do not build product features, and you do not build or look at the benchmark.
 
+## Deadline mode (read this first)
+
+This is for the Codegeist submission, due **Dec 22, 12:00 pm Pacific**. Follow the schedule and cut lines in `WORK_SPLIT.md` ("Codegeist schedule"), which override the order below:
+- M3, then M2, with val numbers by the end of Dec 20.
+- Handover by Dec 21, 10:00 Pacific.
+- **Skip M1** (step 6) until after the deadline.
+- If a fine-tuned model does not beat the base `qwen3.5:4b` on val, say so plainly. The product keeps the base model.
+
 ## Read first, in this order
 
 1. `WORK_SPLIT.md`: your scope, branch, dependencies and ground rules.

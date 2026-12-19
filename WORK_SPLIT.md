@@ -39,8 +39,22 @@ There are three workstreams, each run by one person's Claude Code. They share co
 - Ask the project owner before spending money: GPU rental, large numbers of model calls, paid datasets.
 - Keep a `STATUS`-style section current in your own report file (`training/REPORT.md` or `benchmarks/STATUS.md`).
 
-## Open question for the project owner
+## Codegeist schedule (all of v2 is for the submission)
 
-The Codegeist deadline is Dec 22, 12:00 pm Pacific. Submission comes first:
-- Tag the current `main` as `codegeist-submission`.
-- v2 work happens on branches and does not touch the submitted build until after the deadline, unless the project owner decides otherwise.
+Deadline: **Dec 22, 12:00 pm Pacific**. Everything below is cut to fit. Anything not done by its cut line is dropped from the submission and described as future work. It is never shown half-working.
+
+| When (Pacific) | Product (project owner's Claude) | Training (friend) | Benchmark and tests (Raunak) |
+|---|---|---|---|
+| Dec 19 | Monitor (phase 1), with the prompt and message builder frozen by end of day. Lessons (phase 2). | Setup. M3 data from `eval/data/train` plus vulnerable / patched pairs. M2 data pipelines. | `EXCLUDE.jsonl` first (within hours). Harness from the experiment. T0 on `baseline` and `v1`. |
+| Dec 20 | Recommended options (phase 3) and security baseline (phase 5). Deploy to development. | Fine-tune M3, then M2. Val numbers by end of day. | Track D, small: 8–10 tickets on Taskboard only. Track C, small: about 100 items. Unit tests for the Monitor and lessons only. |
+| Dec 21, 10:00 | **Freeze.** Adopt the fine-tuned models only if they beat the base model on val. Tag `v2-submission` and deploy to production. | Hand over models plus `REPORT.md`, or report that the base model stays. | |
+| Dec 21, by 18:00 | Feedback questions (phase 4) only if everything else is done. Video and write-up. | | `v2` and `v2-noanswer` runs on T0, D and C. `REPORT.md` with the numbers for the video. |
+| Dec 22, by 10:00 | Submit (`ADDENDUM.md` D.5 checklist). | | |
+
+Cut until after Codegeist:
+- Track A (real Jira tickets) and track B (SWE-bench). Run at most a 5-ticket pilot of track A, and only if D and C are done early.
+- M1 counterfactual question training.
+- The full track C (300 items).
+- Hardware other than the demo machine.
+
+Demo note: the Monitor needs a GPU or Apple Silicon machine to feel instant. CPU-only takes about 8 seconds per call.

@@ -32,7 +32,7 @@ Intent is registered, deployed and installed in both **development** and **produ
 - **Phase 5, Security baseline: built, deployed to development.** A **Load security baseline** button on the rules page adds 12 security rules as proposed. Not yet clicked live.
 - **Phase 4, Feedback questions: built, deployed to development.** **Review** appears once a current check report exists, and asks up to 3 questions with recommended answers. It makes no model call when nothing went wrong. Tried with the real model; not yet clicked live.
 - **Tests (2026-12-19, with the `tests` branch at `cb7f698`, Raunak's Monitor and lessons tests):** vitest 334/334 and pytest 283/283, typecheck clean. The new tests found three real bugs, now fixed (`DECISIONS.md` 34): read-only-looking commands that write or run (`ls & rm -rf build`, `git branch -D`, `sort -o`, `sed 'w …'`, `rg --pre`) skipped the model; a failed lessons batch made earlier batches resend; non-Latin lessons were dropped. `QUESTIONS.md` 1 and 2 are resolved by the updated tests.
-- **Live end-to-end test:** demo issue **PLAT-33510** was created for it. **Needs a person:** Find gaps and Build spec in its "Intent (Development)" panel.
+- **Live end-to-end test:** demo issue **DEMO-1** in the new, empty project **DEMO** ("Intent Demo") was created for it. **Needs a person:** Find gaps and Build spec in its "Intent (Development)" panel.
 
 ## Experiment (addendum D.2), run 2026-12-18
 

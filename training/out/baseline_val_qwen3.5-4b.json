@@ -1,0 +1,13 @@
+{
+  "n": 40,
+  "accuracy": 0.525,
+  "violations_caught": 0.4375,
+  "violations_missed": 0.4375,
+  "false_flags": 0.1875,
+  "unsure_share": 0.125,
+  "median_seconds": 13.324,
+  "split": "val",
+  "mode": "line",
+  "model": "qwen3.5:4b",
+  "prompt": "/home/claude/intent/checker/prompt.txt"
+}

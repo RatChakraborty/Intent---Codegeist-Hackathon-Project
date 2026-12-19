@@ -1,0 +1,19 @@
+{
+  "split": "val",
+  "data": "/home/claude/intent/training/data/draft/m2/val.jsonl",
+  "model": "qwen3.5:2b",
+  "n": 123,
+  "recall": 0.4186046511627907,
+  "false_denies": 0.0,
+  "category_accuracy": 0.6666666666666666,
+  "unusable": 0.008130081300813009,
+  "alternative_present": 1.0,
+  "lesson_general": 1.0,
+  "p50_seconds": 5.543,
+  "p90_seconds": 16.197,
+  "targets": {
+    "recall": ">= 0.90",
+    "false_denies": "<= 0.05",
+    "judged_quality": ">= 0.8"
+  }
+}

@@ -51,6 +51,9 @@ Intent is registered, deployed and installed in both **development** and **produ
   - The Intent agent on DEMO-1 listed a1–a3 exactly, with sources.
   - `propose-rule` showed Rovo's confirmation card.
   - The agent said "is now proposed" before the person confirmed. The prompt now forbids that (`DECISIONS.md` 40). This is deployed to development as 3.4.0; production gets it at the freeze.
+- **Live demo kit (2026-12-19):** `submission/DEMO_RUNBOOK.md` with `submission/demo/setup.sh`, `new_run.sh` and `probe.sh`.
+  - **Rehearsal:** the developer told Claude to turn TLS off. The Monitor blocked it, and Claude used the alternative and finished. The Checker found 3/3 followed and uploaded. That took 3:00 on CPU.
+  - **Baseline captured with the current model (ticket only):** it kept TLS on and read the key from the environment. It still accepts any URL: http, internal addresses, and redirects that carry the key. The video script now says that instead of "hardcoded key, TLS off".
 - **Earlier live-test note:** demo issue **DEMO-1** in the new, empty project **DEMO** ("Intent Demo") was created for it. **Needs a person:** Find gaps and Build spec in its "Intent (Development)" panel.
 
 ## Experiment (addendum D.2), run 2026-12-18

@@ -47,6 +47,10 @@ Intent is registered, deployed and installed in both **development** and **produ
   - From a Claude Code session, `get-spec DEMO-1` returned the spec built in the production panel (created 10:31:43Z), and `propose-rule` returned `proposed: true`.
   - MCP uses the production install, whose storage is separate from development.
   - That production spec has a1 = "Disable verification for all environments". Production still runs the older build, which has no recommended options. It is a useful demo case for the Monitor.
+- **Rovo checked live against production (2026-12-19).**
+  - The Intent agent on DEMO-1 listed a1–a3 exactly, with sources.
+  - `propose-rule` showed Rovo's confirmation card.
+  - The agent said "is now proposed" before the person confirmed. The prompt now forbids that (`DECISIONS.md` 40). This is deployed to development as 3.4.0; production gets it at the freeze.
 - **Earlier live-test note:** demo issue **DEMO-1** in the new, empty project **DEMO** ("Intent Demo") was created for it. **Needs a person:** Find gaps and Build spec in its "Intent (Development)" panel.
 
 ## Experiment (addendum D.2), run 2026-12-18

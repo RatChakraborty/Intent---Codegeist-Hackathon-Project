@@ -57,6 +57,7 @@ The v2 build is on **development**. Production gets it at the freeze (Dec 21, 10
 
 - [x] admin.atlassian.com, Apps, your site, Connected apps, Intent (production), **Expose tools to MCP-compatible apps**: Enable tools (done 2026-12-19)
 - [x] Without the CLI: claude.ai, Settings, Connectors, Add custom connector with the same URL, sign in to the site. A Claude session then calls `get-spec` on DEMO-1 and gets the spec, and `propose-rule` returns `proposed: true` (checked 2026-12-19 against production)
+- [x] Rovo: on DEMO-1, Ask Rovo, switch to the **Intent** agent. "What was decided for this issue?" lists a1–a3 exactly. "Propose a team rule: …" shows a **Please review** card; click **Confirm selected** (checked 2026-12-19)
 - Note: MCP talks to the **production** install, whose storage is separate from development. Build the demo spec in the production panel.
 
 ## 6. Claude Code + checker (H4)

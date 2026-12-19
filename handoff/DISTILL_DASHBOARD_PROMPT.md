@@ -56,7 +56,7 @@ This is for the Codegeist submission, due **Dec 22, 12:00 pm Pacific**. Follow s
 ## Order of work
 
 1. **Dashboard D1–D5** (spec A.9), with the A.7 security checks and the A.8 tests. Make sure every security item in A.7 has a passing test before D5.
-2. **Real-run check** (spec A.8): install Intent in a scratch repository, build a spec in Jira on `IDEMO-1`, run Claude Code with Ollama running, and watch the dashboard update. Ask your person for Jira access to `https://one-atlas-ywfp.atlassian.net` and an API token for the environment variables.
+2. **Real-run check** (spec A.8): install Intent in a scratch repository, build a spec in Jira on `DEMO-1`, run Claude Code with Ollama running, and watch the dashboard update. Ask your person for Jira access to `https://one-atlas-ywfp.atlassian.net` and an API token for the environment variables.
 3. **M2 and M3 distillation data** (spec B.4), with teachers chosen as in B.3. Spot-check 5% by hand.
 4. **Train and evaluate** the M2 0.8B and M3 2B students, then M3 0.8B (B.5, B.6). Write `distill/REPORT.md` with the gate table.
 5. **Dashboard D6–D7**: live updates and polish for the video at 1280×720, with screenshots in `dashboard/README.md`.

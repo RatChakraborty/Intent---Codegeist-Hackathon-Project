@@ -131,7 +131,7 @@ The Forge app writes this property on the issue when someone clicks **Find gaps*
 ```json
 {
   "v": 1,
-  "issueKey": "IDEMO-1",
+  "issueKey": "DEMO-1",
   "updatedAt": "2026-12-19T18:00:00Z",
   "context": { "updatedAt": "…", "source": "person|agent", "text": "first 2000 characters" },
   "gaps": {
@@ -329,7 +329,7 @@ dashboard/
 - `python3 -m pytest dashboard/tests -q` passes.
 - Fixtures: build a small git repository in a temp folder in the test, with `.intent/` files that cover every outcome, an `unchecked` row, an old-format row without `v`, a cut-off last line, a blocked change that was fixed, one whose code is still in the final diff, and one not retried.
 - A UI test with Playwright (installed in the project owner's cloud sessions; locally `pip install playwright`) opens the page and checks every section renders with no console errors, then saves screenshots to `dashboard/screenshots/`.
-- **Real-run check (required).** Run the dashboard against a real Intent build: install Intent into a scratch repository (`python3 checker/install.py <repo> …`), build a spec in Jira, run Claude Code on the ticket with Ollama running, and watch the dashboard update live. The demo ticket is `IDEMO-1` ("Send task updates to a webhook") on `https://one-atlas-ywfp.atlassian.net`; ask the project owner for access and a token. Record what you saw in `dashboard/STATUS.md`.
+- **Real-run check (required).** Run the dashboard against a real Intent build: install Intent into a scratch repository (`python3 checker/install.py <repo> …`), build a spec in Jira, run Claude Code on the ticket with Ollama running, and watch the dashboard update live. The demo ticket is `DEMO-1` ("Send task updates to a webhook") on `https://one-atlas-ywfp.atlassian.net`; ask the project owner for access and a token. Record what you saw in `dashboard/STATUS.md`.
 
 ## A.9 Milestones
 

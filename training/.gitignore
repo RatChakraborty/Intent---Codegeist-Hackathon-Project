@@ -1,0 +1,9 @@
+# derived chat files (rebuild with pipelines/format.py)
+data/**/chat/
+# per-row eval outputs and model files never go in git
+out/monitor-*.jsonl
+*.gguf
+*.safetensors
+lora/
+merged/
+data/draft/

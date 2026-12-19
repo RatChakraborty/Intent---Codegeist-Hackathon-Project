@@ -519,6 +519,60 @@ def _record_base(root: Path) -> int:
     return 0
 
 
+def _monitor():
+    """Imports monitor.py from this folder, or returns None when it is not installed."""
+    try:
+        import importlib.util
+        path = Path(__file__).resolve().parent / "monitor.py"
+        if not path.exists():
+            return None
+        spec = importlib.util.spec_from_file_location("intent_monitor", path)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module
+    except Exception as e:
+        _log(f"monitor unavailable: {type(e).__name__}")
+        return None
+
+
+def _session_start(root: Path) -> None:
+    """SessionStart: give Claude this repository's recent lessons and warm the monitor model."""
+    monitor = _monitor()
+    if monitor is None:
+        return
+    context = monitor.session_context(root)
+    if context:
+        sys.stdout.write(json.dumps({"hookSpecificOutput": {"hookEventName": "SessionStart",
+                                                             "additionalContext": context}}) + "\n")
+    monitor.start_warm(root)
+
+
+MAX_LESSONS_PER_UPLOAD = 10
+
+
+def upload_lessons(root: Path, url: str, token: str, fallback_issue: str) -> None:
+    """Sends monitor lessons not yet uploaded to the web trigger as proposed rules (ADDENDUM-2 4.5)."""
+    monitor = _monitor()
+    if monitor is None:
+        return
+    rows, count = monitor.pending_lessons(root)
+    if not rows:
+        return
+    groups: dict[str, list[dict]] = {}
+    for r in rows:
+        issue = r.get("issueKey") or fallback_issue
+        if not isinstance(issue, str) or not issue or not r.get("lesson"):
+            continue
+        groups.setdefault(issue, []).append(
+            {"category": r.get("category", ""), "reason": r.get("reason", ""), "lesson": r["lesson"]})
+    for issue, lessons in groups.items():
+        for i in range(0, len(lessons), MAX_LESSONS_PER_UPLOAD):
+            body = {"kind": "lessons", "issueKey": issue, "lessons": lessons[i:i + MAX_LESSONS_PER_UPLOAD]}
+            if not upload(body, url, token):
+                return  # try again at the next Stop
+    monitor.mark_sent(root, count)
+
+
 def _read_hook(stdin) -> dict | None:
     """Returns the hook input, or None when it cannot be read as a JSON object."""
     try:
@@ -530,7 +584,10 @@ def _read_hook(stdin) -> dict | None:
 
 def _run(argv: list[str], stdin) -> int:
     if "--record-base" in argv:
-        return _record_base(Path(os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()))
+        root = Path(os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd())
+        _record_base(root)
+        _session_start(root)
+        return 0
 
     hook = _read_hook(stdin)
     can_block = hook is not None and hook.get("stop_hook_active") is not True
@@ -540,6 +597,9 @@ def _run(argv: list[str], stdin) -> int:
     os.chdir(root)
     intent = root / ".intent"
     spec = _load_spec(intent / "spec.json")
+    config = _load_config(root)
+    if config["url"] and config["token"]:
+        upload_lessons(root, config["url"], config["token"], spec["issueKey"] if spec else "")
     if spec is None:
         return 0
 
@@ -552,7 +612,6 @@ def _run(argv: list[str], stdin) -> int:
     if not diff.strip():
         return 0
 
-    config = _load_config(root)
     mode = config["mode"]
     try:
         prompt = load_prompt("legacy" if mode == "legacy" else "line_reason" if mode == "line_reason" else "line")

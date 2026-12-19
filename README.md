@@ -25,10 +25,14 @@ Built on Atlassian Forge for Codegeist 2026, category "Apps for Software Teams".
 
 ## For developers: the checker and Claude Code
 
-You need Python 3.10 or newer, git, Claude Code, and Ollama with the checker model:
+You need Python 3.10 or newer, git, Claude Code, and Ollama with the checker and monitor models:
 
 ```bash
 ollama pull qwen3.5:4b
+```
+
+```bash
+ollama pull qwen3.5:2b
 ```
 
 Then set up a repository:
@@ -51,10 +55,12 @@ Then set up a repository:
    python3 checker/install.py /path/to/your-repo --url "<web trigger URL>" --token "<INTENT_TOKEN>"
    ```
 
-   This copies the checker to `.intent/checker/`, writes `.intent/config.json`, adds `.intent/` to `.gitignore`, merges the SessionStart and Stop hooks into `.claude/settings.json`, and adds instructions to `CLAUDE.md`. Running it again is safe.
+   This copies the checker to `.intent/checker/`, writes `.intent/config.json`, adds `.intent/` to `.gitignore`, merges the SessionStart, PreToolUse (monitor) and Stop hooks into `.claude/settings.json`, and adds instructions to `CLAUDE.md`. Running it again is safe.
 4. Start Claude Code in that repository and ask it to update the project context, for example: "Update the Intent project context for Jira project INT." Claude Code reads the code and calls `save-context`. Check the result on the project's Intent rules page.
 5. Build a spec for an issue in the Intent panel, then ask Claude Code: "Implement INT-12." It fetches the spec with `get-spec` and writes it to `.intent/spec.json` before editing code.
 6. When Claude Code stops, the checker runs. If a decision looks violated, Claude Code is asked once to fix the code or explain why. The results appear in the issue's Intent panel.
+
+While Claude Code works, the monitor checks every file write and shell command with the local monitor model before it runs. Read-only commands and documentation edits skip the check. An unsafe call is blocked with a reason and a safe alternative, so Claude Code applies the fix and keeps going. Each block is saved as a lesson in `.intent/lessons.jsonl`, and the next Claude Code session in the repository starts with these lessons. The monitor needs a GPU or Apple Silicon to keep up: on a CPU-only machine a check takes 4–10 seconds. A check that takes longer than `monitorTimeoutSeconds` (default 10) lets the call through and is logged in `.intent/monitor.log.jsonl`. To block instead, set `"monitorFailClosed": true` in `.intent/config.json`.
 
 If MCP is not available, copy the spec JSON from the panel into `.intent/spec.json` yourself. The checker works the same way.
 

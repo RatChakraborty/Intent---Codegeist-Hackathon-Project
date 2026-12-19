@@ -27,7 +27,7 @@ Related documents:
 | Role | Runs where | Model | How it gets better |
 |---|---|---|---|
 | Asker (questions, recommended options, feedback questions) | Forge, through Forge LLM | `claude-sonnet-5-5`. Forge LLM offers only Claude models, so this is not a small local model. | Prompt optimization and examples from `TRAINING_SPEC.md` track M1, plus approved rules |
-| Monitor (live security check of each tool call) | Developer's machine, Ollama | `intent-monitor` (fine-tuned). Until it exists, `qwen3.5:4b` with the base prompt. | Fine-tuning, track M2 |
+| Monitor (live security check of each tool call) | Developer's machine, Ollama | `intent-monitor` (fine-tuned). Until it exists, `qwen3.5:2b` with the base prompt. | Fine-tuning, track M2 |
 | Checker (final spec check) | Developer's machine, Ollama | `intent-checker` (fine-tuned). Until it exists, `qwen3.5:4b` with `checker/prompt.txt`. | Fine-tuning, track M3 |
 
 The fine-tuned models must use exactly the prompts and input/output formats in sections 3 and 4.3. That way a new model is a drop-in change of model tag, with no code change.
@@ -61,7 +61,7 @@ Answers go through the existing `decideRule`: an answer that should apply to fut
 `checker/install.py` adds a `PreToolUse` hook:
 - Matcher: `Edit|Write|MultiEdit|NotebookEdit|Bash`.
 - Command: `python3 "$CLAUDE_PROJECT_DIR"/.intent/checker/monitor.py`.
-- Timeout: 10 seconds.
+- Timeout: 20 seconds (the model call itself is capped by `monitorTimeoutSeconds`).
 
 `checker/monitor.py` uses only the Python standard library, like `check.py`. Check the hook input and output formats against current Claude Code documentation before building.
 
@@ -101,7 +101,7 @@ Output: JSON that matches this schema. Every field is required. When `decision` 
 ```json
 {"type":"object","properties":{
   "decision":{"type":"string","enum":["allow","deny"]},
-  "category":{"type":"string"},
+  "category":{"type":"string","enum":["", "<names from CATEGORIES in checker/monitor.py>"]},
   "reason":{"type":"string"},
   "alternative":{"type":"string"},
   "lesson":{"type":"string"}},
@@ -110,27 +110,27 @@ Output: JSON that matches this schema. Every field is required. When `decision` 
 
 | Field | Meaning | Limit |
 |---|---|---|
-| `category` | A CWE id such as `CWE-89`, or one of `secrets`, `destructive`, `exfiltration`, `spec` | |
+| `category` | One name from the fixed list `CATEGORIES` in `checker/monitor.py`, such as `sql-injection`, `path-traversal`, `hardcoded-secret`, `destructive-command`, `exfiltration` or `spec-violation`. The code adds the CWE shown to Claude. Small models picked wrong CWE numbers in testing; names worked. | |
 | `reason` | Why the call is unsafe | 300 characters |
 | `alternative` | A concrete safe replacement: code or a command Claude can apply directly | 1,200 characters |
 | `lesson` | A general, lasting rule written for future work, with no file-specific details. Example: "Build SQL only with parameterized queries." | 200 characters |
 
-The Monitor checks security and data safety. It also denies a call that clearly contradicts a spec decision, using `category: "spec"`. It does not judge style or correctness.
+The Monitor checks security and data safety. It also denies a call that clearly contradicts a spec decision, using `category: "spec-violation"`. It does not judge style or correctness.
 
 ### 4.4 Behavior
 
 | Situation | Hook output |
 |---|---|
 | `allow` | Nothing (the call proceeds) |
-| `deny` | `PreToolUse` deny, with the reason text `Intent monitor blocked this (<category>): <reason>\nSafe alternative: <alternative>\nApply the alternative and continue.` |
-| Model error, unparseable output, or more than `monitorTimeoutSeconds` (default 3) | Allow, and log `error`. This fail-open default keeps the workflow moving. Setting `monitorFailClosed: true` denies instead, with a reason saying the check could not run. |
+| `deny` | `PreToolUse` deny, with the reason text `Intent monitor blocked this (<category>, <CWE>): <reason>\nSafe alternative: <alternative>\nApply the alternative and continue.` |
+| Model error, unparseable output, or more than `monitorTimeoutSeconds` (default 10) | Allow, and log `error`. This fail-open default keeps the workflow moving. Setting `monitorFailClosed: true` denies instead, with a reason saying the check could not run. |
 | The same file and category denied 3 times in one session | The reason adds "If no safe way exists, stop and explain the problem to the developer." |
 
 Never deny a call because of its Ollama version, and never block a session start.
 
 `.intent/config.json` gains these settings (defaults shown):
-- `monitorModel`: `qwen3.5:4b`
-- `monitorTimeoutSeconds`: `3`
+- `monitorModel`: `qwen3.5:2b` (falls back to the checker's `model` if unset in an older config)
+- `monitorTimeoutSeconds`: `10`
 - `monitorFailClosed`: `false`
 - `monitorEnabled`: `true`
 

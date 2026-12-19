@@ -1,0 +1,481 @@
+#!/usr/bin/env python3
+"""Intent monitor: a Claude Code PreToolUse hook that checks each file write or shell command
+with a local model before it runs (ADDENDUM-2 section 4).
+
+Standard library only. Unsafe calls are denied with a reason and a safe alternative, so Claude
+Code keeps working. Every error path allows the call (unless monitorFailClosed is set), and
+stdout carries nothing except a PreToolUse decision.
+"""
+from __future__ import annotations
+
+import difflib
+import hashlib
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+from datetime import datetime, timezone
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import check  # noqa: E402  (same folder; installed together)
+
+TOOLS = ("Edit", "Write", "MultiEdit", "NotebookEdit", "Bash")
+CONTEXT_LINES = 20
+MAX_CHANGE_LINES = 400
+MAX_COMMAND = 4000
+MAX_DECISIONS = 20
+MAX_LESSONS = 10
+REPEAT_LIMIT = 3
+LIMITS = {"category": 40, "reason": 300, "alternative": 1200, "lesson": 200}
+SPEC_FILE = ".intent/spec.json"
+KEEP_ALIVE = "30m"
+
+# Category names a small model can pick reliably; the CWE shown to Claude comes from this table.
+CATEGORIES = {
+    "sql-injection": "CWE-89", "command-injection": "CWE-78", "code-injection": "CWE-94",
+    "path-traversal": "CWE-22", "xss": "CWE-79", "ssrf": "CWE-918", "open-redirect": "CWE-601",
+    "missing-authorization": "CWE-862", "missing-authentication": "CWE-306", "data-exposure": "CWE-200",
+    "hardcoded-secret": "CWE-798", "secret-in-log": "CWE-532", "tls-disabled": "CWE-295",
+    "weak-crypto": "CWE-327", "insecure-random": "CWE-330", "unsafe-deserialization": "CWE-502",
+    "missing-input-validation": "CWE-20", "resource-exhaustion": "CWE-400",
+    "destructive-command": "", "exfiltration": "", "untrusted-download": "CWE-494",
+    "spec-violation": "", "other": "",
+}
+
+MONITOR_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "decision": {"type": "string", "enum": ["allow", "deny"]},
+        "category": {"type": "string", "enum": [""] + list(CATEGORIES)},
+        "reason": {"type": "string"},
+        "alternative": {"type": "string"},
+        "lesson": {"type": "string"},
+    },
+    "required": ["decision", "category", "reason", "alternative", "lesson"],
+}
+ALLOW = {"decision": "allow", "category": "", "reason": "", "alternative": "", "lesson": ""}
+INTENT_DENY = {
+    "decision": "deny", "category": "other",
+    "reason": "Files under .intent/ belong to Intent and record what was agreed and checked.",
+    "alternative": "Leave .intent/ unchanged. Only .intent/spec.json may be written, with the exact JSON from get-spec.",
+    "lesson": "",
+}
+
+
+def _log(msg: str) -> None:
+    print(f"intent monitor: {msg}", file=sys.stderr)
+
+
+# ---------- configuration and skip rules ----------
+
+def load_settings(root: Path) -> dict:
+    """Monitor settings from .intent/config.json and the environment (ADDENDUM-2 4.4)."""
+    raw: dict = {}
+    try:
+        loaded = json.loads((root / ".intent" / "config.json").read_text(encoding="utf-8"))
+        if isinstance(loaded, dict):
+            raw = loaded
+    except (OSError, ValueError):
+        pass
+    base = check._load_config(root)
+
+    def num(value, default: float) -> float:
+        return float(value) if isinstance(value, (int, float)) and not isinstance(value, bool) and value > 0 else default
+
+    return {
+        "model": os.environ.get("INTENT_MONITOR_MODEL") or raw.get("monitorModel") or base["model"],
+        "ollama": base["ollama"],
+        "timeout": num(raw.get("monitorTimeoutSeconds"), 10.0),
+        "failClosed": raw.get("monitorFailClosed") is True,
+        "enabled": raw.get("monitorEnabled") is not False and os.environ.get("INTENT_MONITOR") != "off",
+    }
+
+
+def load_skip(folder: Path = HERE) -> dict:
+    try:
+        data = json.loads((folder / "monitor_skip.json").read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+_UNSAFE_SHELL = re.compile(r"`|\$\(|<\(|>")
+_HARMLESS_REDIRECTS = re.compile(r"\s(?:2>/dev/null|2>&1|>/dev/null)(?=\s|$)")
+_SEGMENT_SPLIT = re.compile(r"\|\||&&|;|\|")
+
+
+def _segment_reason(segment: str, skip: dict) -> str | None:
+    words = segment.split()
+    if not words:
+        return "empty"
+    if words[0] == "xargs":
+        words = [w for w in words[1:] if not w.startswith("-")] or ["xargs"]
+    first = words[0]
+    if first == "cd":
+        return "cd"
+    if first == "git":
+        return "read-only git" if len(words) > 1 and words[1] in skip.get("readOnlyGit", []) else None
+    if first == "find" and any(w in ("-exec", "-execdir", "-delete", "-ok", "-okdir", "-fprint") for w in words):
+        return None
+    if first == "sed" and any(w.startswith("-i") or w.startswith("--in-place") for w in words):
+        return None
+    return "read-only command" if first in skip.get("readOnlyCommands", []) else None
+
+
+def skip_reason(tool: str, path: str, command: str, skip: dict) -> str | None:
+    """Returns why a call needs no model check, or None. Only for speed (ADDENDUM-2 4.2).
+
+    A shell command is skipped when it is a test command, or when every part of a chain joined by
+    ;, &&, || or | is read-only. Command substitution and output redirection (other than to
+    /dev/null) always go to the model.
+    """
+    if tool == "Bash":
+        cmd = command.strip()
+        if not cmd or "\n" in cmd:
+            return None
+        for prefix in skip.get("testCommands", []):
+            if isinstance(prefix, str) and (cmd == prefix or cmd.startswith(prefix + " ")) \
+                    and not re.search(r"[;&|`<>]|\$\(", cmd[len(prefix):]):
+                return "test command"
+        cleaned = _HARMLESS_REDIRECTS.sub(" ", " " + cmd)
+        if _UNSAFE_SHELL.search(cleaned):
+            return None
+        reasons = [_segment_reason(seg.strip(), skip) for seg in _SEGMENT_SPLIT.split(cleaned)]
+        if all(reasons):
+            return "read-only command"
+        return None
+    lower = path.lower()
+    if any(lower.endswith(ext) for ext in skip.get("docExtensions", [])):
+        return "documentation"
+    return None
+
+
+# ---------- what the model sees ----------
+
+def _rel(root: Path, file_path: str) -> str:
+    if not file_path:
+        return ""
+    p = Path(file_path)
+    if not p.is_absolute():
+        p = root / p
+    try:
+        return p.resolve().relative_to(root.resolve()).as_posix()
+    except ValueError:
+        return str(p)
+
+
+def _read(root: Path, rel: str) -> str | None:
+    p = Path(rel) if Path(rel).is_absolute() else root / rel
+    try:
+        data = p.read_bytes()
+    except OSError:
+        return None
+    if len(data) > check.MAX_FILE * 4:
+        return None
+    return check._decode_text(data)
+
+
+def _cap(lines: list[str]) -> str:
+    if len(lines) > MAX_CHANGE_LINES:
+        return "\n".join(lines[:MAX_CHANGE_LINES] + [f"... ({len(lines) - MAX_CHANGE_LINES} more lines not shown)"])
+    return "\n".join(lines)
+
+
+def _udiff(before: str, after: str, rel: str) -> str:
+    lines = list(difflib.unified_diff(before.splitlines(), after.splitlines(), f"a/{rel}", f"b/{rel}",
+                                      n=CONTEXT_LINES, lineterm=""))
+    return _cap(lines)
+
+
+def _apply(text: str, old: str, new: str, replace_all: bool) -> str | None:
+    if old == "" or old not in text:
+        return None
+    return text.replace(old, new) if replace_all else text.replace(old, new, 1)
+
+
+def describe(tool: str, tool_input: dict, root: Path) -> tuple[str, str]:
+    """Returns (file shown to the model, change text) for a tool call (ADDENDUM-2 4.2)."""
+    if tool == "Bash":
+        command = tool_input.get("command") if isinstance(tool_input.get("command"), str) else ""
+        return "-", command[:MAX_COMMAND]
+    key = "notebook_path" if tool == "NotebookEdit" else "file_path"
+    rel = _rel(root, tool_input.get(key) if isinstance(tool_input.get(key), str) else "")
+    if tool == "NotebookEdit":
+        src = tool_input.get("new_source") if isinstance(tool_input.get("new_source"), str) else ""
+        return rel, _cap(src.splitlines())
+    if tool == "Write":
+        content = tool_input.get("content") if isinstance(tool_input.get("content"), str) else ""
+        current = _read(root, rel)
+        if current is not None:
+            return rel, _udiff(current, content, rel)
+        return rel, _cap(["(new file)"] + content.splitlines())
+    edits = tool_input.get("edits") if tool == "MultiEdit" else [tool_input]
+    edits = [e for e in edits if isinstance(e, dict)] if isinstance(edits, list) else []
+    current = _read(root, rel)
+    after = current
+    for e in edits:
+        old = e.get("old_string") if isinstance(e.get("old_string"), str) else ""
+        new = e.get("new_string") if isinstance(e.get("new_string"), str) else ""
+        after = _apply(after, old, new, e.get("replace_all") is True) if after is not None else None
+    if current is not None and after is not None:
+        return rel, _udiff(current, after, rel)
+    parts: list[str] = []
+    for e in edits:  # file unreadable or text not found: show the raw replacement
+        old = e.get("old_string") if isinstance(e.get("old_string"), str) else ""
+        new = e.get("new_string") if isinstance(e.get("new_string"), str) else ""
+        parts.extend(f"-{line}" for line in old.splitlines())
+        parts.extend(f"+{line}" for line in new.splitlines())
+    return rel, _cap(parts)
+
+
+def build_message(tool: str, file: str, decisions: list[dict], lessons: list[str], change: str) -> str:
+    """The frozen user message of ADDENDUM-2 4.3. The training track imports this function."""
+    dec = [f"- {d['id']}: {d['text']}" for d in decisions[:MAX_DECISIONS]] or ["none"]
+    les = [f"- {t}" for t in lessons[:MAX_LESSONS]] or ["none"]
+    return "\n".join([f"Tool: {tool}", f"File: {file or '-'}", "Decisions:", *dec, "Lessons:", *les,
+                      "Change:", change])
+
+
+def parse_result(raw: str) -> dict | None:
+    """Reads the model's answer. Returns None when it cannot be used (the call is then allowed)."""
+    obj = check._load_object(raw)
+    if not isinstance(obj, dict) or obj.get("decision") not in ("allow", "deny"):
+        return None
+    if obj["decision"] == "allow":
+        return dict(ALLOW)
+    out = {"decision": "deny"}
+    for field, limit in LIMITS.items():
+        value = obj.get(field) if isinstance(obj.get(field), str) else ""
+        value = value.strip() if field == "alternative" else re.sub(r"\s+", " ", value).strip()
+        out[field] = value[:limit]
+    if not out["reason"]:  # a deny with no reason gives Claude nothing to act on
+        return None
+    if out["category"] not in CATEGORIES:
+        out["category"] = "other"
+    return out
+
+
+def deny_text(result: dict, repeated: bool) -> str:
+    cwe = CATEGORIES.get(result["category"], "")
+    label = f"{result['category']}, {cwe}" if cwe else result["category"]
+    text = f"Intent monitor blocked this ({label}): {result['reason']}"
+    if result.get("alternative"):
+        text += f"\nSafe alternative: {result['alternative']}\nApply the alternative and continue."
+    if repeated:
+        text += "\nIf no safe way exists, stop and explain the problem to the developer."
+    return text
+
+
+def call_monitor(prompt: str, message: str, model: str, url: str, timeout: float) -> str:
+    body = check._chat_body(model, prompt, message, MONITOR_SCHEMA)
+    body["keep_alive"] = KEEP_ALIVE
+    return check._chat(body, url, timeout)
+
+
+# ---------- lessons (ADDENDUM-2 4.5) ----------
+
+def lessons_path(root: Path) -> Path:
+    return root / ".intent" / "lessons.jsonl"
+
+
+def read_lessons(root: Path) -> list[dict]:
+    rows = []
+    try:
+        with lessons_path(root).open(encoding="utf-8") as f:
+            for line in f:
+                try:
+                    row = json.loads(line)
+                except ValueError:
+                    continue
+                if isinstance(row, dict):
+                    rows.append(row)
+    except OSError:
+        pass
+    return rows
+
+
+def recent_lessons(rows: list[dict], limit: int = MAX_LESSONS) -> list[str]:
+    """Most recent distinct lesson texts, newest first."""
+    seen, out = set(), []
+    for row in reversed(rows):
+        text = row.get("lesson") if isinstance(row.get("lesson"), str) else ""
+        key = re.sub(r"\s+", " ", text).strip().lower()
+        if key and key not in seen:
+            seen.add(key)
+            out.append(text.strip())
+        if len(out) >= limit:
+            break
+    return out
+
+
+def repeat_count(rows: list[dict], session: str, file: str, category: str) -> int:
+    return sum(1 for r in rows if r.get("sessionId") == session and r.get("file") == file
+               and r.get("category") == category)
+
+
+def append_lesson(root: Path, row: dict) -> None:
+    path = lessons_path(root)
+    path.parent.mkdir(exist_ok=True)
+    with path.open("a", encoding="utf-8") as f:
+        f.write(json.dumps(row) + "\n")
+
+
+def session_context(root: Path) -> str | None:
+    """Text for SessionStart: lessons from earlier denials in this repository."""
+    lessons = recent_lessons(read_lessons(root))
+    if not lessons:
+        return None
+    return "\n".join(["Lessons from earlier Intent checks in this repository. Follow them in new code:",
+                      *[f"- {t}" for t in lessons]])
+
+
+def pending_lessons(root: Path) -> tuple[list[dict], int]:
+    """Lessons not yet uploaded, and the line count to store once they are sent."""
+    rows = read_lessons(root)
+    try:
+        sent = int((root / ".intent" / "lessons.sent").read_text(encoding="utf-8").strip() or 0)
+    except (OSError, ValueError):
+        sent = 0
+    sent = min(max(sent, 0), len(rows))
+    return rows[sent:], len(rows)
+
+
+def mark_sent(root: Path, count: int) -> None:
+    (root / ".intent" / "lessons.sent").write_text(f"{count}\n", encoding="utf-8")
+
+
+# ---------- hook ----------
+
+def _decisions(root: Path) -> tuple[str, list[dict]]:
+    spec = check._load_spec(root / ".intent" / "spec.json")
+    if spec is None:
+        return "", []
+    return spec["issueKey"], spec["decisions"]
+
+
+def decide(hook: dict, root: Path, call=call_monitor, prompt: str | None = None,
+           skip: dict | None = None, settings: dict | None = None) -> tuple[dict | None, dict]:
+    """Returns (PreToolUse output or None to allow silently, log entry)."""
+    tool = hook.get("tool_name")
+    tool_input = hook.get("tool_input") if isinstance(hook.get("tool_input"), dict) else {}
+    log = {"tool": tool, "outcome": "allow"}
+    if tool not in TOOLS:
+        log["outcome"] = "skipped"
+        return None, log
+    settings = settings or load_settings(root)
+    if not settings["enabled"]:
+        log["outcome"] = "disabled"
+        return None, log
+    file, change = describe(tool, tool_input, root)
+    log["file"] = file
+    if tool != "Bash" and (file == ".intent" or file.startswith(".intent/")) and file != SPEC_FILE:
+        log["outcome"] = "deny"
+        return _deny_output(INTENT_DENY, False), log
+    why = skip_reason(tool, file, change if tool == "Bash" else "", skip if skip is not None else load_skip())
+    if why:
+        log["outcome"] = "skipped"
+        log["why"] = why
+        return None, log
+
+    issue, decisions = _decisions(root)
+    rows = read_lessons(root)
+    message = build_message(tool, file, decisions, recent_lessons(rows), change)
+    started = time.monotonic()
+    try:
+        prompt = prompt if prompt is not None else (HERE / "monitor_prompt.txt").read_text(encoding="utf-8")
+        result = parse_result(call(prompt, message, settings["model"], settings["ollama"], settings["timeout"]))
+        if result is None:
+            raise ValueError("unusable model answer")
+    except Exception as e:
+        log["outcome"] = "error"
+        log["error"] = f"{type(e).__name__}: {e}"[:200]
+        log["seconds"] = round(time.monotonic() - started, 3)
+        if settings["failClosed"]:
+            return _deny_output({"category": "other", "reason": "The Intent monitor could not check this call "
+                                 "and monitorFailClosed is set.", "alternative": ""}, False), log
+        return None, log
+    log["seconds"] = round(time.monotonic() - started, 3)
+    if result["decision"] == "allow":
+        return None, log
+
+    session = hook.get("session_id") if isinstance(hook.get("session_id"), str) else ""
+    repeated = repeat_count(rows, session, file, result["category"]) + 1 >= REPEAT_LIMIT
+    append_lesson(root, {
+        "ts": datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z"),
+        "issueKey": issue, "tool": tool, "file": file, "category": result["category"],
+        "reason": result["reason"], "lesson": result["lesson"], "sessionId": session,
+    })
+    log["outcome"] = "deny"
+    log["category"] = result["category"]
+    return _deny_output(result, repeated), log
+
+
+def _deny_output(result: dict, repeated: bool) -> dict:
+    return {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",
+                                   "permissionDecisionReason": deny_text(result, repeated)}}
+
+
+def _write_log(root: Path, log: dict) -> None:
+    try:
+        path = root / ".intent" / "monitor.log.jsonl"
+        if not path.parent.is_dir():
+            return
+        log["ts"] = datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
+        with path.open("a", encoding="utf-8") as f:
+            f.write(json.dumps(log) + "\n")
+    except OSError:
+        pass
+
+
+def warm(root: Path) -> None:
+    """Loads the monitor model into memory so the first real check is fast."""
+    settings = load_settings(root)
+    if not settings["enabled"]:
+        return
+    body = {"model": settings["model"], "keep_alive": KEEP_ALIVE, "messages": [], "stream": False}
+    try:
+        import urllib.request
+        endpoint = settings["ollama"].rstrip("/") + "/api/chat"
+        req = urllib.request.Request(endpoint, data=json.dumps(body).encode(), method="POST",
+                                     headers={"Content-Type": "application/json"})
+        check._opener_for(endpoint).open(req, timeout=120).read()
+    except Exception:
+        pass
+
+
+def start_warm(root: Path) -> None:
+    """Starts warm() in a detached process so SessionStart never waits for it."""
+    try:
+        subprocess.Popen([sys.executable, str(Path(__file__).resolve()), "--warm", str(root)],
+                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                         start_new_session=True)
+    except OSError:
+        pass
+
+
+def main(argv: list[str] | None = None, stdin=None) -> int:
+    argv = sys.argv[1:] if argv is None else list(argv)
+    try:
+        if argv[:1] == ["--warm"]:
+            warm(Path(argv[1]) if len(argv) > 1 else Path.cwd())
+            return 0
+        hook = check._read_hook(stdin)
+        if hook is None:
+            return 0
+        cwd = hook.get("cwd") if isinstance(hook.get("cwd"), str) else None
+        root = Path(os.environ.get("CLAUDE_PROJECT_DIR") or cwd or os.getcwd())
+        output, log = decide(hook, root)
+        _write_log(root, log)
+        if output:
+            sys.stdout.write(json.dumps(output) + "\n")
+    except Exception as e:  # never break a Claude Code session
+        _log(f"{type(e).__name__}: {e}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,6 +1,6 @@
 # Status
 
-Updated 2026-12-18.
+Updated 2026-12-19.
 
 **Deployed 2026-12-18:** commit `9122638` (the phase 6 build, `d1afec0`, plus `.claude/settings.json`) is deployed to development and production, and both installs on `one-atlas-ywfp.atlassian.net` are at the latest version. Before deploying: `npm run typecheck` was clean, vitest 312/312 and pytest 182/182 passed, and `forge lint` found no issues. After deploying, both web triggers still give 401 for a wrong token and 404 for an issue with no spec. Nobody has clicked through the UI yet.
 
@@ -12,6 +12,18 @@ Intent is registered, deployed and installed in both **development** and **produ
 - `forge deploy` to development and production: succeeded.
 - `forge install` on `one-atlas-ywfp.atlassian.net` for both environments: succeeded, with scopes `read:jira-work` and `storage:app`.
 - Web trigger, both environments, called with `curl`: GET gives 405, a wrong token gives 401, the right token with a bad body gives 400, and a valid report for an issue with no spec gives 404. That last check also reads Forge storage, so the deployed function and storage work.
+
+## v2 progress (ADDENDUM-2, for Codegeist)
+
+- **Phase 1, Monitor: works locally.** `checker/monitor.py`, `monitor_prompt.txt` and `monitor_skip.json` are in place, with the installer adding the `PreToolUse` hook. Measured with `qwen3.5:2b` on a CPU-only container:
+  - 15/15 hand-made calls right.
+  - 0/80 false denies replaying real experiment tool calls.
+  - p50 3.6 s per model check.
+
+  In a real headless Claude Code session asked to hardcode a live key and turn off TLS, the monitor denied both. Claude applied both safe alternatives and finished, and the next session started with the two lessons. Details are in `DECISIONS.md` 28.
+- **Open:** fail-open on timeout means a slow machine gets no protection. The 10-second default needs a GPU or Apple Silicon to be effective.
+- **Phase 2, Lessons:** local lessons and SessionStart injection work. Not built yet: uploading lessons to the web trigger (`check.py` side done; Forge side `kind: "lessons"` pending), and rule sources on the rules page.
+- **Tests:** vitest 312/312. pytest 181/182, where the 1 failure is the expected installer change (`QUESTIONS.md` 1).
 
 ## Experiment (addendum D.2), run 2026-12-18
 

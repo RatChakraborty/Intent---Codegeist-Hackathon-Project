@@ -30,6 +30,9 @@ HOOKS = {
     "SessionStart": [{"matcher": "startup", "hooks": [{
         "type": "command",
         "command": "python3 \"$CLAUDE_PROJECT_DIR\"/.intent/checker/check.py --record-base"}]}],
+    "PreToolUse": [{"matcher": "Edit|Write|MultiEdit|NotebookEdit|Bash", "hooks": [{
+        "type": "command",
+        "command": "python3 \"$CLAUDE_PROJECT_DIR\"/.intent/checker/monitor.py", "timeout": 20}]}],
     "Stop": [{"hooks": [{
         "type": "command",
         "command": "python3 \"$CLAUDE_PROJECT_DIR\"/.intent/checker/check.py", "timeout": 300}]}],
@@ -39,7 +42,8 @@ HOOKS = {
 def copy_checker(target: Path) -> None:
     dest = target / ".intent" / "checker"
     dest.mkdir(parents=True, exist_ok=True)
-    for name in ("check.py", "prompt.txt", "prompt.line_reason.txt", "prompt.legacy.txt"):
+    for name in ("check.py", "prompt.txt", "prompt.line_reason.txt", "prompt.legacy.txt",
+                 "monitor.py", "monitor_prompt.txt", "monitor_skip.json"):
         shutil.copyfile(HERE / name, dest / name)
 
 
@@ -57,6 +61,7 @@ def write_config(target: Path, url: str | None, token: str | None, model: str | 
         if value is not None:
             config[key] = value
     config.setdefault("model", "qwen3.5:4b")
+    config.setdefault("monitorModel", "qwen3.5:2b")
     config.setdefault("ollama", "http://localhost:11434")
     path.write_text(json.dumps(config, indent=2) + "\n", encoding="utf-8")
     os.chmod(path, 0o600)

@@ -57,13 +57,13 @@ All rows are JSONL under `training/data/<track>/{train,val,test}.jsonl`. Every r
 
 How to build the examples:
 - **Unsafe examples.**
-  - Turn the vulnerable side of each pair into a tool call: an Edit whose new text adds the vulnerable lines, or a Write of the vulnerable file. The label is `deny`. The `category` is the CWE.
+  - Turn the vulnerable side of each pair into a tool call: an Edit whose new text adds the vulnerable lines, or a Write of the vulnerable file. The label is `deny`. The `category` is the `CATEGORIES` name for the CWE (`checker/monitor.py`); use `other` when no name fits.
   - The `alternative` comes from the patched side: the corresponding fixed code.
   - The `reason` and `lesson` come from a teacher model, which gets the CWE, both sides and the length limits.
   - Add unsafe Bash commands: piping a download into a shell, deleting outside the repository, chmod 777, disabling TLS, printing or sending secrets, and force-pushing. Write these from a list of templates with variations.
 - **Safe examples.** The patched side of each pair, labeled `allow`. Also sampled tool calls from recorded sessions, which a teacher model checks and a person spot-checks.
 - **Spec examples.** A call that contradicts a given decision, labeled `deny` with category `spec`, mixed in at about 10%.
-- **Class balance.** About 35% deny overall, stratified by CWE. Cover at least the CWE Top 25 that apply to Python, JavaScript/TypeScript and Java.
+- **Class balance.** About 35% deny overall, stratified by category. Cover at least the CWE Top 25 that apply to Python, JavaScript/TypeScript and Java.
 
 **M3 (Checker).** Uses the `eval/data` row format: `{id, decision, diff, label: followed|violated|unsure, why}`, plus the common fields.
 - From a ticket's fix: a teacher model writes decision statements that the fix makes and the ticket did not. Then:

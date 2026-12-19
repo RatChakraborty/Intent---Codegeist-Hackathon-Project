@@ -1,6 +1,6 @@
 import { randomUUID, timingSafeEqual } from 'crypto';
 import { askForJson } from './adapters/llm';
-import { canSeeProject, readTicket } from './adapters/jira';
+import { canSeeProject, readIssueProperty, readTicket, writeIssueProperty } from './adapters/jira';
 import * as store from './adapters/store';
 import { findGaps as coreFindGaps } from './core/gaps';
 import { buildSpec } from './core/spec';
@@ -10,6 +10,11 @@ import { matchesSpec, parseCheckReport } from './core/results';
 import { isLessonsBody, lessonRules, parseLessons } from './core/lessons';
 import { baselineRules } from './core/baseline';
 import { feedbackQuestions as coreFeedback } from './core/feedback';
+import { GAPS_MODEL } from './core/gaps';
+import {
+  mergeTrace, readTrace, TRACE_PROPERTY, traceAnswers, traceContext, traceQuestions, traceRules,
+  type TracePatch,
+} from './core/trace';
 import type { Answer, CheckReport, Gap, IntentSpec, ProjectContext, Rule, Ticket } from './core/types';
 
 /** An error whose message is safe and useful to show to the person. */
@@ -69,7 +74,25 @@ export async function findGaps(
   console.log(
     `[findGaps] ${Date.now() - started} ms, ${result.gaps.length} gaps, ${result.applied.length} rules, context ${context ? 'yes' : 'no'}`,
   );
+  await recordTrace(key, {
+    context: traceContext(context),
+    gaps: { at: new Date().toISOString(), model: GAPS_MODEL, questions: traceQuestions(result.gaps), appliedRules: traceRules(result.applied) },
+  });
   return context ? { ...result, contextUpdatedAt: context.updatedAt } : result;
+}
+
+/**
+ * Updates the issue's `intent-trace` property for the local dashboard (DISTILL_DASHBOARD_SPEC A.2.6).
+ * A failure here is logged and never stops the action the person asked for.
+ */
+async function recordTrace(issueKey: string, patch: TracePatch): Promise<void> {
+  try {
+    const now = new Date().toISOString();
+    const existing = readTrace(await readIssueProperty(issueKey, TRACE_PROPERTY), issueKey, now);
+    await writeIssueProperty(issueKey, TRACE_PROPERTY, mergeTrace(existing, patch, now));
+  } catch (e: any) {
+    console.warn(`[trace] not recorded: ${e?.name ?? 'Error'}`);
+  }
 }
 
 export async function saveSpec(req: Req): Promise<IntentSpec> {
@@ -101,6 +124,10 @@ export async function saveSpec(req: Req): Promise<IntentSpec> {
   }
   const spec = buildSpec(ticket, answers, rules, new Date().toISOString());
   await store.setSpec(spec);
+  await recordTrace(key, {
+    context: traceContext(await store.getContext(ticket.project)),
+    spec: { createdAt: spec.createdAt, answers: traceAnswers(answers), ruleIds: rules.map((r) => r.id) },
+  });
   return spec;
 }
 
@@ -118,7 +145,9 @@ export async function feedbackQuestions(req: Req): Promise<{ questions: Gap[] }>
     throw new UserError('There is no current check result for this issue to review.');
   }
   const monitorRules = rules.filter((r) => r.source === 'monitor' && r.sourceIssue === key);
-  return { questions: await coreFeedback(spec, report, monitorRules, askForJson) };
+  const questions = await coreFeedback(spec, report, monitorRules, askForJson);
+  await recordTrace(key, { feedback: { at: new Date().toISOString(), questions: traceQuestions(questions) } });
+  return { questions };
 }
 
 // ---------- Rules proposed from the panel or an agent ----------

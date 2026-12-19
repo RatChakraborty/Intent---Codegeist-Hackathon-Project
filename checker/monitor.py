@@ -399,7 +399,9 @@ def decide(hook: dict, root: Path, call=call_monitor, prompt: str | None = None,
         log["outcome"] = "disabled"
         return None, log
     file, change = describe(tool, tool_input, root)
-    log["file"] = file
+    issue, decisions = _decisions(root)
+    # v2 rows carry what the dashboard shows (DISTILL_DASHBOARD_SPEC A.2.2). Logs stay on this machine.
+    log.update({"v": 2, "file": file, "issueKey": issue, "model": settings["model"], "change": change})
     if tool != "Bash" and (file == ".intent" or file.startswith(".intent/")) and file != SPEC_FILE:
         log["outcome"] = "deny"
         return _deny_output(INTENT_DENY, False), log
@@ -409,7 +411,6 @@ def decide(hook: dict, root: Path, call=call_monitor, prompt: str | None = None,
         log["why"] = why
         return None, log
 
-    issue, decisions = _decisions(root)
     rows = read_lessons(root)
     message = build_message(tool, file, decisions, recent_lessons(rows), change)
     session = hook.get("session_id") if isinstance(hook.get("session_id"), str) else ""
@@ -451,8 +452,8 @@ def decide(hook: dict, root: Path, call=call_monitor, prompt: str | None = None,
         "issueKey": issue, "tool": tool, "file": file, "category": result["category"],
         "reason": result["reason"], "lesson": result["lesson"], "sessionId": session,
     })
-    log["outcome"] = "deny"
-    log["category"] = result["category"]
+    log.update({"outcome": "deny", "category": result["category"], "cwe": CATEGORIES.get(result["category"], ""),
+                "reason": result["reason"], "alternative": result["alternative"], "lesson": result["lesson"]})
     return _deny_output(result, repeated), log
 
 

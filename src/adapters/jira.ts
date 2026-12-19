@@ -110,3 +110,25 @@ export async function canSeeProject(projectKey: string): Promise<boolean> {
   const res = await api.asUser().requestJira(route`/rest/api/3/project/${projectKey}`);
   return res.ok;
 }
+
+/** Reads an issue property as the invoking user, or null when it is missing or unreadable. */
+export async function readIssueProperty(key: string, property: string): Promise<unknown> {
+  const res = await api.asUser().requestJira(route`/rest/api/3/issue/${key}/properties/${property}`);
+  if (!res.ok) return null;
+  const data: any = await res.json();
+  return data?.value ?? null;
+}
+
+/**
+ * Writes an issue property as the invoking user, so it needs their permission to edit the issue.
+ * Returns whether Jira accepted it.
+ */
+export async function writeIssueProperty(key: string, property: string, value: unknown): Promise<boolean> {
+  const res = await api.asUser().requestJira(route`/rest/api/3/issue/${key}/properties/${property}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(value),
+  });
+  if (!res.ok) console.warn(`[jira] write issue property failed with status ${res.status}`);
+  return res.ok;
+}

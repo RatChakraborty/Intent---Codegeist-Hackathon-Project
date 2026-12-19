@@ -1,14 +1,15 @@
 # Work split for Intent v2
 
-Status: draft for review, 2026-12-19.
+Status: draft for review, 2026-12-19. The fourth workstream (distillation and dashboard) was added on 2026-12-19.
 
-There are three workstreams, each run by one person's Claude Code. They share contracts, not code or data.
+There are four workstreams, each run by one person's Claude Code. They share contracts, not code or data.
 
 | Workstream | Who | Branch | Owns | Spec | Prompt to paste |
 |---|---|---|---|---|---|
 | Product | Project owner's Claude | `main` (via `claude/*` branches) | `src/`, `checker/`, `manifest.yml`, `skills/`, deploys | `ADDENDUM-2.md` | (works live with the project owner) |
 | Training | Friend's Claude | `training` | `training/` | `TRAINING_SPEC.md` | `handoff/TRAINING_PROMPT.md` |
 | Benchmark and tests | Raunak's Claude | `benchmarks` (benchmark), `tests` (unit tests) | `benchmarks/`, `tests/` | `BENCHMARK_SPEC.md`, and `ADDENDUM-2.md` for the tests | `handoff/BENCHMARK_PROMPT.md` |
+| Distillation and dashboard | Second friend's Claude | `dashboard` (dashboard), `distill` (distilled models) | `dashboard/`, `distill/` | `DISTILL_DASHBOARD_SPEC.md` | `handoff/DISTILL_DASHBOARD_PROMPT.md` |
 
 ## Why this split
 
@@ -23,6 +24,8 @@ There are three workstreams, each run by one person's Claude Code. They share co
 3. Model tags: `intent-monitor:vN` and `intent-checker:vN`.
 4. `benchmarks/EXCLUDE.jsonl` format: `TRAINING_SPEC` 2.
 5. Question schema with `recommended`: `ADDENDUM-2` 3.1.
+6. Dashboard inputs: the `.intent/` files, the `check.py` functions and the `intent-trace` issue property in `DISTILL_DASHBOARD_SPEC.md` A.2.
+7. Distilled model tags: `intent-monitor:v1-0.8b`, `intent-checker:v1-2b`, `intent-checker:v1-0.8b`, `intent-asker:v1-<size>` (`DISTILL_DASHBOARD_SPEC.md` B.2).
 
 ## Dependencies and order
 
@@ -37,11 +40,13 @@ There are three workstreams, each run by one person's Claude Code. They share co
 - Stay in your own directories and branch. Changes to another workstream's area go to its owner as a written request, not a commit.
 - **No secrets** in commits: API keys, Atlassian tokens, dataset credentials.
 - Ask the project owner before spending money: GPU rental, large numbers of model calls, paid datasets.
-- Keep a `STATUS`-style section current in your own report file (`training/REPORT.md` or `benchmarks/STATUS.md`).
+- Keep a `STATUS`-style section current in your own report file (`training/REPORT.md`, `benchmarks/STATUS.md`, `dashboard/STATUS.md` or `distill/REPORT.md`).
 
 ## Codegeist schedule (all of v2 is for the submission)
 
 Deadline: **Dec 22, 12:00 pm Pacific**. Everything below is cut to fit. Anything not done by its cut line is dropped from the submission and described as future work. It is never shown half-working.
+
+The distillation and dashboard workstream has its own schedule in `DISTILL_DASHBOARD_SPEC.md` section 1: dashboard D1–D5 by Dec 20 22:00, M2 and M3 students by Dec 21 08:00.
 
 | When (Pacific) | Product (project owner's Claude) | Training (friend) | Benchmark and tests (Raunak) |
 |---|---|---|---|

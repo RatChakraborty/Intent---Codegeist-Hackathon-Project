@@ -1,6 +1,6 @@
 # Working rules for Intent
 
-Specs, in order of precedence (later wins): `SPEC.md`, then `ADDENDUM.md`, then `ADDENDUM-2.md`. `WORK_SPLIT.md` says which of three roles you have. If nobody told you a role, you are the **product** role.
+Specs, in order of precedence (later wins): `SPEC.md`, then `ADDENDUM.md`, then `ADDENDUM-2.md`. `WORK_SPLIT.md` says which of four roles you have. If nobody told you a role, you are the **product** role.
 
 ## All roles
 
@@ -24,3 +24,7 @@ Specs, in order of precedence (later wins): `SPEC.md`, then `ADDENDUM.md`, then 
 ## Benchmark and tests role (`benchmarks/` on branch `benchmarks`, `tests/` on branch `tests`; status in `benchmarks/STATUS.md`, decisions in `benchmarks/DECISIONS.md`)
 
 - Follow `BENCHMARK_SPEC.md`. You write tests and benchmark data. Never share benchmark items with the other roles; share only `benchmarks/REPORT.md`.
+
+## Distillation and dashboard role (`dashboard/` on branch `dashboard`, `distill/` on branch `distill`; status in `dashboard/STATUS.md` and `distill/REPORT.md`, decisions in each folder's `DECISIONS.md`)
+
+- Follow `DISTILL_DASHBOARD_SPEC.md`. You may read `eval/data/train.jsonl`, `eval/data/val.jsonl`, `practice/`, the `training` branch except its `test.jsonl` files, and on the `benchmarks` branch only `benchmarks/EXCLUDE.jsonl` and `benchmarks/REPORT.md`. Never read `eval/data/test.jsonl`, `experiment/` (except `RESULTS.md`), `TEST_SPEC.md`, or hidden tests.

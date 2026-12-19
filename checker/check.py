@@ -510,12 +510,29 @@ def _load_config(root: Path) -> dict:
     }
 
 
-def _record_base(root: Path) -> int:
+def _now() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
+
+
+def _append_jsonl(path: Path, row: dict) -> None:
+    """Appends one line to a local history file. A failure here never affects the hook."""
+    try:
+        path.parent.mkdir(exist_ok=True)
+        with path.open("a", encoding="utf-8") as f:
+            f.write(json.dumps(row) + "\n")
+    except OSError as e:
+        _log(f"could not write {path.name}: {type(e).__name__}")
+
+
+def _record_base(root: Path, session_id: str = "", lessons_injected: int = 0) -> int:
     out = _git(root, "rev-parse", "HEAD")
     if out.returncode != 0:
         return 0
+    base = out.stdout.decode().strip()
     (root / ".intent").mkdir(exist_ok=True)
-    (root / ".intent" / "base").write_text(out.stdout.decode().strip() + "\n", encoding="utf-8")
+    (root / ".intent" / "base").write_text(base + "\n", encoding="utf-8")
+    _append_jsonl(root / ".intent" / "sessions.jsonl",
+                  {"v": 1, "ts": _now(), "sessionId": session_id, "base": base, "lessonsInjected": lessons_injected})
     return 0
 
 
@@ -535,16 +552,19 @@ def _monitor():
         return None
 
 
-def _session_start(root: Path) -> None:
-    """SessionStart: give Claude this repository's recent lessons and warm the monitor model."""
+def _session_start(root: Path) -> int:
+    """SessionStart: give Claude this repository's recent lessons and warm the monitor model.
+
+    Returns how many lessons were given."""
     monitor = _monitor()
     if monitor is None:
-        return
+        return 0
     context = monitor.session_context(root)
     if context:
         sys.stdout.write(json.dumps({"hookSpecificOutput": {"hookEventName": "SessionStart",
                                                              "additionalContext": context}}) + "\n")
     monitor.start_warm(root)
+    return len(monitor.recent_lessons(monitor.read_lessons(root))) if context else 0
 
 
 MAX_LESSONS_PER_UPLOAD = 10
@@ -591,8 +611,11 @@ def _read_hook(stdin) -> dict | None:
 def _run(argv: list[str], stdin) -> int:
     if "--record-base" in argv:
         root = Path(os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd())
-        _record_base(root)
-        _session_start(root)
+        source = stdin or sys.stdin
+        hook = (_read_hook(source) if stdin is not None or not source.isatty() else None) or {}
+        session = hook.get("session_id") if isinstance(hook.get("session_id"), str) else ""
+        given = _session_start(root)
+        _record_base(root, session, given)
         return 0
 
     hook = _read_hook(stdin)
@@ -637,8 +660,10 @@ def _run(argv: list[str], stdin) -> int:
     except OSError:
         pass
 
+    started = time.monotonic()
     results = run_check(spec, diff, incomplete, prompt, config["model"], url=config["ollama"], mode=mode,
                         reason_prompt=reason_prompt)
+    seconds = round(time.monotonic() - started, 3)
     warning = ollama_version_warning(config["ollama"])
     if warning:
         _log(warning)
@@ -653,13 +678,50 @@ def _run(argv: list[str], stdin) -> int:
     if not any(r["evidence"].startswith(ERROR_PREFIX) for r in results):
         (intent / "last").write_text(digest + "\n", encoding="utf-8")
 
-    if config["url"] and config["token"]:
-        upload(report, config["url"], config["token"])
+    uploaded = upload(report, config["url"], config["token"]) if config["url"] and config["token"] else None
 
     reason = block_reason(spec, results)
-    if reason and can_block:
+    blocked = bool(reason and can_block)
+    if blocked:
         sys.stdout.write(json.dumps({"decision": "block", "reason": reason}) + "\n")
+    _append_jsonl(intent / "checks.jsonl", {
+        "v": 1, "ts": _now(), "issueKey": spec["issueKey"], "specCreatedAt": spec["createdAt"],
+        "model": config["model"], "mode": mode, "seconds": seconds, "base": base, "incomplete": incomplete,
+        **diff_stats(diff), "results": results, "blocked": blocked, "uploaded": uploaded,
+    })
     return 0
+
+
+def diff_stats(diff: str) -> dict:
+    """Files, added and removed lines in collect_diff output, for checks.jsonl.
+
+    Tracked files are git unified diffs ("--- a/x", "+++ b/x", hunks). Untracked files are
+    "+++ <path>" followed by the whole file, with no "--- " line and no "+" prefixes.
+    """
+    files, added, removed = set(), 0, 0
+    raw = False  # inside an untracked file's content
+    previous = ""
+    for line in diff.splitlines():
+        if line.startswith("diff --git"):
+            raw = False
+        elif line.startswith("+++ ") and not previous.startswith("--- "):
+            files.add(line[4:].strip())
+            raw = True
+        elif line.startswith("+++ "):
+            name = line[4:].strip()
+            if name != "/dev/null":
+                files.add(name[2:] if name.startswith("b/") else name)
+            raw = False
+        elif raw:
+            added += 1
+        elif line.startswith("--- "):
+            pass
+        elif line.startswith("+"):
+            added += 1
+        elif line.startswith("-"):
+            removed += 1
+        previous = line
+    return {"diffFiles": len(files), "diffAdded": added, "diffRemoved": removed}
 
 
 def main(argv: list[str] | None = None, stdin=None) -> int:

@@ -56,4 +56,17 @@ Small gaps in SPEC.md and ADDENDUM.md, and the option chosen.
     - **Spec required.** The issue must have a stored spec (otherwise 404), as for reports, so only Intent-managed issues can add rules.
     - **Rule fields.** `Rule` gains the optional fields `source` and `category`. Rules from the panel or an agent now record `person` or `agent`. The rules page shows a "monitor" or "security baseline" label and "after it blocked a <category> change".
     - **Static response.** `forge eligibility` reported the app ineligible for Runs on Atlassian because the web trigger used `response: type: dynamic`. That had been true since v1. The trigger now uses `type: static` with one output per status in the SPEC 5.4 table. `index.checkResultsTrigger` wraps the unchanged handler and adds `outputKey`, so the handler and its tests are unchanged. Response bodies are now fixed text per status. After deploying to development, `forge eligibility` says the app is eligible. Live checks returned the expected codes: GET 405, wrong token 401, bad body 400, lessons or report for an issue without a spec 404.
+31. **Recommended options and unanswered questions (ADDENDUM-2 phase 3).**
+    - **Recommended option.** `Gap.recommended` is required in the schema. `cleanGap` maps it through de-duplication: a duplicate points at the option it repeats. A missing, non-integer or out-of-range value, or one cut by the 3-option limit, becomes 0.
+    - **Prompt.** The prompt asks for the safest reasonable option and counts security decisions, but only when the ticket, rules and context leave them open. It also says a ticket that already states behavior, limits and errors needs no questions.
+    - **Practice grading.** Same harness and grader as `experiment/RESULTS.md`, one run each:
+
+      | Prompt | Good questions | Marked decision asked | FS-11 | FS-12 |
+      |---|---|---|---|---|
+      | v1 | 23/30 | 7/10 | 3 questions | 0 |
+      | First v2 wording | 23/30 | 7/10 | 3 questions | 2 questions (regression) |
+      | Final | 24/30 (80%, meets D.1) | 9/10 | 3 questions | 0 |
+
+    - **Unanswered questions.** `Answer.confirmed === false` marks an answer taken from the recommended option. `buildSpec` appends "(default, not confirmed)". `saveSpec` accepts the flag.
+    - **Panel.** The panel does not preselect the radio button. It labels the recommended option "(Recommended)" and says an unanswered question will use it. With a preselected button, "kept" and "never looked at" would be the same input, so an unconfirmed default could not be marked honestly. This deviates from the "preselects" wording in ADDENDUM-2 3.2.
 

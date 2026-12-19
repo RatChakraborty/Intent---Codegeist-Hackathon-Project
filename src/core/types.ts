@@ -1,5 +1,7 @@
-export type Gap = { question: string; options: string[]; why: string };
-export type Answer = { question: string; answer: string };
+/** recommended is the 0-based index of the safest reasonable option (ADDENDUM-2 3.1). */
+export type Gap = { question: string; options: string[]; why: string; recommended: number };
+/** confirmed: false marks an answer taken from the recommended option without a person choosing it. */
+export type Answer = { question: string; answer: string; confirmed?: boolean };
 export type Ticket = { key: string; project: string; summary: string; description: string; comments: string[] };
 export type Rule = {
   id: string; projectKey: string; text: string;

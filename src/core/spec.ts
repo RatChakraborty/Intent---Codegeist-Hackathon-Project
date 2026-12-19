@@ -3,7 +3,7 @@ import type { Answer, Decision, IntentSpec, Rule, Ticket } from './types';
 export function buildSpec(ticket: Ticket, answers: Answer[], rules: Rule[], now: string): IntentSpec {
   const answerDecisions: Decision[] = answers.map((a, i) => ({
     id: `a${i + 1}`,
-    text: `Q: ${a.question} A: ${a.answer}`,
+    text: `Q: ${a.question} A: ${a.answer}${a.confirmed === false ? ' (default, not confirmed)' : ''}`,
     source: ticket.key,
   }));
   const ruleDecisions: Decision[] = rules.map((r) => ({ id: r.id, text: r.text, source: r.sourceIssue }));

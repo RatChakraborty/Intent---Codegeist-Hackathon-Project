@@ -28,7 +28,8 @@ Intent is registered, deployed and installed in both **development** and **produ
   - The development app is now **eligible for Runs on Atlassian** (static web trigger, `DECISIONS.md` 30).
   - Error statuses were checked live.
   - **Needs a person:** build a spec on any development issue in the Intent panel, so the success path (lessons become proposed rules) can be checked live. Production is not redeployed yet; that happens at the Dec 21 freeze.
-- **Tests:** vitest 312/312. pytest 181/182, where the 1 failure is the expected installer change (`QUESTIONS.md` 1).
+- **Phase 3, Recommended options: built, deployed to development.** Every question carries a recommended (safest) option. Unanswered questions use it and are marked "(default, not confirmed)". Practice grading improved: 80% good questions (meets D.1), marked decision asked on 9/10, FS-12 gets 0 questions. FS-11 still gets 3. Not yet clicked in the live panel.
+- **Tests:** vitest 310/312 and pytest 181/182. All 3 failures are exact-shape assertions that the specified v2 changes break (`QUESTIONS.md` 1 and 2).
 
 ## Experiment (addendum D.2), run 2026-12-18
 

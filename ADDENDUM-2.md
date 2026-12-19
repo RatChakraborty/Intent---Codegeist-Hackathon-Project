@@ -46,7 +46,7 @@ The question prompt is still tuned only on practice tickets, never on benchmark 
 
 ### 3.2 Building a spec with unanswered questions
 
-`saveSpec` accepts unanswered questions. For each one, it uses the recommended option and writes the decision text as `Q: … A: <option> (default, not confirmed)`. The panel preselects recommended options and labels them "Recommended".
+`saveSpec` accepts unanswered questions. For each one, the panel sends the recommended option with `confirmed: false`, and the decision text becomes `Q: … A: <option> (default, not confirmed)`. The panel labels the recommended option "(Recommended)" and does not preselect it, so an untouched question stays distinguishable from a confirmed one (`DECISIONS.md` 31).
 
 ### 3.3 Feedback questions
 

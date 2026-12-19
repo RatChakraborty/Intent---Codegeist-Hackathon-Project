@@ -12,20 +12,33 @@ function cleanGap(raw: unknown): Gap | null {
   const g = raw as Record<string, unknown>;
   if (typeof g.question !== 'string' || g.question.trim() === '') return null;
   if (!Array.isArray(g.options)) return null;
-  const seen = new Set<string>();
+  const seen = new Map<string, number>();
   const options: string[] = [];
+  const newIndex: number[] = []; // raw option index -> index in options, or -1
   for (const o of g.options) {
-    if (typeof o !== 'string' || o.trim() === '') continue;
+    if (typeof o !== 'string' || o.trim() === '') {
+      newIndex.push(-1);
+      continue;
+    }
     const k = norm(o);
-    if (seen.has(k)) continue;
-    seen.add(k);
+    const known = seen.get(k);
+    if (known !== undefined) {
+      newIndex.push(known); // a duplicate points at the option it repeats
+      continue;
+    }
+    seen.set(k, options.length);
+    newIndex.push(options.length);
     options.push(o.trim());
   }
   if (options.length < 2) return null;
+  const kept = options.slice(0, MAX_OPTIONS);
+  const r = g.recommended;
+  const mapped = typeof r === 'number' && Number.isInteger(r) && r >= 0 && r < newIndex.length ? newIndex[r] : -1;
   return {
     question: g.question.trim(),
-    options: options.slice(0, MAX_OPTIONS),
+    options: kept,
     why: typeof g.why === 'string' ? g.why.trim() : '',
+    recommended: mapped >= 0 && mapped < kept.length ? mapped : 0,
   };
 }
 

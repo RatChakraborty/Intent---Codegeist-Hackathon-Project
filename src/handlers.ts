@@ -81,7 +81,9 @@ export async function saveSpec(req: Req): Promise<IntentSpec> {
     if (!a || !isText(a.question, MAX_ANSWER_LENGTH) || !isText(a.answer, MAX_ANSWER_LENGTH)) {
       throw new UserError(`Each question and answer must be non-blank and at most ${MAX_ANSWER_LENGTH} characters.`);
     }
-    return { question: a.question.trim(), answer: a.answer.trim() };
+    const answer: Answer = { question: a.question.trim(), answer: a.answer.trim() };
+    if (a.confirmed === false) answer.confirmed = false; // recommended option nobody chose (ADDENDUM-2 3.2)
+    return answer;
   });
   const ruleIds: unknown = p.ruleIds ?? [];
   if (!Array.isArray(ruleIds) || ruleIds.length > 200 || !ruleIds.every((id) => typeof id === 'string')) {

@@ -113,8 +113,14 @@ const App = () => {
 
   const onBuildSpec = () =>
     run(async () => {
+      // A question nobody answered uses its recommended option, marked as not confirmed (ADDENDUM-2 3.2).
       const answers = (gaps ?? [])
-        .map((g, i) => ({ question: g.question, answer: answerOf(drafts[i]) }))
+        .map((g, i) => {
+          const chosen = answerOf(drafts[i]);
+          if (chosen !== '') return { question: g.question, answer: chosen };
+          const fallback = g.options[g.recommended] ?? g.options[0] ?? '';
+          return { question: g.question, answer: fallback, confirmed: false };
+        })
         .filter((a) => a.answer !== '');
       const spec = await call<IntentSpec>('saveSpec', { answers, ruleIds: applied.map((r) => r.id) });
       setState((s) => ({ ...s, spec, stale: !!s.report && s.report.specCreatedAt !== spec.createdAt }));
@@ -175,11 +181,18 @@ const App = () => {
               <Stack space="space.050">
                 <Heading size="xsmall">{g.question}</Heading>
                 {g.why ? <Text size="small">{g.why}</Text> : null}
+                {answerOf(drafts[i]) === '' ? (
+                  <Text size="small">Not answered: the spec will use the recommended option, marked as not confirmed.</Text>
+                ) : null}
                 <RadioGroup
                   name={`gap-${i}`}
                   isDisabled={busy}
                   value={drafts[i]?.choice ?? ''}
-                  options={g.options.map((o) => ({ name: `gap-${i}`, value: o, label: o }))}
+                  options={g.options.map((o, j) => ({
+                    name: `gap-${i}`,
+                    value: o,
+                    label: j === g.recommended ? `${o} (Recommended)` : o,
+                  }))}
                   onChange={(e: any) => setDraft(i, { choice: e?.target?.value ?? '' })}
                 />
                 <Textfield

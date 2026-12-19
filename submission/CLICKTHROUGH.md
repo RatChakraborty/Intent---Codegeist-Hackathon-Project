@@ -39,8 +39,8 @@ The v2 build is on **development**. Production gets it at the freeze (Dec 21, 10
 - [ ] In **Propose a rule**, type a lasting convention ("All list endpoints paginate at 50 items"). A proposed rule is created
 - [ ] Type a ticket-only choice ("Use blue for this button"). You get the "no rule was proposed" message
 - [ ] Click **As rule** beside an answered question. It proposes a rule
-- [ ] On DEMO-1, the panel's **Build report** tab shows Stopped 2, Went through 5, and a table with the tls-disabled block (CWE-295) and its safe alternative
-- [ ] The project's **Intent** page opens on **Dashboard**: DEMO-1 is listed with its decisions, the Checker result and the Monitor counts, and the issue key links to the issue
+- [x] On DEMO-1, the panel's **Build report** tab shows Stopped 2, Went through 5, and a table with the tls-disabled block (CWE-295) and its safe alternative
+- [x] The project's **Intent** page opens on **Dashboard**: DEMO-1 is listed with its decisions, the Checker result and the Monitor counts, and the issue key links to the issue
 - [ ] Open the **Intent** tab at the top of the project. New rules are under **To review**
 - [ ] **Approve** one. It moves to **Approved**, with the proposer's name and avatar
 - [ ] **Edit** it. It goes back to **To review**. Approve again

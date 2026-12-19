@@ -41,7 +41,7 @@ Intent is registered, deployed and installed in both **development** and **produ
   - The issue panel has Spec and Build report tabs. The project page "Intent" opens on a Dashboard of every issue with a spec.
   - The checker uploads a Monitor summary at Stop. DEMO-1's summary is live: 5 went through, 2 stopped (tls-disabled and one timeout), 3 skipped.
   - Tests: vitest 334/334, pytest passed. tsc and forge lint are clean.
-  - Not yet looked at by a person in the browser.
+  - Checked by the project owner in the browser on 2026-12-19: the panel tab and the Dashboard show the expected numbers.
 - **MCP checked live against production (2026-12-19).**
   - The project owner turned on "Expose tools to MCP-compatible apps" and added Intent as a claude.ai custom connector.
   - From a Claude Code session, `get-spec DEMO-1` returned the spec built in the production panel (created 10:31:43Z), and `propose-rule` returned `proposed: true`.

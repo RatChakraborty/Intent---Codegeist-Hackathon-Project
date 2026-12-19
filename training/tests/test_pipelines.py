@@ -90,7 +90,7 @@ def test_pipelines_never_read_the_test_split_or_benchmarks():
 
 
 def _draft(track):
-    d = ROOT / "training" / "data" / "draft" / track
+    d = ROOT / "training" / "data" / track
     return [json.loads(l) for s in ("train", "val", "test") for l in (d / f"{s}.jsonl").read_text().splitlines()]
 
 

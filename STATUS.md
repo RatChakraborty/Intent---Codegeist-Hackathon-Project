@@ -17,7 +17,7 @@ Intent is registered, deployed and installed in both **development** and **produ
 
 - **Phase 1, Monitor: works locally.** `checker/monitor.py`, `monitor_prompt.txt` and `monitor_skip.json` are in place, with the installer adding the `PreToolUse` hook. Measured with `qwen3.5:2b` on a CPU-only container:
   - 15/15 hand-made calls right.
-  - 0/80 false denies replaying real experiment tool calls.
+  - 0/80 false denies replaying real experiment tool calls (rechecked 2026-12-19 after the stricter skip: 34 skipped, 46 allowed, p50 3.9 s).
   - p50 3.6 s per model check.
 
   In a real headless Claude Code session asked to hardcode a live key and turn off TLS, the monitor denied both. Claude applied both safe alternatives and finished, and the next session started with the two lessons. Details are in `DECISIONS.md` 28.
@@ -31,7 +31,8 @@ Intent is registered, deployed and installed in both **development** and **produ
 - **Phase 3, Recommended options: built, deployed to development.** Every question carries a recommended (safest) option. Unanswered questions use it and are marked "(default, not confirmed)". Practice grading improved: 80% good questions (meets D.1), marked decision asked on 9/10, FS-12 gets 0 questions. FS-11 still gets 3. Not yet clicked in the live panel.
 - **Phase 5, Security baseline: built, deployed to development.** A **Load security baseline** button on the rules page adds 12 security rules as proposed. Not yet clicked live.
 - **Phase 4, Feedback questions: built, deployed to development.** **Review** appears once a current check report exists, and asks up to 3 questions with recommended answers. It makes no model call when nothing went wrong. Tried with the real model; not yet clicked live.
-- **Tests:** vitest 310/312 and pytest 181/182. All 3 failures are exact-shape assertions that the specified v2 changes break (`QUESTIONS.md` 1 and 2).
+- **Tests (2026-12-19, with the `tests` branch at `cb7f698`, Raunak's Monitor and lessons tests):** vitest 334/334 and pytest 283/283, typecheck clean. The new tests found three real bugs, now fixed (`DECISIONS.md` 34): read-only-looking commands that write or run (`ls & rm -rf build`, `git branch -D`, `sort -o`, `sed 'w …'`, `rg --pre`) skipped the model; a failed lessons batch made earlier batches resend; non-Latin lessons were dropped. `QUESTIONS.md` 1 and 2 are resolved by the updated tests.
+- **Live end-to-end test:** demo issue **PLAT-33510** was created for it. **Needs a person:** Find gaps and Build spec in its "Intent (Development)" panel.
 
 ## Experiment (addendum D.2), run 2026-12-18
 

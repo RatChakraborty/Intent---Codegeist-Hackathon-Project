@@ -558,19 +558,25 @@ def upload_lessons(root: Path, url: str, token: str, fallback_issue: str) -> Non
     rows, count = monitor.pending_lessons(root)
     if not rows:
         return
-    groups: dict[str, list[dict]] = {}
-    for r in rows:
-        issue = r.get("issueKey") or fallback_issue
-        if not isinstance(issue, str) or not issue or not r.get("lesson"):
-            continue
-        groups.setdefault(issue, []).append(
-            {"category": r.get("category", ""), "reason": r.get("reason", ""), "lesson": r["lesson"]})
-    for issue, lessons in groups.items():
-        for i in range(0, len(lessons), MAX_LESSONS_PER_UPLOAD):
-            body = {"kind": "lessons", "issueKey": issue, "lessons": lessons[i:i + MAX_LESSONS_PER_UPLOAD]}
-            if not upload(body, url, token):
-                return  # try again at the next Stop
-    monitor.mark_sent(root, count)
+    start = count - len(rows)  # line number of rows[0] in lessons.jsonl
+    i = 0
+    while i < len(rows):
+        # A batch is a run of consecutive lessons for one issue, so that after each upload
+        # everything before it has been sent and lessons.sent can move forward.
+        issue = rows[i].get("issueKey") or fallback_issue
+        batch, j = [], i
+        while j < len(rows) and len(batch) < MAX_LESSONS_PER_UPLOAD \
+                and (rows[j].get("issueKey") or fallback_issue) == issue:
+            r = rows[j]
+            if r.get("lesson"):
+                batch.append({"category": r.get("category", ""), "reason": r.get("reason", ""),
+                              "lesson": r["lesson"]})
+            j += 1
+        if batch and isinstance(issue, str) and issue:
+            if not upload({"kind": "lessons", "issueKey": issue, "lessons": batch}, url, token):
+                return  # the rest is tried again at the next Stop
+        monitor.mark_sent(root, start + j)
+        i = j
 
 
 def _read_hook(stdin) -> dict | None:

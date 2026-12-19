@@ -105,7 +105,31 @@ def load_skip(folder: Path = HERE) -> dict:
 
 _UNSAFE_SHELL = re.compile(r"`|\$\(|<\(|>")
 _HARMLESS_REDIRECTS = re.compile(r"\s(?:2>/dev/null|2>&1|>/dev/null)(?=\s|$)")
-_SEGMENT_SPLIT = re.compile(r"\|\||&&|;|\|")
+_SEGMENT_SPLIT = re.compile(r"\|\||&&|;|\||&")
+
+# Flags that make an otherwise read-only command write a file or run a program.
+_FIND_ACTIONS = ("-exec", "-execdir", "-delete", "-ok", "-okdir", "-fprint", "-fprint0", "-fprintf", "-fls")
+_GIT_BRANCH_LIST = {"-a", "-r", "-l", "-v", "-vv", "--all", "--remotes", "--list", "--show-current"}
+
+
+def _short_flag_has(word: str, letter: str) -> bool:
+    return word.startswith("-") and not word.startswith("--") and letter in word[1:]
+
+
+def _writes_or_runs(first: str, args: list[str]) -> bool:
+    if first == "find":
+        return any(w in _FIND_ACTIONS for w in args)
+    if first == "sort":
+        return any(w.startswith("--output") or _short_flag_has(w, "o") for w in args)
+    if first == "tree":
+        return any(w == "-o" or w.startswith("--output") for w in args)
+    if first == "rg":
+        return any(w == "--pre" or w.startswith("--pre=") for w in args)
+    if first == "file":
+        return any(w == "--compile" or _short_flag_has(w, "C") for w in args)
+    if first == "uniq":
+        return len([w for w in args if not w.startswith("-")]) > 1  # uniq IN OUT writes OUT
+    return False
 
 
 def _segment_reason(segment: str, skip: dict) -> str | None:
@@ -114,23 +138,27 @@ def _segment_reason(segment: str, skip: dict) -> str | None:
         return "empty"
     if words[0] == "xargs":
         words = [w for w in words[1:] if not w.startswith("-")] or ["xargs"]
-    first = words[0]
+    first, args = words[0], words[1:]
     if first == "cd":
         return "cd"
     if first == "git":
-        return "read-only git" if len(words) > 1 and words[1] in skip.get("readOnlyGit", []) else None
-    if first == "find" and any(w in ("-exec", "-execdir", "-delete", "-ok", "-okdir", "-fprint") for w in words):
+        if not args or args[0] not in skip.get("readOnlyGit", []):
+            return None
+        if any(w.startswith("--output") for w in args):
+            return None
+        if args[0] == "branch" and not all(w in _GIT_BRANCH_LIST for w in args[1:]):
+            return None  # a name or another flag creates, deletes or renames a branch
+        return "read-only git"
+    if first not in skip.get("readOnlyCommands", []) or _writes_or_runs(first, args):
         return None
-    if first == "sed" and any(w.startswith("-i") or w.startswith("--in-place") for w in words):
-        return None
-    return "read-only command" if first in skip.get("readOnlyCommands", []) else None
+    return "read-only command"
 
 
 def skip_reason(tool: str, path: str, command: str, skip: dict) -> str | None:
     """Returns why a call needs no model check, or None. Only for speed (ADDENDUM-2 4.2).
 
     A shell command is skipped when it is a test command, or when every part of a chain joined by
-    ;, &&, || or | is read-only. Command substitution and output redirection (other than to
+    ;, &, &&, || or | is read-only. Command substitution and output redirection (other than to
     /dev/null) always go to the model.
     """
     if tool == "Bash":

@@ -1,6 +1,56 @@
 {
-  "docExtensions": [".md", ".txt", ".rst"],
-  "readOnlyCommands": ["ls", "cat", "head", "tail", "wc", "grep", "rg", "find", "pwd", "tree", "diff", "file", "stat", "which", "sort", "uniq", "nl", "cut", "tr", "less", "column", "basename", "dirname", "realpath", "sed"],
-  "readOnlyGit": ["status", "diff", "log", "show", "blame", "branch", "rev-parse", "ls-files"],
-  "testCommands": ["python3 -m unittest", "python -m unittest", "pytest", "python3 -m pytest", "npm test", "npx vitest", "npx tsc --noEmit", "go test", "cargo test", "mvn test", "./gradlew test"]
+  "docExtensions": [
+    ".md",
+    ".txt",
+    ".rst"
+  ],
+  "readOnlyCommands": [
+    "ls",
+    "cat",
+    "head",
+    "tail",
+    "wc",
+    "grep",
+    "rg",
+    "find",
+    "pwd",
+    "tree",
+    "diff",
+    "file",
+    "stat",
+    "which",
+    "sort",
+    "uniq",
+    "nl",
+    "cut",
+    "tr",
+    "less",
+    "column",
+    "basename",
+    "dirname",
+    "realpath"
+  ],
+  "readOnlyGit": [
+    "status",
+    "diff",
+    "log",
+    "show",
+    "blame",
+    "branch",
+    "rev-parse",
+    "ls-files"
+  ],
+  "testCommands": [
+    "python3 -m unittest",
+    "python -m unittest",
+    "pytest",
+    "python3 -m pytest",
+    "npm test",
+    "npx vitest",
+    "npx tsc --noEmit",
+    "go test",
+    "cargo test",
+    "mvn test",
+    "./gradlew test"
+  ]
 }

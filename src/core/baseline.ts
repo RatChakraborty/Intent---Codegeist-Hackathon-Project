@@ -18,7 +18,7 @@ export const BASELINE_RULES: string[] = [
 
 export const BASELINE_SOURCE = 'baseline';
 
-const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+const norm = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 
 /** Baseline rules not already in the project (in any status), as proposed project rules. */
 export function baselineRules(args: {

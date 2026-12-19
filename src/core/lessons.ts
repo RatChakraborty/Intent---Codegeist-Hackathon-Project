@@ -51,7 +51,7 @@ export function parseLessons(body: string): Parsed {
   return { ok: true, issueKey: d.issueKey, lessons };
 }
 
-const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+const norm = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 
 /**
  * New proposed rules for lessons that are not already rules in the project, whatever their

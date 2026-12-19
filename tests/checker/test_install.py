@@ -94,7 +94,9 @@ def test_existing_content_survives(empty_repo):
     s = json.loads((t / ".claude/settings.json").read_text())
     assert s["permissions"] == existing["permissions"]
     assert s["model"] == "opus"
-    assert s["hooks"]["PreToolUse"] == existing["hooks"]["PreToolUse"]
+    pre = s["hooks"]["PreToolUse"]
+    assert all(e in pre for e in existing["hooks"]["PreToolUse"])  # ADDENDUM-2 4.1 adds the monitor next to them
+    assert sum("monitor.py" in c for c in commands(pre)) == 1
     assert "echo existing-stop" in commands(s["hooks"]["Stop"])
     assert STOP_CMD in commands(s["hooks"]["Stop"])
     assert "echo resume" in commands(s["hooks"]["SessionStart"])

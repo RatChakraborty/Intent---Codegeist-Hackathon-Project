@@ -32,7 +32,7 @@ describe('findGaps', () => {
   it('returns gaps unchanged when valid', async () => {
     const g = gap('What is the max file size?', ['1 MB', '10 MB'], 'Limits memory use.');
     const r = await findGaps(ticket(), [], fakeAsk({ gaps: [g], appliedRuleIds: [] }));
-    expect(r.gaps).toEqual([g]);
+    expect(r.gaps).toEqual([{ ...g, recommended: 0 }]); // ADDENDUM-2 3.1: 0 when the model omits it
     expect(r.applied).toEqual([]);
   });
 

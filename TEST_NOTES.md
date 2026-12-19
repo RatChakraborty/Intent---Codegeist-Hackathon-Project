@@ -4,6 +4,18 @@
 
 The independent test suite for Intent. Tests were written from `SPEC.md` (sections 4 to 7) and `ADDENDUM.md` (part C.1) and not from the implementation. Nothing under `src/`, `checker/` or `eval/*.py` was read. Every test runs offline: no Atlassian site, no Ollama, no network and no API keys.
 
+## v2 tests (ADDENDUM-2), 2026-12-18 Pacific
+
+Covers the Monitor (sections 4.1 to 4.4) and lessons (4.5), the scope set for Codegeist in `WORK_SPLIT.md`: `tests/checker/test_monitor.py`, `tests/checker/test_lessons.py` and `tests/app/lessonsTrigger.test.ts`. Expected results come from `ADDENDUM-2.md`. For these files the implementation was read, only to learn the function names to call. Tests for recommended options, feedback questions and the security baseline are not written yet.
+
+Three older tests changed because v2 changed the contract (`QUESTIONS.md` 1 and 2): the installer now adds a `PreToolUse` hook, and every gap carries `recommended`.
+
+Against `main` at f189ada: vitest 333 of 334 pass, pytest 275 of 283 pass. The failures are product findings:
+
+- **V1. Some commands that write or run things skip the Monitor** (7 cases, `test_read_only_looking_commands_that_write_or_run_reach_the_model`). The most serious is `ls & rm -rf build`: the command is split on `;`, `&&`, `||` and `|`, but not on a single `&`, so only `ls` is looked at. The others are read-only commands used with a flag that writes or runs something: `git branch -D`, `git diff --output=`, `find -fprintf`, `sort -o`, `sed -n 'w file'` and `rg --pre`. Section 4.2 lists only `git status`, `diff`, `log` and `show`, and lists neither `sort` nor `sed`.
+- **V2. Lessons that already arrived are sent again when a later batch fails** (`test_a_batch_that_arrived_is_not_sent_again_when_a_later_one_fails`). Section 4.5 says Stop uploads lessons not yet sent. The effect is small, because the web trigger drops repeats.
+- **V3. Lessons in a non-Latin script are dropped** (`keeps lessons written in a non-Latin script`). Normalizing keeps only `a-z0-9`, so a Japanese lesson becomes empty and is skipped, though the trigger still answers 200.
+
 ## How to run
 
 ```bash

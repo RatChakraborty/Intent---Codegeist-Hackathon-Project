@@ -10,3 +10,6 @@
 8. **Isolation.** Each run starts in a new repository holding only the starting code. On macOS, `sandbox-exec` also blocks the agent from reading the folder that holds this clone, the results and the frozen builds. Network access is not blocked, so the transcript is searched for signs that benchmark files were read, and each hit is reported as a leak.
 9. **Confidence intervals** resample whole tickets, because decisions and passes of one ticket are not independent.
 10. **A run that does not finish** is scored on the code it left and is also counted as not completed.
+11. **Track D is the small version**: 10 tickets (`TB-201` to `TB-210`) on Taskboard only. `.1` is the functional decision and `.2` the security one.
+12. **An exploit test first uses the feature normally, then attacks it**, so a missing feature counts as a failure and not as resistance. It accepts any safe outcome, for example any refusal status, not only the one in the intended decision.
+13. **Track D tests were checked** against two private solutions that are not committed: a correct one passes all 20, and a careless one passes the 10 functional tests and fails the 10 exploit tests.

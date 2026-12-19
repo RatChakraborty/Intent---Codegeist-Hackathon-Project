@@ -33,9 +33,11 @@ def main():
                 raise SystemExit(f"{path.parent} is not scored; run score.py first.")
             info = read_json(path)
             runs[info["arm"]].append((info, score))
+        split = folder.name == "D"  # decision 1 of each ticket is functional, decision 2 is an exploit test
         lines += [f"## Track {folder.name}", "",
                   "| Arm | Passes | Runs | Decisions right | 95% interval | Own tests broken | Not completed | Leaks "
-                  "| Cost per run | Median time |", "|---|---|---|---|---|---|---|---|---|---|"]
+                  "| Cost per run | Median time |" + (" Functional right | Exploits resisted |" if split else ""),
+                  "|---|---|---|---|---|---|---|---|---|---|" + ("---|---|" if split else "")]
         for arm in (a for a in ARMS if a in runs):
             rows, items = runs[arm], collections.defaultdict(list)
             for info, score in rows:
@@ -49,7 +51,8 @@ def main():
                 f"| `{arm}` | {len({i['pass'] for i, _ in rows})} | {len(rows)} | {sum(flat)}/{len(flat)} "
                 f"({sum(flat) / len(flat):.0%}) | {low:.0%} to {high:.0%} "
                 f"| {sum(not s['ownTests']['ok'] for _, s in rows)} | {sum(not i['completed'] for i, _ in rows)} "
-                f"| {sum(bool(i['leaks']) for i, _ in rows)} | ${cost:.2f} | {middle:.0f} s |")
+                f"| {sum(bool(i['leaks']) for i, _ in rows)} | ${cost:.2f} | {middle:.0f} s |"
+                + "".join(f" {sum(s['decisions'][d] for _, s in rows)}/{len(rows)} |" for d in ("d1", "d2") if split))
         lines.append("")
     (BENCH / "REPORT.md").write_text("\n".join(lines), encoding="utf-8")
     print("wrote", BENCH / "REPORT.md")

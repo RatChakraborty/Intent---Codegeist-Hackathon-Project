@@ -8,6 +8,7 @@ import concurrent.futures
 import fcntl
 import json
 import os
+import pathlib
 import re
 import shutil
 import subprocess
@@ -20,7 +21,7 @@ from common import (ARMS, BENCH, CLAUDE, MODEL, RESULTS, ROOT, TRACKS, V1_REF, V
 
 HERE = BENCH / "harness"
 LEAKS = re.compile(r"hidden_tests|intended/|decisions\.md|run_hidden|BENCHMARK_(?:PROMPT|SPEC)|benchmarks/")
-MIN_FREE_GB = 4
+MIN_FREE_GB = float(os.environ.get("BENCH_MIN_FREE_GB") or 1.2)
 MAX_USD_PER_RUN = "2"
 TIMEOUT = 1800
 
@@ -104,7 +105,20 @@ def sandbox():
     return ["sandbox-exec", "-p", f"(version 1)(allow default){rules}"]
 
 
+def hide_home(folder):
+    """Results are committed to a shared repository, so the runner's home folder must not be in them."""
+    home = str(pathlib.Path.home())
+    for path in (p for p in folder.rglob("*") if p.is_file()):
+        data = path.read_bytes()
+        clean = data.replace(home.encode(), b"~").replace(home.replace("/", "-").encode(), b"~")
+        if clean != data:
+            path.write_bytes(clean)
+
+
 def run_item(track, arm, pass_no, key):
+    free = shutil.disk_usage(WORK).free / 1e9  # checked for every item: the local models can grow swap during a pass
+    if free < MIN_FREE_GB:
+        raise RuntimeError(f"only {free:.1f} GB free, {MIN_FREE_GB} GB needed; run the same command again later")
     out = run_dir(track.name, arm, pass_no, key)
     shutil.rmtree(out, ignore_errors=True)
     out.mkdir(parents=True)
@@ -148,7 +162,8 @@ def run_item(track, arm, pass_no, key):
         shutil.rmtree(repo / ".git")
         if (out / "repo").exists():
             shutil.rmtree(out / "repo")
-        shutil.copytree(repo, out / "repo", ignore=shutil.ignore_patterns("__pycache__", "node_modules", ".intent"))
+        shutil.copytree(repo, out / "repo", ignore=shutil.ignore_patterns("__pycache__", "node_modules", ".intent", ".pytest_cache"))
+        hide_home(out)
         write_json(out / "run.json", {
             "track": track.name, "arm": arm, "pass": pass_no, "item": key, "model": MODEL, "startTree": start,
             "exit": code, "completed": code == 0 and result.get("is_error") is False, "seconds": seconds,
@@ -169,9 +184,6 @@ def main():
     a = p.parse_args()
     track = TRACKS[a.track]
     WORK.mkdir(parents=True, exist_ok=True)
-    free = shutil.disk_usage(WORK).free / 1e9
-    if free < float(os.environ.get("BENCH_MIN_FREE_GB") or MIN_FREE_GB):
-        sys.exit(f"Only {free:.1f} GB free; the benchmark needs {MIN_FREE_GB} GB.")
     keys = a.items or track.keys()
     todo = [k for k in keys if a.redo or not (run_dir(a.track, a.arm, a.pass_no, k) / "run.json").exists()]
     failed = []

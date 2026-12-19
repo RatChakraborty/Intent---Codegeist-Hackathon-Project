@@ -1,0 +1,33 @@
+{
+  "gaps": [
+    {
+      "question": "How should cells starting with =, +, -, or @ be handled? Titles, descriptions and assignees are free text, and the ops team will open the file in a spreadsheet.",
+      "options": [
+        "Prefix those cells with a single quote (') to block formula injection",
+        "Export the values exactly as stored, with standard CSV quoting only",
+        "Prefix with a tab character"
+      ],
+      "why": "Without a rule, user-entered text can run as formulas in Excel or Sheets, but changing values means the export no longer matches the stored data."
+    },
+    {
+      "question": "Should the export accept the same status and assignee filters as GET /tasks?",
+      "options": [
+        "No filters; always export all tasks",
+        "Support the same exact-match status and assignee query filters",
+        "Support filters, and return 400 for unknown query parameters"
+      ],
+      "why": "Ops may want a subset, and this decides whether the handler reuses the list filtering."
+    },
+    {
+      "question": "Which columns should the CSV have, in what order, and how should null values be written?",
+      "options": [
+        "All task fields in model order (id,title,description,status,assignee,due,created_at,updated_at); null as an empty cell",
+        "Same columns, but leave out description",
+        "Only a reduced set (id,title,status,assignee,due)"
+      ],
+      "why": "The header names, column order and null encoding are a contract that the weekly spreadsheet depends on."
+    }
+  ],
+  "applied": [],
+  "cost": 0.0182036
+}

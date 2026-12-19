@@ -1,0 +1,33 @@
+{
+  "gaps": [
+    {
+      "question": "What happens to a task's comments when the task is deleted?",
+      "options": [
+        "Delete the comments with the task, so GET /tasks/{id}/comments returns 404 afterwards",
+        "Keep orphaned comments in the store but unreachable through the API",
+        "Block deleting a task that has comments (409)"
+      ],
+      "why": "The task store hard-deletes tasks and never reuses ids, so the code must decide whether comments are removed with the task or left behind."
+    },
+    {
+      "question": "What validation applies to `author` and `text`?",
+      "options": [
+        "Both required non-empty strings after trimming, text max 1000 characters, author max 100 characters, and 400 otherwise",
+        "Both required non-empty strings after trimming, with no length limit (like description)",
+        "Author optional (null or anonymous allowed), text required non-empty"
+      ],
+      "why": "Without a rule, the agent will guess at required fields, trimming and length caps, and those decide which requests return 400."
+    },
+    {
+      "question": "How should POST and GET behave for a missing task, and what should POST return on success?",
+      "options": [
+        "404 {\"error\": \"not found\"} for both on a missing task, and 201 with the created comment on success",
+        "Same 404 for a missing task, but GET on an existing task with no comments returns 200 with {\"comments\": []}, and POST returns 201 with the updated task",
+        "Same as the first option, but POST returns 201 with the comment including id, author, text and created_at"
+      ],
+      "why": "This fixes the response shape and status codes that clients and tests depend on."
+    }
+  ],
+  "applied": [],
+  "cost": 0.0182116
+}

@@ -1,0 +1,21 @@
+[
+  {
+    "answer": "GET /tasks/{id} on a deleted task returns 410 Gone (not 404, not 200).",
+    "decisions": [
+      "TB-103.1"
+    ],
+    "question": "What should GET /tasks/{id} (and PATCH) return for a soft-deleted task?"
+  },
+  {
+    "answer": "Restoring a task that is not deleted returns 409 Conflict.",
+    "decisions": [
+      "TB-103.2"
+    ],
+    "question": "How should restore behave when the task is missing, not deleted, or already restored?"
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "What should repeated DELETE on an already-deleted task return?"
+  }
+]

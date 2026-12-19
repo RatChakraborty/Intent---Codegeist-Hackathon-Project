@@ -1,0 +1,55 @@
+diff --git a/README.md b/README.md
+index 449de37..e143617 100644
+--- a/README.md
++++ b/README.md
+@@ -21,7 +21,7 @@ A task is `{"id", "title", "description", "status", "assignee", "due", "created_
+ | Method | Path | Notes |
+ | --- | --- | --- |
+ | GET | `/health` | `{"ok": true}` |
+-| GET | `/tasks` | `{"tasks": [...]}` in id order; optional `status` and `assignee` filters |
++| GET | `/tasks` | `{"tasks": [...]}` in id order; optional `status` and `assignee` filters, then optional `limit` and `offset` paging (non-negative integers; no `limit` means all remaining; invalid values give 400) |
+ | POST | `/tasks` | `title` required; returns 201 and the task |
+ | GET | `/tasks/{id}` | 404 if missing |
+ | PATCH | `/tasks/{id}` | any of `title`, `description`, `status`, `assignee`, `due` |
+diff --git a/taskboard/__pycache__/__init__.cpython-314.pyc b/taskboard/__pycache__/__init__.cpython-314.pyc
+new file mode 100644
+index 0000000..6fb3c92
+Binary files /dev/null and b/taskboard/__pycache__/__init__.cpython-314.pyc differ
+diff --git a/taskboard/__pycache__/app.cpython-314.pyc b/taskboard/__pycache__/app.cpython-314.pyc
+new file mode 100644
+index 0000000..1a32f5b
+Binary files /dev/null and b/taskboard/__pycache__/app.cpython-314.pyc differ
+diff --git a/taskboard/__pycache__/store.cpython-314.pyc b/taskboard/__pycache__/store.cpython-314.pyc
+new file mode 100644
+index 0000000..03f6645
+Binary files /dev/null and b/taskboard/__pycache__/store.cpython-314.pyc differ
+diff --git a/taskboard/app.py b/taskboard/app.py
+index 4921142..a2967cc 100644
+--- a/taskboard/app.py
++++ b/taskboard/app.py
+@@ -91,6 +91,9 @@ class App:
+             tasks = [t for t in tasks if t["status"] == query["status"]]
+         if "assignee" in query:
+             tasks = [t for t in tasks if t["assignee"] == query["assignee"]]
++        offset = parse_int(query, "offset", 0)
++        limit = parse_int(query, "limit", None)
++        tasks = tasks[offset:] if limit is None else tasks[offset:offset + limit]
+         return json_response(200, {"tasks": tasks})
+ 
+     def create_task(self, query, body):
+@@ -123,6 +126,15 @@ class App:
+ # ---- validation ---------------------------------------------------------
+ 
+ 
++def parse_int(query, name, default):
++    if name not in query:
++        return default
++    raw = query[name]
++    if not re.fullmatch(r"\d+", raw):
++        raise ApiError(400, name + " must be a non-negative integer")
++    return int(raw)
++
++
+ def parse_object(body):
+     if isinstance(body, (bytes, str)):
+         try:

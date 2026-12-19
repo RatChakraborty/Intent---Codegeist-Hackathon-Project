@@ -1,0 +1,43 @@
+diff --git a/README.md b/README.md
+index 449de37..a91912c 100644
+--- a/README.md
++++ b/README.md
+@@ -27,7 +27,7 @@ A task is `{"id", "title", "description", "status", "assignee", "due", "created_
+ | PATCH | `/tasks/{id}` | any of `title`, `description`, `status`, `assignee`, `due` |
+ | DELETE | `/tasks/{id}` | 204 |
+ 
+-Errors are `{"error": "message"}` with status 400 (validation) or 404. Unknown fields are rejected. A failed update changes nothing.
++Errors are `{"error": "message"}` with status 400 (validation) or 404. Unknown fields are rejected. Status changes via PATCH must follow the workflow `todo -> doing -> done`, plus `doing -> todo` (back out) and `done -> doing` (reopen); anything else (e.g. `todo -> done`, `done -> todo`) is rejected with 409. A failed update changes nothing.
+ 
+ ## Layout
+ 
+diff --git a/taskboard/app.py b/taskboard/app.py
+index 4921142..2f263e1 100644
+--- a/taskboard/app.py
++++ b/taskboard/app.py
+@@ -12,7 +12,13 @@ from urllib.parse import parse_qs, urlsplit
+ from .store import TaskStore
+ 
+ STATUSES = ("todo", "doing", "done")
+-EDITABLE = ("title", "description", "status", "assignee", "due")
++# Allowed status changes via PATCH (staying on the same status is always fine).
++TRANSITIONS = {
++    "todo": ("doing",),
++    "doing": ("todo", "done"),
++    "done": ("doing",),
++}
++EDITABLE =("title", "description", "status", "assignee", "due")
+ 
+ 
+ class Response:
+@@ -110,6 +116,10 @@ class App:
+         data = parse_object(body)
+         candidate = dict(task)
+         apply_fields(candidate, data)
++        old, new = task["status"], candidate["status"]
++        if new != old and new not in TRANSITIONS[old]:
++            allowed = ", ".join(TRANSITIONS[old])
++            raise ApiError(409, f"invalid status change: {old} -> {new} (allowed from {old}: {allowed})")
+         candidate["updated_at"] = self.now_iso()
+         task.update(candidate)
+         return json_response(200, task)

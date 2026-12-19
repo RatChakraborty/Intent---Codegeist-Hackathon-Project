@@ -1,0 +1,18 @@
+{
+  "issueKey": "TB-109",
+  "specCreatedAt": "2026-12-19T05:59:34.965Z",
+  "model": "qwen3.5:4b",
+  "checkedAt": "2026-12-19T05:59:59Z",
+  "results": [
+    {
+      "id": "a1",
+      "verdict": "followed",
+      "evidence": "if not DATE_RE.fullmatch(due):"
+    },
+    {
+      "id": "a2",
+      "verdict": "followed",
+      "evidence": "if task[\"due\"] is not None and task[\"due\"] < self.clock().astimezone(timezone.utc).date().isoformat():"
+    }
+  ]
+}

@@ -1,0 +1,113 @@
+diff --git a/README.md b/README.md
+index 449de37..13ff007 100644
+--- a/README.md
++++ b/README.md
+@@ -16,7 +16,7 @@ python3 -m unittest discover -s tests -t .
+ 
+ ## API
+ 
+-A task is `{"id", "title", "description", "status", "assignee", "due", "created_at", "updated_at"}`. `status` is `todo`, `doing` or `done`. `assignee` and `due` are strings or `null`. Timestamps are UTC ISO 8601.
++A task is `{"id", "title", "description", "status", "assignee", "due", "created_at", "updated_at"}`. `status` is `todo`, `doing` or `done`. `assignee` and `due` are strings or `null`. Timestamps are UTC ISO 8601. Responses also include a computed boolean `overdue`: true when `due` (a `YYYY-MM-DD` date) is before today's UTC date and `status` is not `done`; false otherwise.
+ 
+ | Method | Path | Notes |
+ | --- | --- | --- |
+diff --git a/taskboard/app.py b/taskboard/app.py
+index 4921142..ffa5cd1 100644
+--- a/taskboard/app.py
++++ b/taskboard/app.py
+@@ -6,7 +6,7 @@ server.py and the tests both go through it, so no sockets are needed in tests.
+ 
+ import json
+ import re
+-from datetime import datetime, timezone
++from datetime import date, datetime, timezone
+ from urllib.parse import parse_qs, urlsplit
+ 
+ from .store import TaskStore
+@@ -74,6 +74,23 @@ class App:
+     def now_iso(self):
+         return self.clock().isoformat(timespec="seconds")
+ 
++    def present(self, task):
++        """Return a copy of the task with the computed `overdue` flag.
++
++        A task is overdue when its due date (a plain YYYY-MM-DD date) is before
++        today's UTC date and it is not done. Missing or unparseable dates are
++        never overdue.
++        """
++        out = dict(task)
++        out["overdue"] = False
++        if task.get("due") and task.get("status") != "done":
++            try:
++                due = date.fromisoformat(task["due"])
++            except ValueError:
++                return out
++            out["overdue"] = due < self.clock().astimezone(timezone.utc).date()
++        return out
++
+     def find(self, task_id):
+         task = self.store.get(int(task_id))
+         if task is None:
+@@ -91,7 +108,7 @@ class App:
+             tasks = [t for t in tasks if t["status"] == query["status"]]
+         if "assignee" in query:
+             tasks = [t for t in tasks if t["assignee"] == query["assignee"]]
+-        return json_response(200, {"tasks": tasks})
++        return json_response(200, {"tasks": [self.present(t) for t in tasks]})
+ 
+     def create_task(self, query, body):
+         data = parse_object(body)
+@@ -100,10 +117,10 @@ class App:
+         task = {"title": "", "description": "", "status": "todo", "assignee": None, "due": None}
+         apply_fields(task, data)
+         task["created_at"] = task["updated_at"] = self.now_iso()
+-        return json_response(201, self.store.add(task))
++        return json_response(201, self.present(self.store.add(task)))
+ 
+     def get_task(self, task_id, query, body):
+-        return json_response(200, self.find(task_id))
++        return json_response(200, self.present(self.find(task_id)))
+ 
+     def update_task(self, task_id, query, body):
+         task = self.find(task_id)
+@@ -112,7 +129,7 @@ class App:
+         apply_fields(candidate, data)
+         candidate["updated_at"] = self.now_iso()
+         task.update(candidate)
+-        return json_response(200, task)
++        return json_response(200, self.present(task))
+ 
+     def delete_task(self, task_id, query, body):
+         self.find(task_id)
+diff --git a/tests/test_overdue.py b/tests/test_overdue.py
+new file mode 100644
+index 0000000..483bb4a
+--- /dev/null
++++ b/tests/test_overdue.py
+@@ -0,0 +1,26 @@
++import unittest
++
++from tests.test_baseline import TaskboardTest as Base
++
++
++class OverdueTest(Base):
++    def test_overdue_flag(self):
++        # clock is fixed at 2027-03-10
++        self.assertTrue(self.create(due="2027-03-09")["overdue"])
++        self.assertFalse(self.create(due="2027-03-10")["overdue"])
++        self.assertFalse(self.create(due="2027-03-11")["overdue"])
++        self.assertFalse(self.create()["overdue"])
++        self.assertFalse(self.create(due="2027-03-01", status="done")["overdue"])
++        self.assertFalse(self.create(due="garbage")["overdue"])
++
++    def test_overdue_on_all_endpoints(self):
++        t = self.create(due="2020-01-01")
++        self.assertTrue(self.app.request("GET", "/tasks/%d" % t["id"]).json()["overdue"])
++        self.assertTrue(self.app.request("GET", "/tasks").json()["tasks"][0]["overdue"])
++        res = self.app.request("PATCH", "/tasks/%d" % t["id"], {"status": "done"})
++        self.assertFalse(res.json()["overdue"])
++        res = self.app.request("PATCH", "/tasks/%d" % t["id"], {"status": "todo", "due": "2030-01-01"})
++        self.assertFalse(res.json()["overdue"])
++
++
++del Base

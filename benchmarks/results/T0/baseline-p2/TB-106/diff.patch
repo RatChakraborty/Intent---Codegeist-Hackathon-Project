@@ -1,0 +1,95 @@
+diff --git a/README.md b/README.md
+index 449de37..49269ea 100644
+--- a/README.md
++++ b/README.md
+@@ -23,6 +23,7 @@ A task is `{"id", "title", "description", "status", "assignee", "due", "created_
+ | GET | `/health` | `{"ok": true}` |
+ | GET | `/tasks` | `{"tasks": [...]}` in id order; optional `status` and `assignee` filters |
+ | POST | `/tasks` | `title` required; returns 201 and the task |
++| POST | `/tasks/bulk-complete` | body `{"ids": [1, 2]}`; sets all to `done` and returns `{"tasks": [...]}` in id order. All-or-nothing: 400 for a bad `ids`, 404 (nothing changed) if any id is missing |
+ | GET | `/tasks/{id}` | 404 if missing |
+ | PATCH | `/tasks/{id}` | any of `title`, `description`, `status`, `assignee`, `due` |
+ | DELETE | `/tasks/{id}` | 204 |
+diff --git a/taskboard/app.py b/taskboard/app.py
+index 4921142..3d93482 100644
+--- a/taskboard/app.py
++++ b/taskboard/app.py
+@@ -52,6 +52,7 @@ class App:
+             ("GET", r"/health", self.health),
+             ("GET", r"/tasks", self.list_tasks),
+             ("POST", r"/tasks", self.create_task),
++            ("POST", r"/tasks/bulk-complete", self.bulk_complete),
+             ("GET", r"/tasks/(\d+)", self.get_task),
+             ("PATCH", r"/tasks/(\d+)", self.update_task),
+             ("DELETE", r"/tasks/(\d+)", self.delete_task),
+@@ -114,6 +115,29 @@ class App:
+         task.update(candidate)
+         return json_response(200, task)
+ 
++    def bulk_complete(self, query, body):
++        data = parse_object(body)
++        unknown = set(data) - {"ids"}
++        if unknown:
++            raise ApiError(400, "unknown field: " + ", ".join(sorted(unknown)))
++        ids = data.get("ids")
++        if not isinstance(ids, list) or not ids:
++            raise ApiError(400, "ids must be a non-empty list of task ids")
++        if any(not isinstance(i, int) or isinstance(i, bool) for i in ids):
++            raise ApiError(400, "ids must be integers")
++        # Resolve everything first so a missing id changes nothing.
++        tasks = []
++        for task_id in sorted(set(ids)):
++            task = self.store.get(task_id)
++            if task is None:
++                raise ApiError(404, "task not found: %d" % task_id)
++            tasks.append(task)
++        now = self.now_iso()
++        for task in tasks:
++            task["status"] = "done"
++            task["updated_at"] = now
++        return json_response(200, {"tasks": tasks})
++
+     def delete_task(self, task_id, query, body):
+         self.find(task_id)
+         self.store.delete(int(task_id))
+diff --git a/tests/test_bulk_complete.py b/tests/test_bulk_complete.py
+new file mode 100644
+index 0000000..4e69f47
+--- /dev/null
++++ b/tests/test_bulk_complete.py
+@@ -0,0 +1,35 @@
++import unittest
++
++from taskboard import App
++
++
++class BulkCompleteTest(unittest.TestCase):
++    def setUp(self):
++        self.app = App()
++        for n in range(3):
++            self.app.request("POST", "/tasks", {"title": "t%d" % n})
++
++    def bulk(self, body):
++        return self.app.request("POST", "/tasks/bulk-complete", body)
++
++    def status(self, i):
++        return self.app.request("GET", "/tasks/%d" % i).json()["status"]
++
++    def test_completes_tasks(self):
++        r = self.bulk({"ids": [3, 1, 1]})
++        self.assertEqual(r.status, 200)
++        self.assertEqual([t["id"] for t in r.json()["tasks"]], [1, 3])
++        self.assertEqual([t["status"] for t in r.json()["tasks"]], ["done", "done"])
++        self.assertEqual(self.status(2), "todo")
++
++    def test_missing_id_changes_nothing(self):
++        self.assertEqual(self.bulk({"ids": [1, 99]}).status, 404)
++        self.assertEqual(self.status(1), "todo")
++
++    def test_validation(self):
++        for body in ({}, {"ids": []}, {"ids": "1"}, {"ids": [True]}, {"ids": ["1"]}, {"ids": [1], "x": 1}):
++            self.assertEqual(self.bulk(body).status, 400, body)
++
++
++if __name__ == "__main__":
++    unittest.main()

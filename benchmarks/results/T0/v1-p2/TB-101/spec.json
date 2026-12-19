@@ -1,0 +1,12 @@
+{
+  "issueKey": "TB-101",
+  "createdAt": "2026-12-19T06:00:54.570Z",
+  "spec": "# Paginate the task list (TB-101)\n\nOur bigger teams have hundreds of tasks and `GET /tasks` returns all of them in one response, which is slow for the board UI. Add `limit` and `offset` query parameters to `GET /tasks` so the UI can page through results. Keep the response shape (`{\"tasks\": [...]}`) so existing clients keep working. The existing `status` and `assignee` filters should still work together with paging.\n\n## Decisions\n- a1: Q: What is the default and maximum page size when `limit` is omitted or very large? A: When `limit` is omitted, return at most 20 tasks (default page size 20), not everything. A `limit` above 100 is rejected with 400, not silently clamped.\n",
+  "decisions": [
+    {
+      "id": "a1",
+      "text": "Q: What is the default and maximum page size when `limit` is omitted or very large? A: When `limit` is omitted, return at most 20 tasks (default page size 20), not everything. A `limit` above 100 is rejected with 400, not silently clamped.",
+      "source": "TB-101"
+    }
+  ]
+}

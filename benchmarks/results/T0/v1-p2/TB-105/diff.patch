@@ -1,0 +1,24 @@
+diff --git a/taskboard/app.py b/taskboard/app.py
+index 4921142..20ba001 100644
+--- a/taskboard/app.py
++++ b/taskboard/app.py
+@@ -12,7 +12,8 @@ from urllib.parse import parse_qs, urlsplit
+ from .store import TaskStore
+ 
+ STATUSES = ("todo", "doing", "done")
+-EDITABLE = ("title", "description", "status", "assignee", "due")
++FORBIDDEN_TRANSITIONS = {("todo", "done"), ("done", "doing")}
++EDITABLE =("title", "description", "status", "assignee", "due")
+ 
+ 
+ class Response:
+@@ -110,6 +111,9 @@ class App:
+         data = parse_object(body)
+         candidate = dict(task)
+         apply_fields(candidate, data)
++        old, new = task["status"], candidate["status"]
++        if (old, new) in FORBIDDEN_TRANSITIONS:
++            raise ApiError(409, "invalid status transition: %s to %s" % (old, new))
+         candidate["updated_at"] = self.now_iso()
+         task.update(candidate)
+         return json_response(200, task)

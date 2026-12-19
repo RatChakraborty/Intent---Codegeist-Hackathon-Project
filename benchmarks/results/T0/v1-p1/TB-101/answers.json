@@ -1,0 +1,20 @@
+[
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "What should happen when limit or offset is invalid (non-integer, negative, limit=0)?"
+  },
+  {
+    "answer": "When limit is omitted, return at most 20 tasks (default page size 20). A limit above 100 is rejected with 400, not silently clamped.",
+    "decisions": [
+      "TB-101.1",
+      "TB-101.2"
+    ],
+    "question": "What are the default and maximum values for limit when the parameter is omitted or very large?"
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "How should clients know the total count or whether more pages exist, given the response shape must stay {\"tasks\": [...]}?"
+  }
+]

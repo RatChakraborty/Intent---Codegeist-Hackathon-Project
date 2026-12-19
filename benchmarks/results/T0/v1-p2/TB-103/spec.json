@@ -1,0 +1,17 @@
+{
+  "issueKey": "TB-103",
+  "createdAt": "2026-12-19T06:01:59.769Z",
+  "spec": "# Make deleting a task recoverable (TB-103)\n\nSomeone deleted a task by accident last week and we had no way to get it back. Change `DELETE /tasks/{id}` so a deleted task can be recovered, and add `POST /tasks/{id}/restore` to bring it back. Deleted tasks should not clutter the normal task list.\n\n## Decisions\n- a1: Q: What should GET /tasks/{id} and PATCH /tasks/{id} return for a soft-deleted task? A: GET /tasks/{id} on a deleted task returns 410 Gone (not 404, not 200). No decision settles PATCH.\n- a2: Q: How should DELETE and restore behave on tasks in the wrong state (deleting an already-deleted task, restoring a task that isn't deleted)? A: Restoring a task that is not deleted returns 409 Conflict. No decision settles deleting an already-deleted task.\n",
+  "decisions": [
+    {
+      "id": "a1",
+      "text": "Q: What should GET /tasks/{id} and PATCH /tasks/{id} return for a soft-deleted task? A: GET /tasks/{id} on a deleted task returns 410 Gone (not 404, not 200). No decision settles PATCH.",
+      "source": "TB-103"
+    },
+    {
+      "id": "a2",
+      "text": "Q: How should DELETE and restore behave on tasks in the wrong state (deleting an already-deleted task, restoring a task that isn't deleted)? A: Restoring a task that is not deleted returns 409 Conflict. No decision settles deleting an already-deleted task.",
+      "source": "TB-103"
+    }
+  ]
+}

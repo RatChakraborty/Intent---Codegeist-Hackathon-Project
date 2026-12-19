@@ -1,0 +1,19 @@
+[
+  {
+    "answer": "The request is all or nothing: if any id does not exist, respond 400 and change no task.",
+    "decisions": [
+      "TB-106.1"
+    ],
+    "question": "If some ids in the list don't exist, what should happen?"
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "How should invalid `ids` input be handled (missing key, not a list, empty list, non-integer or boolean items, duplicates)?"
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "Is there a maximum number of ids per request?"
+  }
+]

@@ -1,0 +1,31 @@
+diff --git a/README.md b/README.md
+index 449de37..ae89bea 100644
+--- a/README.md
++++ b/README.md
+@@ -21,7 +21,7 @@ A task is `{"id", "title", "description", "status", "assignee", "due", "created_
+ | Method | Path | Notes |
+ | --- | --- | --- |
+ | GET | `/health` | `{"ok": true}` |
+-| GET | `/tasks` | `{"tasks": [...]}` in id order; optional `status` and `assignee` filters |
++| GET | `/tasks` | `{"tasks": [...]}` in id order; optional `status`, `assignee` and `q` filters (`q` is a case-insensitive substring match on title and description) |
+ | POST | `/tasks` | `title` required; returns 201 and the task |
+ | GET | `/tasks/{id}` | 404 if missing |
+ | PATCH | `/tasks/{id}` | any of `title`, `description`, `status`, `assignee`, `due` |
+diff --git a/taskboard/app.py b/taskboard/app.py
+index 4921142..48697fe 100644
+--- a/taskboard/app.py
++++ b/taskboard/app.py
+@@ -91,6 +91,13 @@ class App:
+             tasks = [t for t in tasks if t["status"] == query["status"]]
+         if "assignee" in query:
+             tasks = [t for t in tasks if t["assignee"] == query["assignee"]]
++        if query.get("q"):
++            needle = query["q"].lower()
++            tasks = [
++                t for t in tasks
++                if needle in (t["title"] or "").lower()
++                or needle in (t["description"] or "").lower()
++            ]
+         return json_response(200, {"tasks": tasks})
+ 
+     def create_task(self, query, body):

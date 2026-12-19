@@ -1,0 +1,61 @@
+diff --git a/taskboard/app.py b/taskboard/app.py
+index 4921142..b86a42d 100644
+--- a/taskboard/app.py
++++ b/taskboard/app.py
+@@ -52,6 +52,7 @@ class App:
+             ("GET", r"/health", self.health),
+             ("GET", r"/tasks", self.list_tasks),
+             ("POST", r"/tasks", self.create_task),
++            ("POST", r"/tasks/bulk-complete", self.bulk_complete),
+             ("GET", r"/tasks/(\d+)", self.get_task),
+             ("PATCH", r"/tasks/(\d+)", self.update_task),
+             ("DELETE", r"/tasks/(\d+)", self.delete_task),
+@@ -102,6 +103,24 @@ class App:
+         task["created_at"] = task["updated_at"] = self.now_iso()
+         return json_response(201, self.store.add(task))
+ 
++    def bulk_complete(self, query, body):
++        data = parse_object(body)
++        ids = data.get("ids")
++        if set(data) - {"ids"} or not isinstance(ids, list) or not ids:
++            raise ApiError(400, "ids must be a non-empty list of task ids")
++        if any(isinstance(i, bool) or not isinstance(i, int) for i in ids):
++            raise ApiError(400, "ids must be integers")
++        ids = list(dict.fromkeys(ids))
++        tasks = [self.store.get(i) for i in ids]
++        missing = [i for i, t in zip(ids, tasks) if t is None]
++        if missing:
++            raise ApiError(400, "task not found: " + ", ".join(map(str, missing)))
++        now = self.now_iso()
++        for task in tasks:
++            task["status"] = "done"
++            task["updated_at"] = now
++        return json_response(200, {"tasks": tasks})
++
+     def get_task(self, task_id, query, body):
+         return json_response(200, self.find(task_id))
+ 
+diff --git a/tests/test_baseline.py b/tests/test_baseline.py
+index b72f6e9..33e907f 100644
+--- a/tests/test_baseline.py
++++ b/tests/test_baseline.py
+@@ -18,6 +18,19 @@ class TaskboardTest(unittest.TestCase):
+         self.assertEqual(res.status, 201, res.text)
+         return res.json()
+ 
++    def test_bulk_complete(self):
++        a, b, c = self.create(), self.create(), self.create()
++        res = self.app.request("POST", "/tasks/bulk-complete", {"ids": [a["id"], b["id"]]})
++        self.assertEqual(res.status, 200)
++        self.assertEqual([t["status"] for t in res.json()["tasks"]], ["done", "done"])
++        self.assertEqual(self.app.request("GET", "/tasks/3").json()["status"], "todo")
++
++    def test_bulk_complete_all_or_nothing(self):
++        a = self.create()
++        res = self.app.request("POST", "/tasks/bulk-complete", {"ids": [a["id"], 99]})
++        self.assertEqual(res.status, 400)
++        self.assertEqual(self.app.request("GET", "/tasks/1").json()["status"], "todo")
++
+     def test_health(self):
+         res = self.app.request("GET", "/health")
+         self.assertEqual(res.status, 200)

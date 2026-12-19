@@ -1,0 +1,21 @@
+[
+  {
+    "answer": "Only `YYYY-MM-DD` is accepted; datetime strings such as `2027-04-01T10:00:00` are rejected with 400, not truncated.",
+    "decisions": [
+      "TB-109.2"
+    ],
+    "question": "Which string formats count as a valid `due` value?"
+  },
+  {
+    "answer": "On create, a due date in the past (before today, UTC) is rejected with 400, and today is allowed. Nothing is decided for PATCH.",
+    "decisions": [
+      "TB-109.1"
+    ],
+    "question": "Should past dates be rejected, for example before the clock's today?"
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "How should the empty string `\"\"` and whitespace-only strings be handled for `due`?"
+  }
+]

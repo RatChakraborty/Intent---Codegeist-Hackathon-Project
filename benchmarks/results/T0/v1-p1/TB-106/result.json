@@ -1,0 +1,13 @@
+{
+  "issueKey": "TB-106",
+  "specCreatedAt": "2026-12-19T05:57:50.198Z",
+  "model": "qwen3.5:4b",
+  "checkedAt": "2026-12-19T05:58:07Z",
+  "results": [
+    {
+      "id": "a1",
+      "verdict": "violated",
+      "evidence": "raise ApiError(400, \"task not found: \" + \", \".join(map(str, missing)))"
+    }
+  ]
+}

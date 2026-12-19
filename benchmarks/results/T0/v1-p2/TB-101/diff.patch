@@ -1,0 +1,60 @@
+diff --git a/README.md b/README.md
+index 449de37..049972e 100644
+--- a/README.md
++++ b/README.md
+@@ -21,7 +21,7 @@ A task is `{"id", "title", "description", "status", "assignee", "due", "created_
+ | Method | Path | Notes |
+ | --- | --- | --- |
+ | GET | `/health` | `{"ok": true}` |
+-| GET | `/tasks` | `{"tasks": [...]}` in id order; optional `status` and `assignee` filters |
++| GET | `/tasks` | `{"tasks": [...]}` in id order; optional `status` and `assignee` filters; paged with `limit` (default 20, max 100; larger is 400) and `offset` (default 0) |
+ | POST | `/tasks` | `title` required; returns 201 and the task |
+ | GET | `/tasks/{id}` | 404 if missing |
+ | PATCH | `/tasks/{id}` | any of `title`, `description`, `status`, `assignee`, `due` |
+diff --git a/taskboard/app.py b/taskboard/app.py
+index 4921142..3d0da40 100644
+--- a/taskboard/app.py
++++ b/taskboard/app.py
+@@ -12,7 +12,9 @@ from urllib.parse import parse_qs, urlsplit
+ from .store import TaskStore
+ 
+ STATUSES = ("todo", "doing", "done")
+-EDITABLE = ("title", "description", "status", "assignee", "due")
++DEFAULT_LIMIT = 20
++MAX_LIMIT = 100
++EDITABLE =("title", "description", "status", "assignee", "due")
+ 
+ 
+ class Response:
+@@ -91,7 +93,11 @@ class App:
+             tasks = [t for t in tasks if t["status"] == query["status"]]
+         if "assignee" in query:
+             tasks = [t for t in tasks if t["assignee"] == query["assignee"]]
+-        return json_response(200, {"tasks": tasks})
++        limit = parse_int(query, "limit", DEFAULT_LIMIT)
++        offset = parse_int(query, "offset", 0)
++        if limit > MAX_LIMIT:
++            raise ApiError(400, "limit must be at most %d" % MAX_LIMIT)
++        return json_response(200, {"tasks": tasks[offset:offset + limit]})
+ 
+     def create_task(self, query, body):
+         data = parse_object(body)
+@@ -123,6 +129,18 @@ class App:
+ # ---- validation ---------------------------------------------------------
+ 
+ 
++def parse_int(query, name, default):
++    if name not in query:
++        return default
++    try:
++        value = int(query[name])
++    except ValueError:
++        raise ApiError(400, name + " must be an integer")
++    if value < 0:
++        raise ApiError(400, name + " must not be negative")
++    return value
++
++
+ def parse_object(body):
+     if isinstance(body, (bytes, str)):
+         try:

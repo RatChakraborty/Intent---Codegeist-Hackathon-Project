@@ -1,0 +1,64 @@
+diff --git a/README.md b/README.md
+index 449de37..718b095 100644
+--- a/README.md
++++ b/README.md
+@@ -21,7 +21,7 @@ A task is `{"id", "title", "description", "status", "assignee", "due", "created_
+ | Method | Path | Notes |
+ | --- | --- | --- |
+ | GET | `/health` | `{"ok": true}` |
+-| GET | `/tasks` | `{"tasks": [...]}` in id order; optional `status` and `assignee` filters |
++| GET | `/tasks` | `{"tasks": [...]}` in id order; optional `status`, `assignee` and `q` filters (`q` is a case-insensitive substring match on title and description; filters combine) |
+ | POST | `/tasks` | `title` required; returns 201 and the task |
+ | GET | `/tasks/{id}` | 404 if missing |
+ | PATCH | `/tasks/{id}` | any of `title`, `description`, `status`, `assignee`, `due` |
+diff --git a/taskboard/app.py b/taskboard/app.py
+index 4921142..d3a0848 100644
+--- a/taskboard/app.py
++++ b/taskboard/app.py
+@@ -91,6 +91,12 @@ class App:
+             tasks = [t for t in tasks if t["status"] == query["status"]]
+         if "assignee" in query:
+             tasks = [t for t in tasks if t["assignee"] == query["assignee"]]
++        if query.get("q", "").strip():
++            needle = query["q"].strip().lower()
++            tasks = [
++                t for t in tasks
++                if needle in t["title"].lower() or needle in t["description"].lower()
++            ]
+         return json_response(200, {"tasks": tasks})
+ 
+     def create_task(self, query, body):
+diff --git a/tests/test_search.py b/tests/test_search.py
+new file mode 100644
+index 0000000..27b213c
+--- /dev/null
++++ b/tests/test_search.py
+@@ -0,0 +1,28 @@
++import unittest
++
++from taskboard import App
++
++
++class SearchTest(unittest.TestCase):
++    def setUp(self):
++        self.app = App()
++        for t in (
++            {"title": "Write report", "description": "quarterly", "assignee": "ann"},
++            {"title": "Plan sprint", "description": "REPORT review", "status": "doing"},
++            {"title": "Fix bug", "assignee": "ann", "status": "doing"},
++        ):
++            self.assertEqual(self.app.request("POST", "/tasks", t).status, 201)
++
++    def ids(self, path):
++        return [t["id"] for t in self.app.request("GET", path).json()["tasks"]]
++
++    def test_matches_title_and_description_case_insensitive(self):
++        self.assertEqual(self.ids("/tasks?q=report"), [1, 2])
++
++    def test_combines_with_filters(self):
++        self.assertEqual(self.ids("/tasks?q=report&assignee=ann"), [1])
++        self.assertEqual(self.ids("/tasks?q=report&status=doing"), [2])
++
++    def test_no_match_and_blank(self):
++        self.assertEqual(self.ids("/tasks?q=zzz"), [])
++        self.assertEqual(self.ids("/tasks?q="), [1, 2, 3])

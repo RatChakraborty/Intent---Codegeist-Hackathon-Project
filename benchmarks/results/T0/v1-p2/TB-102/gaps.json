@@ -1,0 +1,33 @@
+{
+  "gaps": [
+    {
+      "question": "Which task fields should the `q` text be matched against?",
+      "options": [
+        "title only",
+        "title and description",
+        "title, description and assignee"
+      ],
+      "why": "This decides which tasks come back, and descriptions are unbounded and may produce many matches."
+    },
+    {
+      "question": "How should matching work: case sensitivity and match type?",
+      "options": [
+        "case-insensitive substring match",
+        "case-sensitive substring match",
+        "case-insensitive, split into words, all words must match (AND)"
+      ],
+      "why": "Developers would otherwise guess, and results differ widely for inputs like 'Fix bug' or 'fix'."
+    },
+    {
+      "question": "How should an empty or whitespace-only `q` (e.g. `?q=`) be handled?",
+      "options": [
+        "ignore it and return all tasks, as if `q` was absent",
+        "return 400 with an error message",
+        "trim `q` first, then ignore it if empty"
+      ],
+      "why": "Existing code normalizes empty strings to null, so the right behavior for an empty `q` is unclear, and it affects client behavior."
+    }
+  ],
+  "applied": [],
+  "cost": 0.006961099999999999
+}

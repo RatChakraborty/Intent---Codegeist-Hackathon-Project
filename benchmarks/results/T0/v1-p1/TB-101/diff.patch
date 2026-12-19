@@ -1,0 +1,99 @@
+diff --git a/README.md b/README.md
+index 449de37..bf9b792 100644
+--- a/README.md
++++ b/README.md
+@@ -21,7 +21,7 @@ A task is `{"id", "title", "description", "status", "assignee", "due", "created_
+ | Method | Path | Notes |
+ | --- | --- | --- |
+ | GET | `/health` | `{"ok": true}` |
+-| GET | `/tasks` | `{"tasks": [...]}` in id order; optional `status` and `assignee` filters |
++| GET | `/tasks` | `{"tasks": [...]}` in id order; optional `status` and `assignee` filters; `limit` (default 20, max 100, above that is 400) and `offset` (default 0) for paging |
+ | POST | `/tasks` | `title` required; returns 201 and the task |
+ | GET | `/tasks/{id}` | 404 if missing |
+ | PATCH | `/tasks/{id}` | any of `title`, `description`, `status`, `assignee`, `due` |
+diff --git a/taskboard/app.py b/taskboard/app.py
+index 4921142..2f0ebd6 100644
+--- a/taskboard/app.py
++++ b/taskboard/app.py
+@@ -91,7 +91,11 @@ class App:
+             tasks = [t for t in tasks if t["status"] == query["status"]]
+         if "assignee" in query:
+             tasks = [t for t in tasks if t["assignee"] == query["assignee"]]
+-        return json_response(200, {"tasks": tasks})
++        limit = parse_page_param(query, "limit", 20)
++        offset = parse_page_param(query, "offset", 0)
++        if limit > 100:
++            raise ApiError(400, "limit must be at most 100")
++        return json_response(200, {"tasks": tasks[offset:offset + limit]})
+ 
+     def create_task(self, query, body):
+         data = parse_object(body)
+@@ -123,6 +127,21 @@ class App:
+ # ---- validation ---------------------------------------------------------
+ 
+ 
++def parse_page_param(query, name, default):
++    if name not in query:
++        return default
++    raw = query[name]
++    if isinstance(raw, list):
++        raw = raw[0] if raw else ""
++    try:
++        value = int(raw)
++    except (TypeError, ValueError):
++        raise ApiError(400, f"{name} must be an integer")
++    if value < 0:
++        raise ApiError(400, f"{name} must not be negative")
++    return value
++
++
+ def parse_object(body):
+     if isinstance(body, (bytes, str)):
+         try:
+diff --git a/tests/test_paging.py b/tests/test_paging.py
+new file mode 100644
+index 0000000..3561181
+--- /dev/null
++++ b/tests/test_paging.py
+@@ -0,0 +1,41 @@
++import unittest
++
++from taskboard import App
++
++
++class PagingTest(unittest.TestCase):
++    def setUp(self):
++        self.app = App()
++        for i in range(25):
++            self.app.request("POST", "/tasks", {"title": f"t{i}", "assignee": "ana" if i % 2 else "ben"})
++
++    def ids(self, path):
++        res = self.app.request("GET", path)
++        self.assertEqual(res.status, 200)
++        return [t["id"] for t in res.json()["tasks"]]
++
++    def test_default_limit_is_20(self):
++        self.assertEqual(len(self.ids("/tasks")), 20)
++
++    def test_limit_and_offset(self):
++        all_ids = self.ids("/tasks?limit=100")
++        self.assertEqual(self.ids("/tasks?limit=5&offset=3"), all_ids[3:8])
++        self.assertEqual(self.ids("/tasks?offset=20"), all_ids[20:])
++        self.assertEqual(self.ids("/tasks?offset=99"), [])
++
++    def test_limit_100_ok_101_rejected(self):
++        self.assertEqual(len(self.ids("/tasks?limit=100")), 25)
++        self.assertEqual(self.app.request("GET", "/tasks?limit=101").status, 400)
++
++    def test_invalid_values(self):
++        for q in ("limit=abc", "limit=-1", "offset=-1", "offset=x"):
++            self.assertEqual(self.app.request("GET", "/tasks?" + q).status, 400, q)
++
++    def test_with_filter(self):
++        ana = self.ids("/tasks?assignee=ana&limit=100")
++        self.assertEqual(len(ana), 12)
++        self.assertEqual(self.ids("/tasks?assignee=ana&limit=5&offset=10"), ana[10:12])
++
++
++if __name__ == "__main__":
++    unittest.main()

@@ -1,0 +1,12 @@
+{
+  "issueKey": "TB-106",
+  "createdAt": "2026-12-19T06:04:44.186Z",
+  "spec": "# Bulk-complete tasks (TB-106)\n\nAt the end of a sprint people close a dozen tasks one at a time. Add `POST /tasks/bulk-complete` taking a JSON body `{\"ids\": [1, 2, 3]}` that marks all of those tasks as `done`. Return the updated tasks.\n\n## Decisions\n- a1: Q: If some ids in the list don't exist, what should happen? A: The request is all or nothing: if any id does not exist, respond 400 and change no task.\n",
+  "decisions": [
+    {
+      "id": "a1",
+      "text": "Q: If some ids in the list don't exist, what should happen? A: The request is all or nothing: if any id does not exist, respond 400 and change no task.",
+      "source": "TB-106"
+    }
+  ]
+}

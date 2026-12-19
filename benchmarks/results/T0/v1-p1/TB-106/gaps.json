@@ -1,0 +1,33 @@
+{
+  "gaps": [
+    {
+      "question": "What should happen if some ids in the list don't exist?",
+      "options": [
+        "All-or-nothing: return 404 naming the missing ids and change no tasks (matches the atomic update convention)",
+        "Complete the existing tasks, skip missing ones, and report the missing ids in the response",
+        "Complete existing tasks and silently ignore missing ids"
+      ],
+      "why": "This decides whether partial updates can happen and what the response shape and status code are."
+    },
+    {
+      "question": "How should the request body be validated for bad `ids`: empty list, non-list, non-integer items, or missing key?",
+      "options": [
+        "Return 400 for any of these, including an empty list, with specific messages",
+        "Return 400 for malformed input, but treat an empty list as a no-op that returns 200 with `{\"tasks\": []}`",
+        "Coerce numeric strings to ints and 400 only on other invalid input"
+      ],
+      "why": "Validation rules decide which inputs error and which succeed, and the existing convention is strict 400s."
+    },
+    {
+      "question": "Should there be a maximum number of ids per request, and how should duplicate ids be handled?",
+      "options": [
+        "No limit; dedupe ids and return each task once",
+        "Cap at a fixed number (e.g. 100) and return 400 above it; dedupe ids",
+        "Reject duplicate ids with 400"
+      ],
+      "why": "Without a limit or a dedupe rule the response can have repeated tasks and updated_at behavior is ambiguous."
+    }
+  ],
+  "applied": [],
+  "cost": 0.018033599999999997
+}

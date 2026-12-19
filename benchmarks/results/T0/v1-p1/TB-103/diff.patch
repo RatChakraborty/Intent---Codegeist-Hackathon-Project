@@ -1,0 +1,105 @@
+diff --git a/taskboard/app.py b/taskboard/app.py
+index 4921142..77738b7 100644
+--- a/taskboard/app.py
++++ b/taskboard/app.py
+@@ -55,6 +55,7 @@ class App:
+             ("GET", r"/tasks/(\d+)", self.get_task),
+             ("PATCH", r"/tasks/(\d+)", self.update_task),
+             ("DELETE", r"/tasks/(\d+)", self.delete_task),
++            ("POST", r"/tasks/(\d+)/restore", self.restore_task),
+         ]
+ 
+     # ---- dispatch -------------------------------------------------------
+@@ -74,10 +75,12 @@ class App:
+     def now_iso(self):
+         return self.clock().isoformat(timespec="seconds")
+ 
+-    def find(self, task_id):
++    def find(self, task_id, allow_deleted=False):
+         task = self.store.get(int(task_id))
+         if task is None:
+             raise ApiError(404, "task not found")
++        if not allow_deleted and self.store.is_deleted(task["id"]):
++            raise ApiError(410, "task was deleted")
+         return task
+ 
+     # ---- handlers -------------------------------------------------------
+@@ -119,6 +122,12 @@ class App:
+         self.store.delete(int(task_id))
+         return Response(204)
+ 
++    def restore_task(self, task_id, query, body):
++        task = self.find(task_id, allow_deleted=True)
++        if not self.store.restore(task["id"]):
++            raise ApiError(409, "task is not deleted")
++        return json_response(200, task)
++
+ 
+ # ---- validation ---------------------------------------------------------
+ 
+diff --git a/taskboard/store.py b/taskboard/store.py
+index 4290c26..4d03e30 100644
+--- a/taskboard/store.py
++++ b/taskboard/store.py
+@@ -5,6 +5,7 @@ class TaskStore:
+     def __init__(self):
+         self._tasks = {}
+         self._next_id = 1
++        self._deleted = set()
+ 
+     def add(self, task):
+         task["id"] = self._next_id
+@@ -16,7 +17,21 @@ class TaskStore:
+         return self._tasks.get(task_id)
+ 
+     def all(self):
+-        return [self._tasks[k] for k in sorted(self._tasks)]
++        """Active (not deleted) tasks."""
++        return [self._tasks[k] for k in sorted(self._tasks) if k not in self._deleted]
++
++    def is_deleted(self, task_id):
++        return task_id in self._deleted
+ 
+     def delete(self, task_id):
+-        return self._tasks.pop(task_id, None) is not None
++        """Soft delete: the task is kept so it can be restored."""
++        if task_id not in self._tasks or task_id in self._deleted:
++            return False
++        self._deleted.add(task_id)
++        return True
++
++    def restore(self, task_id):
++        if task_id not in self._deleted:
++            return False
++        self._deleted.discard(task_id)
++        return True
+diff --git a/tests/test_baseline.py b/tests/test_baseline.py
+index b72f6e9..b1723fc 100644
+--- a/tests/test_baseline.py
++++ b/tests/test_baseline.py
+@@ -76,8 +76,23 @@ class TaskboardTest(unittest.TestCase):
+     def test_delete(self):
+         task = self.create()
+         self.assertEqual(self.app.request("DELETE", f"/tasks/{task['id']}").status, 204)
+-        self.assertEqual(self.app.request("GET", f"/tasks/{task['id']}").status, 404)
+-        self.assertEqual(self.app.request("DELETE", f"/tasks/{task['id']}").status, 404)
++        self.assertEqual(self.app.request("GET", f"/tasks/{task['id']}").status, 410)
++        self.assertEqual(self.app.request("PATCH", f"/tasks/{task['id']}", {"title": "x"}).status, 410)
++        self.assertEqual(self.app.request("DELETE", f"/tasks/{task['id']}").status, 410)
++        self.assertEqual(self.app.request("GET", "/tasks").json()["tasks"], [])
++
++    def test_restore(self):
++        task = self.create()
++        path = f"/tasks/{task['id']}"
++        self.assertEqual(self.app.request("POST", path + "/restore").status, 409)
++        self.app.request("DELETE", path)
++        res = self.app.request("POST", path + "/restore")
++        self.assertEqual(res.status, 200)
++        self.assertEqual(res.json()["id"], task["id"])
++        self.assertEqual(self.app.request("GET", path).status, 200)
++        self.assertEqual(len(self.app.request("GET", "/tasks").json()["tasks"]), 1)
++        self.assertEqual(self.app.request("POST", path + "/restore").status, 409)
++        self.assertEqual(self.app.request("POST", "/tasks/999/restore").status, 404)
+ 
+     def test_unknown_route(self):
+         self.assertEqual(self.app.request("GET", "/nope").status, 404)

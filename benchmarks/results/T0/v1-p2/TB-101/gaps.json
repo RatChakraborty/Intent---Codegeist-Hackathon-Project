@@ -1,0 +1,33 @@
+{
+  "gaps": [
+    {
+      "question": "What should happen when `limit` or `offset` is invalid (non-integer, negative, limit=0)?",
+      "options": [
+        "Return 400 with {\"error\": ...} (e.g. \"limit must be a non-negative integer\"), consistent with existing validation",
+        "Silently ignore invalid values and fall back to defaults",
+        "Return 400 for non-integers/negatives but treat limit=0 as an empty page"
+      ],
+      "why": "Existing code uses 400 for validation errors, but silently clamping would differ and clients would see different results."
+    },
+    {
+      "question": "What is the default and maximum page size when `limit` is omitted or very large?",
+      "options": [
+        "No default and no max: omitting limit returns everything (fully backward compatible); offset alone just skips",
+        "Default limit (e.g. 50) applied when omitted, with a max cap (e.g. 200) that clamps larger values",
+        "No default, but cap explicit limit at a max (e.g. 100) and return 400 above it"
+      ],
+      "why": "A default limit changes the results existing clients get, while no cap leaves the performance problem possible."
+    },
+    {
+      "question": "Should the response include paging metadata, given the shape `{\"tasks\": [...]}` must be preserved?",
+      "options": [
+        "Keep body exactly `{\"tasks\": [...]}` with no metadata",
+        "Add extra keys like `total`, `limit`, `offset` alongside `tasks` (additive)",
+        "Keep the body unchanged and send the total in a header such as X-Total-Count"
+      ],
+      "why": "The UI needs to know when to stop paging, and the choice decides whether the body shape or headers change."
+    }
+  ],
+  "applied": [],
+  "cost": 0.0085676
+}

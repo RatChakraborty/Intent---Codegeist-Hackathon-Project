@@ -1,0 +1,17 @@
+[
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "What happens to a task's comments when the task is deleted?"
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "What validation applies to `author` and `text`?"
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "How should POST and GET behave for a missing task, and what should POST return on success?"
+  }
+]

@@ -1,0 +1,33 @@
+{
+  "gaps": [
+    {
+      "question": "Which status transitions are allowed?",
+      "options": [
+        "Strict linear: todo→doing→done only, no going back",
+        "Linear plus reopen: todo→doing→done, doing→todo, done→doing (no todo↔done skipping)",
+        "Forward moves can skip (todo→done allowed); done can only reopen to doing or todo"
+      ],
+      "why": "This is the core rule the validator enforces, and the ticket only says 'sensible' so a developer would guess."
+    },
+    {
+      "question": "How should a PATCH that sets status to the task's current value (e.g. doing→doing) be handled?",
+      "options": [
+        "Allow it as a no-op success",
+        "Reject it as an invalid transition",
+        "Allow it only when other fields change in the same request"
+      ],
+      "why": "Clients often resend the full object, so rejecting same-status updates would break ordinary edits."
+    },
+    {
+      "question": "What status code and error body should an invalid transition return?",
+      "options": [
+        "400 with {\"error\": \"invalid status transition: done -> todo\"}",
+        "409 Conflict with the same message style, naming the current and requested status and the allowed next statuses",
+        "422 with a message listing allowed next statuses"
+      ],
+      "why": "Existing validation errors use 400, but a state conflict may warrant a different code that clients and tests will check."
+    }
+  ],
+  "applied": [],
+  "cost": 0.0166356
+}

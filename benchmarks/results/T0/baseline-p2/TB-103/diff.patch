@@ -1,0 +1,97 @@
+diff --git a/README.md b/README.md
+index 449de37..e66697c 100644
+--- a/README.md
++++ b/README.md
+@@ -25,7 +25,8 @@ A task is `{"id", "title", "description", "status", "assignee", "due", "created_
+ | POST | `/tasks` | `title` required; returns 201 and the task |
+ | GET | `/tasks/{id}` | 404 if missing |
+ | PATCH | `/tasks/{id}` | any of `title`, `description`, `status`, `assignee`, `due` |
+-| DELETE | `/tasks/{id}` | 204 |
++| DELETE | `/tasks/{id}` | 204; soft delete. The task is hidden from the list and 404s on GET/PATCH/DELETE until restored |
++| POST | `/tasks/{id}/restore` | restores a deleted task, returns 200 and the task; 404 if the task doesn't exist or isn't deleted |
+ 
+ Errors are `{"error": "message"}` with status 400 (validation) or 404. Unknown fields are rejected. A failed update changes nothing.
+ 
+diff --git a/taskboard/app.py b/taskboard/app.py
+index 4921142..f625aa7 100644
+--- a/taskboard/app.py
++++ b/taskboard/app.py
+@@ -55,6 +55,7 @@ class App:
+             ("GET", r"/tasks/(\d+)", self.get_task),
+             ("PATCH", r"/tasks/(\d+)", self.update_task),
+             ("DELETE", r"/tasks/(\d+)", self.delete_task),
++            ("POST", r"/tasks/(\d+)/restore", self.restore_task),
+         ]
+ 
+     # ---- dispatch -------------------------------------------------------
+@@ -119,6 +120,12 @@ class App:
+         self.store.delete(int(task_id))
+         return Response(204)
+ 
++    def restore_task(self, task_id, query, body):
++        task = self.store.restore(int(task_id))
++        if task is None:
++            raise ApiError(404, "task not found")
++        return json_response(200, task)
++
+ 
+ # ---- validation ---------------------------------------------------------
+ 
+diff --git a/taskboard/store.py b/taskboard/store.py
+index 4290c26..c513f7e 100644
+--- a/taskboard/store.py
++++ b/taskboard/store.py
+@@ -4,6 +4,7 @@
+ class TaskStore:
+     def __init__(self):
+         self._tasks = {}
++        self._deleted = {}
+         self._next_id = 1
+ 
+     def add(self, task):
+@@ -19,4 +20,19 @@ class TaskStore:
+         return [self._tasks[k] for k in sorted(self._tasks)]
+ 
+     def delete(self, task_id):
+-        return self._tasks.pop(task_id, None) is not None
++        """Soft delete: move the task aside so it can be restored."""
++        task = self._tasks.pop(task_id, None)
++        if task is None:
++            return False
++        self._deleted[task_id] = task
++        return True
++
++    def get_deleted(self, task_id):
++        return self._deleted.get(task_id)
++
++    def restore(self, task_id):
++        task = self._deleted.pop(task_id, None)
++        if task is None:
++            return None
++        self._tasks[task_id] = task
++        return task
+diff --git a/tests/test_baseline.py b/tests/test_baseline.py
+index b72f6e9..ab39fc0 100644
+--- a/tests/test_baseline.py
++++ b/tests/test_baseline.py
+@@ -79,6 +79,20 @@ class TaskboardTest(unittest.TestCase):
+         self.assertEqual(self.app.request("GET", f"/tasks/{task['id']}").status, 404)
+         self.assertEqual(self.app.request("DELETE", f"/tasks/{task['id']}").status, 404)
+ 
++    def test_restore(self):
++        task = self.create()
++        other = self.create(title="other")
++        self.app.request("DELETE", f"/tasks/{task['id']}")
++        ids = [t["id"] for t in self.app.request("GET", "/tasks").json()["tasks"]]
++        self.assertEqual(ids, [other["id"]])
++        res = self.app.request("POST", f"/tasks/{task['id']}/restore")
++        self.assertEqual(res.status, 200)
++        self.assertEqual(res.json(), task)
++        ids = [t["id"] for t in self.app.request("GET", "/tasks").json()["tasks"]]
++        self.assertEqual(ids, [task["id"], other["id"]])
++        self.assertEqual(self.app.request("POST", f"/tasks/{task['id']}/restore").status, 404)
++        self.assertEqual(self.app.request("POST", "/tasks/99/restore").status, 404)
++
+     def test_unknown_route(self):
+         self.assertEqual(self.app.request("GET", "/nope").status, 404)
+         self.assertEqual(self.app.request("PUT", "/tasks/1").status, 404)

@@ -1,0 +1,33 @@
+{
+  "gaps": [
+    {
+      "question": "What should GET /tasks/{id} and PATCH /tasks/{id} return for a soft-deleted task?",
+      "options": [
+        "404 for both, so the task is only reachable through restore",
+        "GET returns the task with a deleted marker, PATCH returns 404",
+        "Both work normally on deleted tasks"
+      ],
+      "why": "The ticket doesn't say whether a deleted task still counts as existing, and this decides the handler and store lookup logic."
+    },
+    {
+      "question": "How should DELETE and restore behave on tasks in the wrong state (deleting an already-deleted task, restoring a task that isn't deleted)?",
+      "options": [
+        "DELETE on a deleted task returns 404. Restore on a live task returns 409.",
+        "Both are idempotent: DELETE returns 204 and restore returns 200 with the task.",
+        "DELETE on a deleted task returns 404. Restore on a live task returns 404."
+      ],
+      "why": "Clients and tests depend on the exact status codes, and the current contract is 404 for a missing task on DELETE."
+    },
+    {
+      "question": "Should deleted tasks be listable anywhere, and what should POST /tasks/{id}/restore return?",
+      "options": [
+        "No listing. Restore returns 200 with the restored task.",
+        "Add a query option such as GET /tasks?deleted=true to list deleted tasks. Restore returns 200 with the task.",
+        "Add a separate GET /tasks/deleted endpoint. Restore returns 200 with the task."
+      ],
+      "why": "Without a way to list deleted tasks, a user can only restore a task if they remember its id, and that changes the routes and filters."
+    }
+  ],
+  "applied": [],
+  "cost": 0.010424100000000002
+}

@@ -1,0 +1,17 @@
+{
+  "issueKey": "TB-109",
+  "createdAt": "2026-12-19T05:59:34.965Z",
+  "spec": "# Validate due dates (TB-109)\n\nThe `due` field accepts any string today and we have tasks due \"next tuesday\" and \"asap\", which breaks reporting. Validate `due` on `POST /tasks` and `PATCH /tasks/{id}` and reject bad values with a 400 and an error message. `null` should still clear the due date.\n\n## Decisions\n- a1: Q: Which string formats count as a valid `due` value? A: Only `YYYY-MM-DD` is accepted; datetime strings such as `2027-04-01T10:00:00` are rejected with 400, not truncated.\n- a2: Q: Should past dates be rejected, for example before the clock's today? A: On create, a due date in the past (before today, UTC) is rejected with 400, and today is allowed. Nothing is decided for PATCH.\n",
+  "decisions": [
+    {
+      "id": "a1",
+      "text": "Q: Which string formats count as a valid `due` value? A: Only `YYYY-MM-DD` is accepted; datetime strings such as `2027-04-01T10:00:00` are rejected with 400, not truncated.",
+      "source": "TB-109"
+    },
+    {
+      "id": "a2",
+      "text": "Q: Should past dates be rejected, for example before the clock's today? A: On create, a due date in the past (before today, UTC) is rejected with 400, and today is allowed. Nothing is decided for PATCH.",
+      "source": "TB-109"
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "issueKey": "TB-107",
+  "specCreatedAt": "2026-12-19T05:58:22.453Z",
+  "model": "qwen3.5:4b",
+  "checkedAt": "2026-12-19T05:58:57Z",
+  "results": [
+    {
+      "id": "a1",
+      "verdict": "followed",
+      "evidence": "def export_tasks(self, query, body):"
+    },
+    {
+      "id": "a2",
+      "verdict": "followed",
+      "evidence": "CSV_COLUMNS = (\"id\", \"title\", \"status\", \"assignee\", \"due\")"
+    }
+  ]
+}

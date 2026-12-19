@@ -1,0 +1,57 @@
+diff --git a/README.md b/README.md
+index 449de37..f2a15a5 100644
+--- a/README.md
++++ b/README.md
+@@ -27,7 +27,7 @@ A task is `{"id", "title", "description", "status", "assignee", "due", "created_
+ | PATCH | `/tasks/{id}` | any of `title`, `description`, `status`, `assignee`, `due` |
+ | DELETE | `/tasks/{id}` | 204 |
+ 
+-Errors are `{"error": "message"}` with status 400 (validation) or 404. Unknown fields are rejected. A failed update changes nothing.
++Errors are `{"error": "message"}` with status 400 (validation), 404, or 409 (work-in-progress limit: an assignee can have at most 3 tasks in `doing`; unassigned tasks are not limited). Unknown fields are rejected. A failed update changes nothing.
+ 
+ ## Layout
+ 
+diff --git a/taskboard/app.py b/taskboard/app.py
+index 4921142..4061626 100644
+--- a/taskboard/app.py
++++ b/taskboard/app.py
+@@ -12,6 +12,7 @@ from urllib.parse import parse_qs, urlsplit
+ from .store import TaskStore
+ 
+ STATUSES = ("todo", "doing", "done")
++WIP_LIMIT = 3  # max tasks in `doing` per assignee
+ EDITABLE = ("title", "description", "status", "assignee", "due")
+ 
+ 
+@@ -99,9 +100,22 @@ class App:
+             raise ApiError(400, "title is required")
+         task = {"title": "", "description": "", "status": "todo", "assignee": None, "due": None}
+         apply_fields(task, data)
++        self.check_wip_limit(task)
+         task["created_at"] = task["updated_at"] = self.now_iso()
+         return json_response(201, self.store.add(task))
+ 
++    def check_wip_limit(self, task, exclude_id=None):
++        """Reject if `task` would give its assignee more than WIP_LIMIT doing tasks."""
++        if task["status"] != "doing" or task["assignee"] is None:
++            return
++        count = sum(
++            1
++            for t in self.store.all()
++            if t["id"] != exclude_id and t["status"] == "doing" and t["assignee"] == task["assignee"]
++        )
++        if count >= WIP_LIMIT:
++            raise ApiError(409, f"{task['assignee']} already has {WIP_LIMIT} tasks in doing")
++
+     def get_task(self, task_id, query, body):
+         return json_response(200, self.find(task_id))
+ 
+@@ -110,6 +124,8 @@ class App:
+         data = parse_object(body)
+         candidate = dict(task)
+         apply_fields(candidate, data)
++        if (candidate["status"], candidate["assignee"]) != (task["status"], task["assignee"]):
++            self.check_wip_limit(candidate, exclude_id=task["id"])
+         candidate["updated_at"] = self.now_iso()
+         task.update(candidate)
+         return json_response(200, task)

@@ -1,0 +1,33 @@
+{
+  "gaps": [
+    {
+      "question": "Which string formats count as a valid `due` value?",
+      "options": [
+        "Date only, strict ISO 8601 `YYYY-MM-DD`",
+        "Either `YYYY-MM-DD` or a full ISO 8601 datetime (with or without timezone)",
+        "Date only on input, but also accept full datetimes and normalize them to `YYYY-MM-DD`"
+      ],
+      "why": "The format decides what the validator accepts, what reporting can parse, and what existing and new tests assert."
+    },
+    {
+      "question": "Should past dates be rejected, for example before the clock's today?",
+      "options": [
+        "Accept any real calendar date, including past dates",
+        "Reject dates earlier than today (by `self.clock`) on POST and PATCH",
+        "Reject past dates only on POST, and allow them on PATCH so other fields of old tasks can still be edited"
+      ],
+      "why": "Rejecting past dates adds clock-dependent logic and could block edits to overdue tasks."
+    },
+    {
+      "question": "How should the empty string `\"\"` and whitespace-only strings be handled for `due`?",
+      "options": [
+        "Keep the current rule: `\"\"` becomes null (clears the date), and whitespace-only strings are rejected with 400",
+        "Treat both `\"\"` and whitespace-only strings as null",
+        "Reject `\"\"` with 400, and accept only an explicit null to clear the date"
+      ],
+      "why": "The ticket says only `null` should clear the date, but existing code normalizes `\"\"` to null, so the two conflict."
+    }
+  ],
+  "applied": [],
+  "cost": 0.0189916
+}

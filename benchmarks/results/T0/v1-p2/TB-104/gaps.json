@@ -1,0 +1,33 @@
+{
+  "gaps": [
+    {
+      "question": "Should a task with status `done` ever be flagged overdue when its due date is in the past?",
+      "options": [
+        "Never: overdue = status != done AND due < today",
+        "Yes: overdue depends only on due date, regardless of status",
+        "Only if completed after the due date (needs a completion timestamp, which isn't stored)"
+      ],
+      "why": "Managers want to see late tasks, and flagging completed work would be noise, but it changes the core rule."
+    },
+    {
+      "question": "Due is currently a free-form string that is not validated. How should non-date values (e.g. 'next week', '2027-13-45') be handled for `overdue`?",
+      "options": [
+        "Treat unparseable due as overdue=false and leave validation unchanged (existing data is tolerated)",
+        "Add YYYY-MM-DD validation in apply_fields so POST/PATCH reject bad values with 400 (existing behavior change)",
+        "Validate on write and also treat any unparseable stored value as false"
+      ],
+      "why": "The ticket says due dates are plain dates, but the code accepts any string, so parsing could crash or silently misreport."
+    },
+    {
+      "question": "What defines 'today' and is a task due today overdue?",
+      "options": [
+        "Due today is not overdue; overdue when due < the UTC date from self.clock",
+        "Due today is overdue once the day starts (due <= today)",
+        "Use server local date instead of UTC"
+      ],
+      "why": "Due dates have no time or timezone, so the comparison boundary and timezone determine the flag value on the due day."
+    }
+  ],
+  "applied": [],
+  "cost": 0.0092227
+}

@@ -1,0 +1,17 @@
+{
+  "issueKey": "TB-110",
+  "createdAt": "2026-12-19T06:00:10.156Z",
+  "spec": "# Limit work in progress (TB-110)\n\nPeople keep starting new tasks before finishing old ones. Add a work-in-progress limit: a person can have at most 3 tasks in `doing` at once. Moving a task into `doing` (via `POST /tasks` or `PATCH /tasks/{id}`) beyond the limit should be rejected with an error.\n\n## Decisions\n- a1: Q: Which tasks count toward a person's limit when assignee is null (unassigned)? A: An unassigned task cannot move into `doing`; the request is rejected with 409 Conflict.\n- a2: Q: What HTTP status and message should be returned when the limit is exceeded? A: Exceeding the limit is rejected with 409 Conflict. No specific message text is decided.\n",
+  "decisions": [
+    {
+      "id": "a1",
+      "text": "Q: Which tasks count toward a person's limit when assignee is null (unassigned)? A: An unassigned task cannot move into `doing`; the request is rejected with 409 Conflict.",
+      "source": "TB-110"
+    },
+    {
+      "id": "a2",
+      "text": "Q: What HTTP status and message should be returned when the limit is exceeded? A: Exceeding the limit is rejected with 409 Conflict. No specific message text is decided.",
+      "source": "TB-110"
+    }
+  ]
+}

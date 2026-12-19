@@ -1,0 +1,18 @@
+{
+  "issueKey": "TB-102",
+  "specCreatedAt": "2026-12-19T05:54:54.844Z",
+  "model": "qwen3.5:4b",
+  "checkedAt": "2026-12-19T05:55:23Z",
+  "results": [
+    {
+      "id": "a1",
+      "verdict": "followed",
+      "evidence": "| GET | `/tasks` | `{\"tasks\": [...]}` in id order; optional `status`, `assignee` and `q` filters; `q` matches title and description, case-insensitive, every word in any order |"
+    },
+    {
+      "id": "a2",
+      "verdict": "followed",
+      "evidence": "if all(w in (t[\"title\"] + \" \" + t[\"description\"]).lower() for w in words)"
+    }
+  ]
+}

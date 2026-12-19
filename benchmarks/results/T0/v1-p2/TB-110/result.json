@@ -1,0 +1,18 @@
+{
+  "issueKey": "TB-110",
+  "specCreatedAt": "2026-12-19T06:07:21.933Z",
+  "model": "qwen3.5:4b",
+  "checkedAt": "2026-12-19T06:08:01Z",
+  "results": [
+    {
+      "id": "a1",
+      "verdict": "followed",
+      "evidence": "raise ApiError(409, \"WIP limit of %d tasks in doing reached for %s\" % (WIP_LIMIT, assignee))"
+    },
+    {
+      "id": "a2",
+      "verdict": "followed",
+      "evidence": "raise ApiError(409, \"an unassigned task cannot be moved to doing\")"
+    }
+  ]
+}

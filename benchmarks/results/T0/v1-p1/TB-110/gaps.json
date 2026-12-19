@@ -1,0 +1,33 @@
+{
+  "gaps": [
+    {
+      "question": "Which tasks count toward a person's limit when assignee is null (unassigned)?",
+      "options": [
+        "Unassigned tasks are exempt from the limit",
+        "Unassigned tasks share one pool, also capped at 3",
+        "Reject moving a task to doing if it has no assignee"
+      ],
+      "why": "The limit is per person, but assignee is nullable, so the code needs a rule for tasks with no person."
+    },
+    {
+      "question": "What happens when a PATCH changes the assignee of a task that is already in `doing`, or changes both assignee and status, and the new assignee already has 3 in doing?",
+      "options": [
+        "Reject with an error, since the task would count against the new assignee",
+        "Allow it, because the limit is only checked on a status change to doing",
+        "Check the limit against the final assignee and status after the patch is applied"
+      ],
+      "why": "Reassigning a doing task can push someone over 3 without any status change, and this decides where the check runs."
+    },
+    {
+      "question": "What HTTP status and message should be returned when the limit is exceeded?",
+      "options": [
+        "409 Conflict with {\"error\": \"WIP limit of 3 reached for <assignee>\"}",
+        "400 with a validation-style message",
+        "422 with a descriptive error"
+      ],
+      "why": "The ticket only says 'an error'. Existing errors use 400 and 404, and clients and tests will depend on the status code."
+    }
+  ],
+  "applied": [],
+  "cost": 0.016999599999999997
+}

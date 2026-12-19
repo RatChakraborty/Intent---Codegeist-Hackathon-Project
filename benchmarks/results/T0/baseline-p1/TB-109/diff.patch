@@ -1,0 +1,33 @@
+diff --git a/README.md b/README.md
+index 449de37..fed9550 100644
+--- a/README.md
++++ b/README.md
+@@ -16,7 +16,7 @@ python3 -m unittest discover -s tests -t .
+ 
+ ## API
+ 
+-A task is `{"id", "title", "description", "status", "assignee", "due", "created_at", "updated_at"}`. `status` is `todo`, `doing` or `done`. `assignee` and `due` are strings or `null`. Timestamps are UTC ISO 8601.
++A task is `{"id", "title", "description", "status", "assignee", "due", "created_at", "updated_at"}`. `status` is `todo`, `doing` or `done`. `assignee` is a string or `null`. `due` is a `YYYY-MM-DD` date or `null` (null clears it); other values are rejected with 400. Timestamps are UTC ISO 8601.
+ 
+ | Method | Path | Notes |
+ | --- | --- | --- |
+diff --git a/taskboard/app.py b/taskboard/app.py
+index 4921142..a6410c9 100644
+--- a/taskboard/app.py
++++ b/taskboard/app.py
+@@ -160,6 +160,12 @@ def apply_fields(task, data):
+             raise ApiError(400, "assignee must be a string or null")
+         task["assignee"] = data["assignee"] or None
+     if "due" in data:
+-        if data["due"] is not None and not isinstance(data["due"], str):
+-            raise ApiError(400, "due must be a string or null")
+-        task["due"] = data["due"] or None
++        due = data["due"]
++        if due is not None:
++            if not isinstance(due, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", due):
++                raise ApiError(400, "due must be a date in YYYY-MM-DD format or null")
++            try:
++                datetime.strptime(due, "%Y-%m-%d")
++            except ValueError:
++                raise ApiError(400, "due must be a valid calendar date (YYYY-MM-DD)")
++        task["due"] = due

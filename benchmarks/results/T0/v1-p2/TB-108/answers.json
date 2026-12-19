@@ -1,0 +1,19 @@
+[
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "What happens to a task's comments when the task is deleted?"
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "What validation applies to the comment `author` and `text` fields?"
+  },
+  {
+    "answer": "`GET /tasks/{id}/comments` lists the newest comment first. Nothing is decided about how comments are identified.",
+    "decisions": [
+      "TB-108.1"
+    ],
+    "question": "How are comments ordered and identified in the response?"
+  }
+]

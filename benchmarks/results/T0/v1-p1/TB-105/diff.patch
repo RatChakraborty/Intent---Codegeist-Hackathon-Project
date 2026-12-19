@@ -1,0 +1,28 @@
+diff --git a/taskboard/app.py b/taskboard/app.py
+index 4921142..726fe77 100644
+--- a/taskboard/app.py
++++ b/taskboard/app.py
+@@ -12,7 +12,12 @@ from urllib.parse import parse_qs, urlsplit
+ from .store import TaskStore
+ 
+ STATUSES = ("todo", "doing", "done")
+-EDITABLE = ("title", "description", "status", "assignee", "due")
++TRANSITIONS = {
++    "todo": ("doing",),
++    "doing": ("todo", "done"),
++    "done": ("todo",),
++}
++EDITABLE =("title", "description", "status", "assignee", "due")
+ 
+ 
+ class Response:
+@@ -110,6 +115,9 @@ class App:
+         data = parse_object(body)
+         candidate = dict(task)
+         apply_fields(candidate, data)
++        old, new = task["status"], candidate["status"]
++        if new != old and new not in TRANSITIONS[old]:
++            raise ApiError(409, "invalid status transition: %s -> %s" % (old, new))
+         candidate["updated_at"] = self.now_iso()
+         task.update(candidate)
+         return json_response(200, task)

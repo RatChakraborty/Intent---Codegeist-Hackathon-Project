@@ -1,0 +1,33 @@
+{
+  "gaps": [
+    {
+      "question": "If some ids in the list don't exist, what should happen?",
+      "options": [
+        "Reject the whole request with 404 and change nothing (atomic, matches PATCH behavior)",
+        "Complete the existing tasks and return them, plus a list of missing ids",
+        "Silently skip missing ids and return only the updated tasks"
+      ],
+      "why": "This decides whether partial updates can happen and what the response shape looks like."
+    },
+    {
+      "question": "How should invalid `ids` input be handled (missing key, not a list, empty list, non-integer or boolean items, duplicates)?",
+      "options": [
+        "400 for missing/non-list/empty/non-int items; duplicates deduplicated silently",
+        "400 for all of those, including duplicates",
+        "Allow an empty list and return {\"tasks\": []}; 400 for the rest, dedupe duplicates"
+      ],
+      "why": "Without a rule the agent will guess validation, and empty or duplicate lists change both status codes and the returned tasks."
+    },
+    {
+      "question": "Is there a maximum number of ids per request?",
+      "options": [
+        "No limit (consistent with no body size limit today)",
+        "Cap at 100 ids, 400 above it",
+        "Cap at 500 ids, 400 above it"
+      ],
+      "why": "A limit adds a validation branch and an error message that tests will check."
+    }
+  ],
+  "applied": [],
+  "cost": 0.008883599999999998
+}

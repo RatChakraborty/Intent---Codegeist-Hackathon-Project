@@ -1,0 +1,33 @@
+{
+  "gaps": [
+    {
+      "question": "Which task fields does `q` search?",
+      "options": [
+        "title only",
+        "title and description",
+        "title, description and assignee"
+      ],
+      "why": "This decides which tasks match and so which tasks users can find."
+    },
+    {
+      "question": "How is the search text matched against those fields?",
+      "options": [
+        "Case-insensitive substring match on the whole trimmed `q` string",
+        "Case-sensitive substring match",
+        "Split `q` into words and require every word to appear, case-insensitive, in any order"
+      ],
+      "why": "Matching rules change which tasks are returned for the same input, and a developer would otherwise guess."
+    },
+    {
+      "question": "What should happen when `q` is empty or only whitespace?",
+      "options": [
+        "Ignore it and return all tasks, as if `q` were absent",
+        "Return 400 with an error such as 'q must not be empty'",
+        "Match nothing and return an empty list"
+      ],
+      "why": "It decides whether the request fails or returns results, and it affects client behavior."
+    }
+  ],
+  "applied": [],
+  "cost": 0.0147236
+}

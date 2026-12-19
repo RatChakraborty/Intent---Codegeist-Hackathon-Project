@@ -1,0 +1,13 @@
+{
+  "issueKey": "TB-101",
+  "specCreatedAt": "2026-12-19T06:00:54.570Z",
+  "model": "qwen3.5:4b",
+  "checkedAt": "2026-12-19T06:01:18Z",
+  "results": [
+    {
+      "id": "a1",
+      "verdict": "followed",
+      "evidence": "| GET | `/tasks` | `{\"tasks\": [...]}` in id order; optional `status` and `assignee` filters; paged with `limit` (default 20, max 100; larger is 400) and `offset` (default 0) |"
+    }
+  ]
+}

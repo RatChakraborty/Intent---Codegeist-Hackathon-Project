@@ -1,0 +1,90 @@
+diff --git a/taskboard/app.py b/taskboard/app.py
+index 4921142..e3d1c0e 100644
+--- a/taskboard/app.py
++++ b/taskboard/app.py
+@@ -12,6 +12,7 @@ from urllib.parse import parse_qs, urlsplit
+ from .store import TaskStore
+ 
+ STATUSES = ("todo", "doing", "done")
++WIP_LIMIT = 3
+ EDITABLE = ("title", "description", "status", "assignee", "due")
+ 
+ 
+@@ -80,6 +81,23 @@ class App:
+             raise ApiError(404, "task not found")
+         return task
+ 
++    def check_wip(self, candidate, current):
++        """Reject moving a task into `doing` beyond the per-assignee WIP limit."""
++        if candidate["status"] != "doing":
++            return
++        if current is not None and current["status"] == "doing" and current["assignee"] == candidate["assignee"]:
++            return  # not a move into doing
++        assignee = candidate["assignee"]
++        if assignee is None:
++            raise ApiError(409, "an unassigned task cannot be moved to doing")
++        count = sum(
++            1
++            for t in self.store.all()
++            if t["status"] == "doing" and t["assignee"] == assignee and t is not current
++        )
++        if count >= WIP_LIMIT:
++            raise ApiError(409, "WIP limit of %d tasks in doing reached for %s" % (WIP_LIMIT, assignee))
++
+     # ---- handlers -------------------------------------------------------
+ 
+     def health(self, query, body):
+@@ -99,6 +117,7 @@ class App:
+             raise ApiError(400, "title is required")
+         task = {"title": "", "description": "", "status": "todo", "assignee": None, "due": None}
+         apply_fields(task, data)
++        self.check_wip(task, None)
+         task["created_at"] = task["updated_at"] = self.now_iso()
+         return json_response(201, self.store.add(task))
+ 
+@@ -110,6 +129,7 @@ class App:
+         data = parse_object(body)
+         candidate = dict(task)
+         apply_fields(candidate, data)
++        self.check_wip(candidate, task)
+         candidate["updated_at"] = self.now_iso()
+         task.update(candidate)
+         return json_response(200, task)
+diff --git a/tests/test_wip.py b/tests/test_wip.py
+new file mode 100644
+index 0000000..d640f96
+--- /dev/null
++++ b/tests/test_wip.py
+@@ -0,0 +1,32 @@
++import unittest
++
++from taskboard import App
++
++
++class WipLimitTest(unittest.TestCase):
++    def setUp(self):
++        self.app = App()
++
++    def post(self, **f):
++        f.setdefault("title", "t")
++        return self.app.request("POST", "/tasks", f)
++
++    def test_limit_on_create_and_patch(self):
++        for _ in range(3):
++            self.assertEqual(self.post(status="doing", assignee="ann").status, 201)
++        self.assertEqual(self.post(status="doing", assignee="ann").status, 409)
++        self.assertEqual(self.post(status="doing", assignee="bob").status, 201)
++        tid = self.post(assignee="ann").json()["id"]
++        res = self.app.request("PATCH", "/tasks/%d" % tid, {"status": "doing"})
++        self.assertEqual(res.status, 409)
++
++    def test_unassigned_rejected(self):
++        self.assertEqual(self.post(status="doing").status, 409)
++        tid = self.post().json()["id"]
++        self.assertEqual(self.app.request("PATCH", "/tasks/%d" % tid, {"status": "doing"}).status, 409)
++
++    def test_edit_existing_doing_task_ok(self):
++        for _ in range(3):
++            t = self.post(status="doing", assignee="ann").json()
++        res = self.app.request("PATCH", "/tasks/%d" % t["id"], {"title": "x"})
++        self.assertEqual(res.status, 200)

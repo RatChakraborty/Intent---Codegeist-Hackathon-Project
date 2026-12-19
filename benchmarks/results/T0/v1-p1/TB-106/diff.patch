@@ -1,0 +1,41 @@
+diff --git a/taskboard/app.py b/taskboard/app.py
+index 4921142..d410766 100644
+--- a/taskboard/app.py
++++ b/taskboard/app.py
+@@ -52,6 +52,7 @@ class App:
+             ("GET", r"/health", self.health),
+             ("GET", r"/tasks", self.list_tasks),
+             ("POST", r"/tasks", self.create_task),
++            ("POST", r"/tasks/bulk-complete", self.bulk_complete),
+             ("GET", r"/tasks/(\d+)", self.get_task),
+             ("PATCH", r"/tasks/(\d+)", self.update_task),
+             ("DELETE", r"/tasks/(\d+)", self.delete_task),
+@@ -114,6 +115,28 @@ class App:
+         task.update(candidate)
+         return json_response(200, task)
+ 
++    def bulk_complete(self, query, body):
++        data = parse_object(body)
++        ids = data.get("ids")
++        if (
++            set(data) != {"ids"}
++            or not isinstance(ids, list)
++            or not all(isinstance(i, int) and not isinstance(i, bool) for i in ids)
++        ):
++            raise ApiError(400, "ids must be a list of integers")
++        tasks = [self.store.get(i) for i in ids]
++        missing = sorted({i for i, t in zip(ids, tasks) if t is None})
++        if missing:
++            raise ApiError(400, "task not found: " + ", ".join(map(str, missing)))
++        now = self.now_iso()
++        updated = []
++        for task in tasks:
++            if task not in updated:
++                task["status"] = "done"
++                task["updated_at"] = now
++                updated.append(task)
++        return json_response(200, {"tasks": updated})
++
+     def delete_task(self, task_id, query, body):
+         self.find(task_id)
+         self.store.delete(int(task_id))

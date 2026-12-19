@@ -1,0 +1,21 @@
+[
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "How should CSV cells beginning with =, +, -, or @ be handled, since task titles, descriptions and assignees are free text that ops will open in a spreadsheet?"
+  },
+  {
+    "answer": "Yes, the export honours the same `status` and `assignee` filters as `GET /tasks`.",
+    "decisions": [
+      "TB-107.1"
+    ],
+    "question": "Should the export accept the same status and assignee filters as GET /tasks?"
+  },
+  {
+    "answer": "The columns are exactly `id,title,status,assignee,due` in that order, with no description or timestamps.",
+    "decisions": [
+      "TB-107.2"
+    ],
+    "question": "Which columns should the CSV have, and in what order?"
+  }
+]

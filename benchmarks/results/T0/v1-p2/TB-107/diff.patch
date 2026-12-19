@@ -1,0 +1,70 @@
+diff --git a/taskboard/app.py b/taskboard/app.py
+index 4921142..ee053de 100644
+--- a/taskboard/app.py
++++ b/taskboard/app.py
+@@ -4,6 +4,8 @@ App.request(method, path, body=None) returns a Response. The HTTP server in
+ server.py and the tests both go through it, so no sockets are needed in tests.
+ """
+ 
++import csv
++import io
+ import json
+ import re
+ from datetime import datetime, timezone
+@@ -51,6 +53,7 @@ class App:
+         self.routes = [
+             ("GET", r"/health", self.health),
+             ("GET", r"/tasks", self.list_tasks),
++            ("GET", r"/tasks/export\.csv", self.export_tasks),
+             ("POST", r"/tasks", self.create_task),
+             ("GET", r"/tasks/(\d+)", self.get_task),
+             ("PATCH", r"/tasks/(\d+)", self.update_task),
+@@ -85,13 +88,25 @@ class App:
+     def health(self, query, body):
+         return json_response(200, {"ok": True})
+ 
+-    def list_tasks(self, query, body):
++    def filtered_tasks(self, query):
+         tasks = self.store.all()
+         if "status" in query:
+             tasks = [t for t in tasks if t["status"] == query["status"]]
+         if "assignee" in query:
+             tasks = [t for t in tasks if t["assignee"] == query["assignee"]]
+-        return json_response(200, {"tasks": tasks})
++        return tasks
++
++    def list_tasks(self, query, body):
++        return json_response(200, {"tasks": self.filtered_tasks(query)})
++
++    def export_tasks(self, query, body):
++        out = io.StringIO()
++        writer = csv.writer(out, lineterminator="\r\n")
++        columns = ("id", "title", "status", "assignee", "due")
++        writer.writerow(columns)
++        for t in self.filtered_tasks(query):
++            writer.writerow(["" if t[c] is None else t[c] for c in columns])
++        return Response(200, out.getvalue().encode("utf-8"), "text/csv")
+ 
+     def create_task(self, query, body):
+         data = parse_object(body)
+diff --git a/tests/test_baseline.py b/tests/test_baseline.py
+index b72f6e9..31fc610 100644
+--- a/tests/test_baseline.py
++++ b/tests/test_baseline.py
+@@ -86,3 +86,16 @@ class TaskboardTest(unittest.TestCase):
+ 
+ if __name__ == "__main__":
+     unittest.main()
++
++
++class ExportCsvTest(unittest.TestCase):
++    def test_export_csv(self):
++        app = App(clock=fixed_clock)
++        app.request("POST", "/tasks", {"title": "A, b", "assignee": "ann", "description": "x"})
++        app.request("POST", "/tasks", {"title": "B", "status": "done"})
++        res = app.request("GET", "/tasks/export.csv")
++        self.assertEqual(res.status, 200)
++        self.assertEqual(res.headers["Content-Type"], "text/csv")
++        self.assertEqual(res.text, 'id,title,status,assignee,due\r\n1,"A, b",todo,ann,\r\n2,B,done,,\r\n')
++        res = app.request("GET", "/tasks/export.csv?status=done")
++        self.assertEqual(res.text, "id,title,status,assignee,due\r\n2,B,done,,\r\n")

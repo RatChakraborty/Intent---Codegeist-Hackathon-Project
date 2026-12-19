@@ -1,0 +1,113 @@
+diff --git a/README.md b/README.md
+index 449de37..2de6986 100644
+--- a/README.md
++++ b/README.md
+@@ -26,6 +26,8 @@ A task is `{"id", "title", "description", "status", "assignee", "due", "created_
+ | GET | `/tasks/{id}` | 404 if missing |
+ | PATCH | `/tasks/{id}` | any of `title`, `description`, `status`, `assignee`, `due` |
+ | DELETE | `/tasks/{id}` | 204 |
++| GET | `/tasks/{id}/comments` | `{"comments": [...]}` oldest first; 404 if task missing |
++| POST | `/tasks/{id}/comments` | `author` and `text` required non-empty strings; returns 201 and `{"author", "text", "created_at"}` |
+ 
+ Errors are `{"error": "message"}` with status 400 (validation) or 404. Unknown fields are rejected. A failed update changes nothing.
+ 
+diff --git a/taskboard/app.py b/taskboard/app.py
+index 4921142..b8d08b6 100644
+--- a/taskboard/app.py
++++ b/taskboard/app.py
+@@ -55,6 +55,8 @@ class App:
+             ("GET", r"/tasks/(\d+)", self.get_task),
+             ("PATCH", r"/tasks/(\d+)", self.update_task),
+             ("DELETE", r"/tasks/(\d+)", self.delete_task),
++            ("GET", r"/tasks/(\d+)/comments", self.list_comments),
++            ("POST", r"/tasks/(\d+)/comments", self.create_comment),
+         ]
+ 
+     # ---- dispatch -------------------------------------------------------
+@@ -119,6 +121,27 @@ class App:
+         self.store.delete(int(task_id))
+         return Response(204)
+ 
++    def list_comments(self, task_id, query, body):
++        self.find(task_id)
++        return json_response(200, {"comments": self.store.comments(int(task_id))})
++
++    def create_comment(self, task_id, query, body):
++        self.find(task_id)
++        data = parse_object(body)
++        unknown = set(data) - {"author", "text"}
++        if unknown:
++            raise ApiError(400, "unknown field: " + ", ".join(sorted(unknown)))
++        for field in ("author", "text"):
++            value = data.get(field)
++            if not isinstance(value, str) or not value.strip():
++                raise ApiError(400, field + " must be a non-empty string")
++        comment = {
++            "author": data["author"].strip(),
++            "text": data["text"].strip(),
++            "created_at": self.now_iso(),
++        }
++        return json_response(201, self.store.add_comment(int(task_id), comment))
++
+ 
+ # ---- validation ---------------------------------------------------------
+ 
+diff --git a/taskboard/store.py b/taskboard/store.py
+index 4290c26..4beac18 100644
+--- a/taskboard/store.py
++++ b/taskboard/store.py
+@@ -5,6 +5,7 @@ class TaskStore:
+     def __init__(self):
+         self._tasks = {}
+         self._next_id = 1
++        self._comments = {}
+ 
+     def add(self, task):
+         task["id"] = self._next_id
+@@ -18,5 +19,13 @@ class TaskStore:
+     def all(self):
+         return [self._tasks[k] for k in sorted(self._tasks)]
+ 
++    def add_comment(self, task_id, comment):
++        self._comments.setdefault(task_id, []).append(comment)
++        return comment
++
++    def comments(self, task_id):
++        return list(self._comments.get(task_id, []))
++
+     def delete(self, task_id):
++        self._comments.pop(task_id, None)
+         return self._tasks.pop(task_id, None) is not None
+diff --git a/tests/test_comments.py b/tests/test_comments.py
+new file mode 100644
+index 0000000..6b0502b
+--- /dev/null
++++ b/tests/test_comments.py
+@@ -0,0 +1,27 @@
++import unittest
++from datetime import datetime, timezone
++
++from taskboard import App
++
++
++class CommentsTest(unittest.TestCase):
++    def setUp(self):
++        self.app = App(clock=lambda: datetime(2027, 3, 10, 9, 0, 0, tzinfo=timezone.utc))
++        self.app.request("POST", "/tasks", {"title": "t"})
++
++    def test_add_and_list(self):
++        res = self.app.request("POST", "/tasks/1/comments", {"author": "ana", "text": "Blocked on review"})
++        self.assertEqual(res.status, 201)
++        self.assertEqual(res.json(), {"author": "ana", "text": "Blocked on review",
++                                      "created_at": "2027-03-10T09:00:00+00:00"})
++        res = self.app.request("GET", "/tasks/1/comments")
++        self.assertEqual(len(res.json()["comments"]), 1)
++
++    def test_empty_list(self):
++        self.assertEqual(self.app.request("GET", "/tasks/1/comments").json(), {"comments": []})
++
++    def test_validation_and_missing_task(self):
++        self.assertEqual(self.app.request("POST", "/tasks/1/comments", {"author": "ana"}).status, 400)
++        self.assertEqual(self.app.request("POST", "/tasks/1/comments", {"text": "x"}).status, 400)
++        self.assertEqual(self.app.request("POST", "/tasks/9/comments", {"author": "a", "text": "x"}).status, 404)
++        self.assertEqual(self.app.request("GET", "/tasks/9/comments").status, 404)

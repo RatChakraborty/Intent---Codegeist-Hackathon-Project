@@ -1,0 +1,33 @@
+{
+  "gaps": [
+    {
+      "question": "What HTTP status should be returned when the WIP limit is exceeded?",
+      "options": [
+        "409 Conflict with {\"error\": \"...\"}",
+        "400 like other validation errors",
+        "422 Unprocessable Entity"
+      ],
+      "why": "Existing code only uses 400 and 404, so the status code is a guess that clients and tests depend on."
+    },
+    {
+      "question": "What happens to tasks with no assignee (null) under the limit?",
+      "options": [
+        "Limit does not apply to unassigned tasks",
+        "Treat all unassigned tasks as one shared person with a limit of 3",
+        "Reject moving an unassigned task into doing"
+      ],
+      "why": "A 'person' is identified by assignee, which can be null, so the rule's scope for unassigned tasks changes the check."
+    },
+    {
+      "question": "How should the limit apply when a PATCH changes assignee or status in combination, or when a task already in doing is edited?",
+      "options": [
+        "Count only when the result is doing for the resulting assignee, excluding the task itself; reassigning a doing task to someone at 3 is rejected",
+        "Check only on status changing to doing; reassignment of doing tasks is not checked",
+        "Check on any PATCH of a doing task, including title edits, if the assignee is over the limit"
+      ],
+      "why": "Without this, reassigning doing tasks could bypass the limit, or unrelated edits to an over-limit person's task could be wrongly rejected."
+    }
+  ],
+  "applied": [],
+  "cost": 0.0088745
+}

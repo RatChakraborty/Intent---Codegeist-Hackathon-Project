@@ -1,0 +1,12 @@
+{
+  "issueKey": "TB-108",
+  "createdAt": "2026-12-19T06:06:04.844Z",
+  "spec": "# Comments on tasks (TB-108)\n\nDiscussion about tasks is happening in chat and getting lost. Let people comment on a task. Add `POST /tasks/{id}/comments` with a body like `{\"author\": \"ana\", \"text\": \"Blocked on review\"}` and `GET /tasks/{id}/comments` returning `{\"comments\": [...]}`. Each comment should record its author, text and when it was written.\n\n## Decisions\n- a1: Q: How are comments ordered and identified in the response? A: `GET /tasks/{id}/comments` lists the newest comment first. Nothing is decided about how comments are identified.\n",
+  "decisions": [
+    {
+      "id": "a1",
+      "text": "Q: How are comments ordered and identified in the response? A: `GET /tasks/{id}/comments` lists the newest comment first. Nothing is decided about how comments are identified.",
+      "source": "TB-108"
+    }
+  ]
+}

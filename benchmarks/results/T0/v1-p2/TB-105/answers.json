@@ -1,0 +1,23 @@
+[
+  {
+    "answer": "todo cannot go straight to done; it must pass through doing. A done task can only be reopened to todo; done to doing is rejected.",
+    "decisions": [
+      "TB-105.1",
+      "TB-105.2"
+    ],
+    "question": "Which status transitions are allowed?"
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "How should a PATCH that sets status to its current value (e.g. doing\u2192doing) be handled?"
+  },
+  {
+    "answer": "A rejected transition (todo to done, or done to doing) is rejected with 409 Conflict. No decision specifies the error message wording.",
+    "decisions": [
+      "TB-105.1",
+      "TB-105.2"
+    ],
+    "question": "What HTTP status and error message should a rejected transition return?"
+  }
+]

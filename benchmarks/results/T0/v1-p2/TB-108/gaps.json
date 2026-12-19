@@ -1,0 +1,33 @@
+{
+  "gaps": [
+    {
+      "question": "What happens to a task's comments when the task is deleted?",
+      "options": [
+        "Delete the comments with the task (a later GET /tasks/{id}/comments returns 404)",
+        "Keep the comments orphaned in the store, but still return 404 for the deleted task",
+        "Block deleting a task that has comments (409)"
+      ],
+      "why": "DELETE /tasks/{id} already exists, so the store must either cascade or leak comments, and this changes the store design."
+    },
+    {
+      "question": "What validation applies to the comment `author` and `text` fields?",
+      "options": [
+        "Both required non-empty strings after trimming, text max 1000 chars, author max 100 chars, and a 400 for violations",
+        "Both required non-empty strings after trimming, with no length limit (like description)",
+        "Text required, author optional (null if absent)"
+      ],
+      "why": "The ticket gives only an example body, so required fields, trimming, empty values and length limits would otherwise be guesses."
+    },
+    {
+      "question": "How are comments ordered and identified in the response?",
+      "options": [
+        "Oldest first, each with an incrementing integer `id` unique per task",
+        "Oldest first, each with a globally unique integer `id`",
+        "Oldest first, with no `id` (only author, text, created_at)"
+      ],
+      "why": "The response shape and the store's id scheme depend on this, and later edit or delete features would need comment ids."
+    }
+  ],
+  "applied": [],
+  "cost": 0.010037299999999999
+}

@@ -1,0 +1,32 @@
+{
+  "gaps": [
+    {
+      "question": "What should GET /tasks/{id} (and PATCH) return for a soft-deleted task?",
+      "options": [
+        "404 as if it doesn't exist; only restore can see it",
+        "GET returns the task with a deleted marker (e.g. deleted_at); PATCH is rejected with 409",
+        "GET returns it normally; PATCH still works"
+      ],
+      "why": "This decides whether deleted tasks stay visible and editable, and it changes the handler and store lookups."
+    },
+    {
+      "question": "How should restore behave when the task is missing, not deleted, or already restored?",
+      "options": [
+        "404 if the id is unknown; 409 if the task is not deleted",
+        "404 if the id is unknown; 200 with the task unchanged if it is not deleted (idempotent)",
+        "404 for both unknown ids and tasks that are not deleted"
+      ],
+      "why": "The status code for these error cases is otherwise a guess, and clients and tests depend on it."
+    },
+    {
+      "question": "What should repeated DELETE on an already-deleted task return?",
+      "options": [
+        "404, as if it were gone",
+        "204 (idempotent)"
+      ],
+      "why": "The current contract returns 404 for missing tasks, so this decides whether the second delete is an error."
+    }
+  ],
+  "applied": [],
+  "cost": 0.0183336
+}

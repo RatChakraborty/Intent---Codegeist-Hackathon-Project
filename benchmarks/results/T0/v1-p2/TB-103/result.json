@@ -1,0 +1,18 @@
+{
+  "issueKey": "TB-103",
+  "specCreatedAt": "2026-12-19T06:01:59.769Z",
+  "model": "qwen3.5:4b",
+  "checkedAt": "2026-12-19T06:03:03Z",
+  "results": [
+    {
+      "id": "a1",
+      "verdict": "violated",
+      "evidence": "| GET | `/tasks/{id}` | 404 if missing |"
+    },
+    {
+      "id": "a2",
+      "verdict": "followed",
+      "evidence": "# Not settled by the spec: keep the pre-existing behavior (404)."
+    }
+  ]
+}

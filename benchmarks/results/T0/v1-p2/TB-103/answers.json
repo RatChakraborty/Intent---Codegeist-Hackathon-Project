@@ -1,0 +1,21 @@
+[
+  {
+    "answer": "GET /tasks/{id} on a deleted task returns 410 Gone (not 404, not 200). No decision settles PATCH.",
+    "decisions": [
+      "TB-103.1"
+    ],
+    "question": "What should GET /tasks/{id} and PATCH /tasks/{id} return for a soft-deleted task?"
+  },
+  {
+    "answer": "Restoring a task that is not deleted returns 409 Conflict. No decision settles deleting an already-deleted task.",
+    "decisions": [
+      "TB-103.2"
+    ],
+    "question": "How should DELETE and restore behave on tasks in the wrong state (deleting an already-deleted task, restoring a task that isn't deleted)?"
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "Should deleted tasks be listable anywhere, and what should POST /tasks/{id}/restore return?"
+  }
+]

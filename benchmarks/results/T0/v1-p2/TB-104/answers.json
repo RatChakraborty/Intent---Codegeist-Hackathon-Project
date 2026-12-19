@@ -1,0 +1,21 @@
+[
+  {
+    "answer": "No. A task with status `done` is never overdue.",
+    "decisions": [
+      "TB-104.2"
+    ],
+    "question": "Should a task with status `done` ever be flagged overdue when its due date is in the past?"
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "Due is currently a free-form string that is not validated. How should non-date values (e.g. 'next week', '2027-13-45') be handled for `overdue`?"
+  },
+  {
+    "answer": "A task due today is not overdue. It becomes overdue the day after its due date, with dates compared in UTC.",
+    "decisions": [
+      "TB-104.1"
+    ],
+    "question": "What defines 'today' and is a task due today overdue?"
+  }
+]

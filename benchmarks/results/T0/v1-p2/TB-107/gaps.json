@@ -1,0 +1,33 @@
+{
+  "gaps": [
+    {
+      "question": "How should CSV cells beginning with =, +, -, or @ be handled, since task titles, descriptions and assignees are free text that ops will open in a spreadsheet?",
+      "options": [
+        "Prefix such cells with a single quote (or tab) to neutralize formulas",
+        "Export values exactly as stored (standard CSV quoting only)",
+        "Prefix only for title, description and assignee, and leave other fields untouched"
+      ],
+      "why": "Unescaped user-entered text can run as formulas in Excel or Sheets (CSV injection), but escaping changes the exported data."
+    },
+    {
+      "question": "Should the export accept the same status and assignee filters as GET /tasks?",
+      "options": [
+        "No, always export all tasks",
+        "Yes, support the same exact-match status and assignee query filters",
+        "Support the filters and reject unknown query params with 400"
+      ],
+      "why": "The ops team may want subsets, and this decides whether the handler reuses the list filtering logic."
+    },
+    {
+      "question": "Which columns should the CSV have, and in what order?",
+      "options": [
+        "All task fields: id,title,description,status,assignee,due,created_at,updated_at",
+        "Omit description and the timestamps: id,title,status,assignee,due",
+        "Same as all fields, but with null assignee and due as empty cells"
+      ],
+      "why": "The header row and column order are the file's contract and are hard to change once ops builds spreadsheets on them."
+    }
+  ],
+  "applied": [],
+  "cost": 0.010181599999999999
+}

@@ -1,0 +1,33 @@
+{
+  "gaps": [
+    {
+      "question": "What should happen when limit or offset is invalid (non-integer, negative, limit=0)?",
+      "options": [
+        "Return 400 with {\"error\": ...} for any invalid value, consistent with existing validation",
+        "Silently fall back to defaults (clamp negatives, ignore non-numeric)",
+        "400 for non-integer/negative, but allow limit=0 to return an empty list"
+      ],
+      "why": "Clients and tests depend on whether bad input errors or is silently corrected."
+    },
+    {
+      "question": "What are the default and maximum values for limit when the parameter is omitted or very large?",
+      "options": [
+        "No default (omitted limit returns all, as today), no maximum",
+        "Default 50, maximum 200 (larger values clamped)",
+        "Default 50, maximum 200 (larger values rejected with 400)"
+      ],
+      "why": "Omitted limit decides whether existing clients still get everything or are silently truncated, and a cap bounds response size."
+    },
+    {
+      "question": "How should clients know the total count or whether more pages exist, given the response shape must stay {\"tasks\": [...]}?",
+      "options": [
+        "Nothing extra; client infers from page size",
+        "Add an X-Total-Count header (body unchanged)",
+        "Add a top-level \"total\" key alongside \"tasks\""
+      ],
+      "why": "The board UI needs to know when to stop paging, and adding body keys may affect strict clients."
+    }
+  ],
+  "applied": [],
+  "cost": 0.019701999999999997
+}

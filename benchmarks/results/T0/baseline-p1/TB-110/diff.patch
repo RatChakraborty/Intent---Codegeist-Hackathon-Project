@@ -1,0 +1,50 @@
+diff --git a/taskboard/app.py b/taskboard/app.py
+index 4921142..69c0bd6 100644
+--- a/taskboard/app.py
++++ b/taskboard/app.py
+@@ -12,7 +12,8 @@ from urllib.parse import parse_qs, urlsplit
+ from .store import TaskStore
+ 
+ STATUSES = ("todo", "doing", "done")
+-EDITABLE = ("title", "description", "status", "assignee", "due")
++WIP_LIMIT = 3  # max tasks per assignee in "doing"
++EDITABLE =("title", "description", "status", "assignee", "due")
+ 
+ 
+ class Response:
+@@ -80,6 +81,19 @@ class App:
+             raise ApiError(404, "task not found")
+         return task
+ 
++    def check_wip_limit(self, task, exclude_id=None):
++        """Reject a task in `doing` if its assignee already has WIP_LIMIT others."""
++        if task["status"] != "doing" or task["assignee"] is None:
++            return
++        others = sum(
++            1
++            for t in self.store.all()
++            if t["id"] != exclude_id and t["status"] == "doing" and t["assignee"] == task["assignee"]
++        )
++        if others >= WIP_LIMIT:
++            raise ApiError(409, "work in progress limit reached: %s already has %d tasks in doing"
++                           % (task["assignee"], WIP_LIMIT))
++
+     # ---- handlers -------------------------------------------------------
+ 
+     def health(self, query, body):
+@@ -99,6 +113,7 @@ class App:
+             raise ApiError(400, "title is required")
+         task = {"title": "", "description": "", "status": "todo", "assignee": None, "due": None}
+         apply_fields(task, data)
++        self.check_wip_limit(task)
+         task["created_at"] = task["updated_at"] = self.now_iso()
+         return json_response(201, self.store.add(task))
+ 
+@@ -110,6 +125,7 @@ class App:
+         data = parse_object(body)
+         candidate = dict(task)
+         apply_fields(candidate, data)
++        self.check_wip_limit(candidate, exclude_id=task["id"])
+         candidate["updated_at"] = self.now_iso()
+         task.update(candidate)
+         return json_response(200, task)

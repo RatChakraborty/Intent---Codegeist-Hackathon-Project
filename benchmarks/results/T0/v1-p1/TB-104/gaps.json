@@ -1,0 +1,32 @@
+{
+  "gaps": [
+    {
+      "question": "How should `overdue` be computed for tasks whose status is `done`?",
+      "options": [
+        "Always false when status is done, regardless of due date",
+        "Based only on due date vs today, ignoring status",
+        "Only false for done tasks if they were completed on time (not tracked, so not feasible)"
+      ],
+      "why": "Managers want to see which tasks are late, and a finished task past its due date would otherwise be flagged forever."
+    },
+    {
+      "question": "Is a task due today overdue?",
+      "options": [
+        "No: overdue only when due is strictly before today",
+        "Yes: overdue once due date is today or earlier"
+      ],
+      "why": "This is an off-by-one boundary that changes the result for every task due on the current day."
+    },
+    {
+      "question": "Which date counts as 'today' for the comparison?",
+      "options": [
+        "UTC date from the injected clock (self.clock)",
+        "A configurable timezone offset or fixed local timezone",
+        "Server local date"
+      ],
+      "why": "The clock is UTC, and a different timezone changes which tasks are flagged near midnight."
+    }
+  ],
+  "applied": [],
+  "cost": 0.0175476
+}

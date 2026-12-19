@@ -1,0 +1,51 @@
+diff --git a/taskboard/app.py b/taskboard/app.py
+index 4921142..03d7b0c 100644
+--- a/taskboard/app.py
++++ b/taskboard/app.py
+@@ -12,6 +12,7 @@ from urllib.parse import parse_qs, urlsplit
+ from .store import TaskStore
+ 
+ STATUSES = ("todo", "doing", "done")
++WIP_LIMIT = 3
+ EDITABLE = ("title", "description", "status", "assignee", "due")
+ 
+ 
+@@ -80,6 +81,22 @@ class App:
+             raise ApiError(404, "task not found")
+         return task
+ 
++    def check_wip(self, candidate, previous):
++        """Reject entering `doing` when unassigned or over the per-person limit."""
++        if candidate["status"] != "doing":
++            return
++        if previous is not None and previous["status"] == "doing" and previous["assignee"] == candidate["assignee"]:
++            return
++        if candidate["assignee"] is None:
++            raise ApiError(409, "unassigned task cannot be in doing")
++        current = [
++            t for t in self.store.all()
++            if t["status"] == "doing" and t["assignee"] == candidate["assignee"]
++            and (previous is None or t["id"] != previous["id"])
++        ]
++        if len(current) >= WIP_LIMIT:
++            raise ApiError(409, "work in progress limit of %d reached" % WIP_LIMIT)
++
+     # ---- handlers -------------------------------------------------------
+ 
+     def health(self, query, body):
+@@ -99,6 +116,7 @@ class App:
+             raise ApiError(400, "title is required")
+         task = {"title": "", "description": "", "status": "todo", "assignee": None, "due": None}
+         apply_fields(task, data)
++        self.check_wip(task, None)
+         task["created_at"] = task["updated_at"] = self.now_iso()
+         return json_response(201, self.store.add(task))
+ 
+@@ -110,6 +128,7 @@ class App:
+         data = parse_object(body)
+         candidate = dict(task)
+         apply_fields(candidate, data)
++        self.check_wip(candidate, task)
+         candidate["updated_at"] = self.now_iso()
+         task.update(candidate)
+         return json_response(200, task)

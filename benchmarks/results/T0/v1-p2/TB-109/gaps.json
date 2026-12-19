@@ -1,0 +1,33 @@
+{
+  "gaps": [
+    {
+      "question": "Which formats count as a valid `due` value?",
+      "options": [
+        "Date only, ISO 8601 `YYYY-MM-DD`",
+        "Date only or full ISO 8601 datetime (with optional time and timezone)",
+        "Either of those, plus a stricter rule that the date must be a real calendar date (no 2027-02-30)"
+      ],
+      "why": "The accepted format decides the parser, and existing string due values and reporting depend on it."
+    },
+    {
+      "question": "Should past due dates be rejected, given the fixed clock of 2027-03-10?",
+      "options": [
+        "Accept any valid date, past or future",
+        "Reject dates before today on POST and PATCH",
+        "Reject past dates only when `due` is being changed, not on unrelated PATCHes"
+      ],
+      "why": "A past-date check changes the validation logic and means reading the injectable clock."
+    },
+    {
+      "question": "What should happen to existing tasks that already hold invalid `due` strings like \"asap\"?",
+      "options": [
+        "Leave them stored as is, and validate only new writes",
+        "Reject any PATCH to such a task unless it also fixes `due`",
+        "Add a migration or cleanup that nulls invalid values at startup"
+      ],
+      "why": "Existing bad data can make unrelated PATCHes fail or leave reporting broken, and the store is in-memory only."
+    }
+  ],
+  "applied": [],
+  "cost": 0.0081343
+}

@@ -1,0 +1,18 @@
+{
+  "issueKey": "TB-105",
+  "specCreatedAt": "2026-12-19T05:57:19.944Z",
+  "model": "qwen3.5:4b",
+  "checkedAt": "2026-12-19T05:57:40Z",
+  "results": [
+    {
+      "id": "a1",
+      "verdict": "followed",
+      "evidence": "if new != old and new not in TRANSITIONS[old]:"
+    },
+    {
+      "id": "a2",
+      "verdict": "followed",
+      "evidence": "if new != old and new not in TRANSITIONS[old]:"
+    }
+  ]
+}

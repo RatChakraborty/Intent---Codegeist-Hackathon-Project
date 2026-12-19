@@ -1,0 +1,33 @@
+{
+  "gaps": [
+    {
+      "question": "Which status transitions are allowed?",
+      "options": [
+        "Strict linear flow: todo→doing→done only, no going back",
+        "Forward plus reopen: todo→doing, doing→done, doing→todo, done→doing (no todo↔done skipping)",
+        "Any move except todo→done (must pass through doing); done can reopen to doing or todo"
+      ],
+      "why": "This is the core rule, and the code needs an exact transition table to accept or reject each move."
+    },
+    {
+      "question": "How should a PATCH that sets status to its current value (e.g. doing→doing) be handled?",
+      "options": [
+        "Accept as a no-op and still refresh updated_at",
+        "Accept as a no-op without changing status",
+        "Reject as an invalid transition"
+      ],
+      "why": "Clients often send the full object back, so this decides whether those PATCHes fail or succeed."
+    },
+    {
+      "question": "What HTTP status and error message should a rejected transition return?",
+      "options": [
+        "400 with {\"error\": \"invalid status transition: doing -> todo\"}",
+        "409 Conflict with the same message style naming the from and to statuses and the allowed next statuses",
+        "422 with a generic message"
+      ],
+      "why": "Clients and tests depend on the status code and message, and the current API uses only 400 and 404."
+    }
+  ],
+  "applied": [],
+  "cost": 0.0075444
+}

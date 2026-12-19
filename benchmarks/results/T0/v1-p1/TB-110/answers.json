@@ -1,0 +1,21 @@
+[
+  {
+    "answer": "An unassigned task cannot move into `doing`; the request is rejected with 409 Conflict.",
+    "decisions": [
+      "TB-110.2"
+    ],
+    "question": "Which tasks count toward a person's limit when assignee is null (unassigned)?"
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "What happens when a PATCH changes the assignee of a task that is already in `doing`, or changes both assignee and status, and the new assignee already has 3 in doing?"
+  },
+  {
+    "answer": "Exceeding the limit is rejected with 409 Conflict. No specific message text is decided.",
+    "decisions": [
+      "TB-110.1"
+    ],
+    "question": "What HTTP status and message should be returned when the limit is exceeded?"
+  }
+]

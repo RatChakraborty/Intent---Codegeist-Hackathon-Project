@@ -263,6 +263,20 @@ Each lesson with its category, the reason, whether it was uploaded to Jira, and 
 
 Models and versions (Asker, Monitor, Checker), Ollama status, checker mode, monitor timeout and fail-closed setting, `base` commit and current `HEAD`, the time span of the build and total model seconds, and a plain-English paragraph on what each part of Intent does (the four steps from `ADDENDUM-2.md` section 1). This is where a judge learns how to read the page.
 
+## A.4.10 Project context tab (D8)
+
+A tab where the developer reads and sets the project's context (the code summary Find gaps uses), without opening Jira.
+
+- **Show:** the current context comes from `intent-trace.context` (A.2.6), with its date and who wrote it. If it is null, say "No project context saved for this project yet."
+- **Draft:** a "Draft from this repository" button fills the text box with a starting summary built locally from the repository:
+  - the README's first section and any "API", "Endpoints" or "Layout" sections;
+  - the top-level folders;
+  - the test command, if one is obvious.
+
+  Keep the draft under 8000 characters. The developer edits it before saving. Never send anything without a click.
+- **Save:** POST through the server to the Intent web trigger (A.10). The browser never sees the URL or the token. After saving, re-read `intent-trace` on the next poll and show "Saved. Find gaps uses it from the next run."
+- **Remove:** saving empty text removes the context. Ask for confirmation first.
+
 ## A.5 Metrics (exact definitions)
 
 Put these in `dashboard/metrics.py` as pure functions with unit tests.
@@ -297,6 +311,27 @@ Over all `allow` rows for file tools in this issue: collect the normalized added
 ### A.5.5 Edge cases
 
 No spec: show only the Monitor and the code, with "No Intent spec in this repository: build one in the Intent panel in Jira." No monitor rows: "The Monitor has not seen any tool calls yet." No `base`: use the diff against `HEAD`, and say so. Not a git repository: show the files' data and "Not a git repository: the code view is off."
+
+## A.10 Writing project context (product contract, live on development since 3.2.0)
+
+The dashboard server may send one kind of write to Jira: project context, through the same web trigger and token that `check.py` uses. Read `url` and `token` from `.intent/config.json` **only inside the server**, and never return them to the page.
+
+```
+POST <config.url>
+x-intent-token: <config.token>
+Content-Type: application/json
+
+{"kind": "context", "issueKey": "DEMO-1", "text": "<at most 8000 characters; empty removes the context>"}
+```
+
+| Status | Meaning |
+|---|---|
+| 200 `{"ok":true}` | Saved (or removed). It applies to the issue's project. The rules page shows it as written by "Intent dashboard". |
+| 400 | Bad body, or text over 8000 characters |
+| 401 | Wrong or missing token |
+| 404 | The issue has no Intent spec. Only an issue with a spec can set its project's context, so a token cannot write to unrelated projects. |
+
+Add `POST /api/context` to the server API (A.3), with `{text}` in the body and the token header check, plus a test that the response never contains the web trigger URL or token.
 
 ## A.6 Files
 
@@ -343,6 +378,7 @@ dashboard/
 | D5 | Jira source: ticket, `intent-trace` (context, questions with Recommended, answers, feedback) |
 | D6 | Live updates while Claude Code works (polling with ETag), "Building…" status, warnings |
 | D7 | Visual polish for the video at 1280×720; README with screenshots |
+| D8 | Project context tab (A.4.10) using the A.10 write. Stretch: only after D1–D7 |
 
 ---
 
@@ -477,5 +513,6 @@ So that you are not blocked:
 2. **Done 2026-12-19 on development:** the `intent-trace` issue property (A.2.6). It needs a new Jira permission (`write:jira-work`), so the app was upgraded on the site; production gets it at the Dec 21 freeze.
 3. The functions listed in A.2.4 keep their signatures.
 4. On Dec 21 the project owner merges `dashboard/` into `main` if D1–D5 pass the real-run check.
+5. **Done 2026-12-19 on development (3.2.0):** setting project context through the web trigger (A.10). Checked live: 200 on DEMO-1, 404 for an issue without a spec, 401 with a wrong token, 400 without text.
 
 Questions or changes to these contracts go in your `REQUESTS.md` and to the project owner.

@@ -97,3 +97,26 @@ Small gaps in SPEC.md and ADDENDUM.md, and the option chosen.
     - It needs the `write:jira-work` scope, which makes a major version (3.0.0). Development was upgraded with `--confirm-scopes` and is still eligible for Runs on Atlassian. Production needs the same upgrade at the freeze.
     - `spec.decisions` (added in 3.1.0) holds the numbered decisions exactly as stored, so the spec can be checked against the one in a repository.
     - The property is kept under Jira's 32 KB limit: the context is cut to 2000 characters, and then cut further if needed.
+
+37. **Rules page redesign (2026-12-19), after the project owner's review.** The old page had these problems:
+    - A duplicate "Intent rules" heading.
+    - "Proposed by a teammate" on rules the viewer had loaded themselves.
+    - "Last changed by a person (unknown) on Invalid Date" when there was no context.
+    - One long list mixing every status.
+    - Feedback text that read like an error.
+
+    The page now has:
+    - **Tabs:** To review, Approved, Turned off, and Project context, each with a count.
+    - **A table per tab:** Rule, Source, Proposed by, and actions.
+    - **Source labels:** Security baseline, Monitor (with the blocked category and issue), Agent, Person.
+    - **Real names:** people are shown with UI Kit's `User` component (name and avatar) instead of "you" or "a teammate".
+    - **Empty states** that say what fills each tab.
+    - **Clearer buttons:** Approve, Edit, and Dismiss for proposed rules; Turn off and Turn on for the others.
+    - **Feedback as messages:** baseline loading reports a success or information message.
+    - **Project context tab:**
+      - The context counts only when it has text, so an empty or unexpected value shows "No project context yet" with guidance.
+      - Dates are formatted, and an invalid date is never shown.
+      - Save works only when something changed.
+      - Removing the context is its own button.
+    - Status values in storage are unchanged; only the wording is.
+38. **Project context from the dashboard (2026-12-19).** The web trigger accepts `{"kind":"context","issueKey","text"}`, under the same rules as lessons: the token, plus an issue with a spec, which limits the write to that issue's project. Empty text removes the context. It is saved as written by a person with `updatedBy` `intent-dashboard`, and the rules page shows "Intent dashboard". This lets the local dashboard set context without opening Jira, which the project owner asked for. It keeps the static web trigger, so the app stays eligible for Runs on Atlassian. Checked live on development: 200, 404, 401 and 400. The DEMO project now holds a context describing the Taskboard demo service.

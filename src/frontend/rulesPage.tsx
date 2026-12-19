@@ -2,25 +2,28 @@ import React, { useEffect, useState } from 'react';
 import ForgeReconciler, {
   Box,
   Button,
-  Heading,
+  DynamicTable,
+  EmptyState,
   Inline,
   Lozenge,
   SectionMessage,
   Spinner,
   Stack,
+  Tab,
+  TabList,
+  TabPanel,
+  Tabs,
   Text,
   TextArea,
-  useProductContext,
+  User,
 } from '@forge/react';
 import { invoke } from '@forge/bridge';
 import type { ProjectContext, Rule } from '../core/types';
 
 const MAX_CONTEXT = 8000;
-const STATUSES: { status: Rule['status']; title: string }[] = [
-  { status: 'proposed', title: 'Proposed' },
-  { status: 'approved', title: 'Approved' },
-  { status: 'disabled', title: 'Disabled' },
-];
+const MAX_RULE = 300;
+
+type Change = { id: string; action: 'approve' | 'disable' | 'edit'; text?: string };
 
 async function call<T>(name: string, payload?: Record<string, unknown>): Promise<T> {
   let r: any;
@@ -33,13 +36,119 @@ async function call<T>(name: string, payload?: Record<string, unknown>): Promise
   return r as T;
 }
 
-const who = (id: string | undefined, me: string | undefined) =>
-  !id ? 'unknown' : id === me ? 'you' : id === 'agent' ? 'an agent'
-    : id === 'intent-monitor' ? 'the Intent monitor' : 'a teammate';
+/** "19 Dec 2026, 09:23", or "" when the value is not a date. */
+function when(iso: string | undefined): string {
+  const d = iso ? new Date(iso) : null;
+  if (!d || Number.isNaN(d.getTime())) return '';
+  return d.toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+}
 
-const SOURCE_LABEL: Record<string, string> = { monitor: 'monitor', baseline: 'security baseline', agent: 'agent', person: 'person' };
+const isAccount = (id: string | undefined): id is string =>
+  !!id && id !== 'agent' && id !== 'intent-monitor' && id !== 'intent-dashboard';
 
-const ContextSection = ({ me }: { me?: string }) => {
+/** Where a rule came from, as a short label. */
+const Source = ({ rule }: { rule: Rule }) => {
+  if (rule.source === 'baseline') return <Lozenge appearance="new">Security baseline</Lozenge>;
+  if (rule.source === 'monitor' || rule.owner === 'intent-monitor') {
+    return (
+      <Stack space="space.050">
+        <Lozenge appearance="removed">Monitor</Lozenge>
+        <Text size="small">{rule.category ? `Blocked a ${rule.category} change on ${rule.sourceIssue}` : `On ${rule.sourceIssue}`}</Text>
+      </Stack>
+    );
+  }
+  if (rule.source === 'agent' || rule.owner === 'agent') {
+    return (
+      <Stack space="space.050">
+        <Lozenge appearance="moved">Agent</Lozenge>
+        <Text size="small">On {rule.sourceIssue}</Text>
+      </Stack>
+    );
+  }
+  return (
+    <Stack space="space.050">
+      <Lozenge appearance="inprogress">Person</Lozenge>
+      <Text size="small">On {rule.sourceIssue}</Text>
+    </Stack>
+  );
+};
+
+const Person = ({ id }: { id: string | undefined }) =>
+  isAccount(id) ? <User accountId={id} /> : <Text>{id === 'agent' ? 'An agent' : id === 'intent-monitor' ? 'Intent monitor' : id === 'intent-dashboard' ? 'Intent dashboard' : 'Unknown'}</Text>;
+
+const RuleText = ({ rule, editing, draft, setDraft, busy }: {
+  rule: Rule; editing: boolean; draft: string; setDraft: (t: string) => void; busy: boolean;
+}) =>
+  editing ? (
+    <Stack space="space.050">
+      <TextArea name={`rule-${rule.id}`} value={draft} isDisabled={busy} isInvalid={draft.trim().length > MAX_RULE}
+        onChange={(e: any) => setDraft(e?.target?.value ?? '')} />
+      <Text size="small">{draft.trim().length} / {MAX_RULE} characters. Saving an edit sends the rule back for review.</Text>
+    </Stack>
+  ) : (
+    <Stack space="space.050">
+      <Text>{rule.text}</Text>
+      {rule.scope === 'personal' ? <Lozenge>Only for its author</Lozenge> : null}
+    </Stack>
+  );
+
+const RulesTable = ({ rules, busy, onChange, empty }: {
+  rules: Rule[]; busy: boolean; onChange: (c: Change) => Promise<boolean>; empty: { header: string; description: string };
+}) => {
+  const [editing, setEditing] = useState<string | null>(null);
+  const [draft, setDraft] = useState('');
+
+  if (rules.length === 0) return <EmptyState header={empty.header} description={empty.description} width="wide" />;
+
+  const head = {
+    cells: [
+      { key: 'rule', content: 'Rule', width: 46 },
+      { key: 'source', content: 'Source', width: 18 },
+      { key: 'by', content: 'Proposed by', width: 14 },
+      { key: 'actions', content: '', width: 22 },
+    ],
+  };
+
+  const rows = rules.map((rule) => {
+    const isEditing = editing === rule.id;
+    const actions = isEditing ? (
+      <Inline space="space.100">
+        <Button appearance="primary" isDisabled={busy || draft.trim() === '' || draft.trim().length > MAX_RULE}
+          onClick={async () => { if (await onChange({ id: rule.id, action: 'edit', text: draft })) setEditing(null); }}>
+          Save
+        </Button>
+        <Button appearance="subtle" isDisabled={busy} onClick={() => setEditing(null)}>Cancel</Button>
+      </Inline>
+    ) : (
+      <Inline space="space.100" shouldWrap>
+        {rule.status !== 'approved' ? (
+          <Button appearance="primary" isDisabled={busy} onClick={() => onChange({ id: rule.id, action: 'approve' })}>
+            {rule.status === 'disabled' ? 'Turn on' : 'Approve'}
+          </Button>
+        ) : null}
+        <Button isDisabled={busy} onClick={() => { setDraft(rule.text); setEditing(rule.id); }}>Edit</Button>
+        {rule.status !== 'disabled' ? (
+          <Button appearance="subtle" isDisabled={busy} onClick={() => onChange({ id: rule.id, action: 'disable' })}>
+            {rule.status === 'proposed' ? 'Dismiss' : 'Turn off'}
+          </Button>
+        ) : null}
+      </Inline>
+    );
+    return {
+      key: rule.id,
+      cells: [
+        { key: 'rule', content: <RuleText rule={rule} editing={isEditing} draft={draft} setDraft={setDraft} busy={busy} /> },
+        { key: 'source', content: <Source rule={rule} /> },
+        { key: 'by', content: <Stack space="space.050"><Person id={rule.owner} /><Text size="small">{when(rule.createdAt)}</Text></Stack> },
+        { key: 'actions', content: actions },
+      ],
+    };
+  });
+
+  return <DynamicTable head={head} rows={rows} rowsPerPage={20} label="Rules" />;
+};
+
+const ContextTab = () => {
   const [context, setContext] = useState<ProjectContext | null>(null);
   const [text, setText] = useState('');
   const [loading, setLoading] = useState(true);
@@ -47,25 +156,27 @@ const ContextSection = ({ me }: { me?: string }) => {
   const [error, setError] = useState('');
   const [saved, setSaved] = useState('');
 
+  const valid = (c: any): ProjectContext | null => (c && typeof c.text === 'string' && c.text !== '' ? c : null);
+
   useEffect(() => {
     call<ProjectContext | null>('getContext')
       .then((c) => {
-        setContext(c);
-        setText(c?.text ?? '');
+        setContext(valid(c));
+        setText(valid(c)?.text ?? '');
       })
       .catch((e) => setError(e.message))
       .finally(() => setLoading(false));
   }, []);
 
-  const save = async () => {
+  const save = async (value: string) => {
     setBusy(true);
     setError('');
     setSaved('');
     try {
-      const c = await call<ProjectContext | null>('setContext', { text });
+      const c = valid(await call<ProjectContext | null>('setContext', { text: value }));
       setContext(c);
       setText(c?.text ?? '');
-      setSaved(c ? 'Project context saved.' : 'Project context removed.');
+      setSaved(c ? 'Project context saved. Find gaps uses it from now on.' : 'Project context removed.');
     } catch (e: any) {
       setError(e.message);
     } finally {
@@ -73,146 +184,60 @@ const ContextSection = ({ me }: { me?: string }) => {
     }
   };
 
-  return (
-    <Stack space="space.100">
-      <Heading size="medium">Project context</Heading>
-      <Text>
-        A short plain-text summary of this project's code: stack, main endpoints, data models, existing limits and
-        conventions. Intent uses it to avoid asking about things the code already settles. Claude Code can write it with
-        the save-context tool, or you can write it here. Saving an empty box removes it.
-      </Text>
-      {loading ? (
-        <Spinner label="Loading project context" />
-      ) : (
-        <Stack space="space.100">
-          <Text size="small">
-            {context
-              ? `Last changed by ${context.source === 'agent' ? 'an agent' : 'a person'} (${who(context.updatedBy, me)}) on ${new Date(context.updatedAt).toLocaleString()}.`
-              : 'No project context yet.'}
-          </Text>
-          <TextArea
-            name="project-context"
-            minimumRows={8}
-            isDisabled={busy}
-            isInvalid={text.trim().length > MAX_CONTEXT}
-            value={text}
-            onChange={(e: any) => setText(e?.target?.value ?? '')}
-          />
-          <Inline space="space.100" alignBlock="center">
-            <Button appearance="primary" onClick={save} isDisabled={busy || text.trim().length > MAX_CONTEXT}>
-              Save
-            </Button>
-            <Text size="small">
-              {text.trim().length} / {MAX_CONTEXT} characters
-            </Text>
-            {busy ? <Spinner size="small" label="Saving" /> : null}
-          </Inline>
-        </Stack>
-      )}
-      {saved ? (
-        <SectionMessage appearance="success">
-          <Text>{saved}</Text>
-        </SectionMessage>
-      ) : null}
-      {error ? (
-        <SectionMessage appearance="error">
-          <Text>{error}</Text>
-        </SectionMessage>
-      ) : null}
-    </Stack>
-  );
-};
-
-const RuleItem = ({
-  rule,
-  me,
-  busy,
-  onChange,
-}: {
-  rule: Rule;
-  me?: string;
-  busy: boolean;
-  onChange: (change: { id: string; action: 'approve' | 'disable' | 'edit'; text?: string }) => Promise<boolean>;
-}) => {
-  const [editing, setEditing] = useState(false);
-  const [text, setText] = useState(rule.text);
+  const length = text.trim().length;
+  const changed = text.trim() !== (context?.text ?? '').trim();
 
   return (
-    <Box padding="space.100">
-      <Stack space="space.050">
-        {editing ? (
-          <TextArea name={`rule-${rule.id}`} value={text} isDisabled={busy} onChange={(e: any) => setText(e?.target?.value ?? '')} />
-        ) : (
-          <Text>{rule.text}</Text>
+    <Box paddingBlock="space.200">
+      <Stack space="space.200">
+        <Text>
+          A short summary of this project's code: stack, main endpoints, data models, existing limits and conventions.
+          Find gaps reads it so it does not ask about things the code already settles. Claude Code can write it with the
+          save-context tool, or you can write it here.
+        </Text>
+        {loading ? <Spinner label="Loading project context" /> : (
+          <Stack space="space.100">
+            {context ? (
+              <Inline space="space.100" alignBlock="center" shouldWrap>
+                <Lozenge appearance={context.source === 'agent' ? 'moved' : 'inprogress'}>
+                  {context.source === 'agent' ? 'Written by an agent' : 'Written by a person'}
+                </Lozenge>
+                <Text size="small">Last updated {when(context.updatedAt)} by</Text>
+                <Person id={context.updatedBy} />
+              </Inline>
+            ) : (
+              <SectionMessage appearance="information" title="No project context yet">
+                <Text>Without it, Find gaps may ask about things your code already settles. Paste a summary below, or ask Claude Code to run save-context.</Text>
+              </SectionMessage>
+            )}
+            <TextArea name="project-context" minimumRows={10} isDisabled={busy} isInvalid={length > MAX_CONTEXT}
+              placeholder="Example: Python 3.12 service, Flask. Tasks API at /tasks (CRUD, JSON). Store is in memory. All times are UTC. Errors return {error}."
+              value={text} onChange={(e: any) => setText(e?.target?.value ?? '')} />
+            <Inline space="space.100" alignBlock="center" shouldWrap>
+              <Button appearance="primary" onClick={() => save(text)} isDisabled={busy || !changed || length === 0 || length > MAX_CONTEXT}>
+                Save context
+              </Button>
+              {context ? (
+                <Button appearance="subtle" isDisabled={busy} onClick={() => save('')}>Remove context</Button>
+              ) : null}
+              <Text size="small">{length.toLocaleString()} / {MAX_CONTEXT.toLocaleString()} characters</Text>
+              {busy ? <Spinner size="small" label="Saving" /> : null}
+            </Inline>
+          </Stack>
         )}
-        <Inline space="space.100" alignBlock="center" shouldWrap>
-          <Lozenge appearance={rule.scope === 'project' ? 'inprogress' : 'new'}>{rule.scope}</Lozenge>
-          {rule.source === 'monitor' || rule.source === 'baseline' ? (
-            <Lozenge appearance="removed">{SOURCE_LABEL[rule.source]}</Lozenge>
-          ) : null}
-          <Text size="small">
-            {rule.source === 'baseline' ? 'From the security baseline' : `From ${rule.sourceIssue}`}, proposed by{' '}
-            {who(rule.owner, me)}
-            {rule.source === 'monitor' && rule.category ? ` after it blocked a ${rule.category} change` : ''}.
-            {rule.reviewedBy
-              ? ` ${rule.status === 'approved' ? 'Approved' : 'Disabled'} by ${who(rule.reviewedBy, me)}${
-                  rule.reviewedBy === rule.owner ? ', who is also its author' : ''
-                }.`
-              : ' Not reviewed yet.'}
-          </Text>
-        </Inline>
-        <Inline space="space.100">
-          {editing ? (
-            <>
-              <Button
-                appearance="primary"
-                isDisabled={busy || text.trim() === '' || text.trim().length > 300}
-                onClick={async () => {
-                  if (await onChange({ id: rule.id, action: 'edit', text })) setEditing(false);
-                }}
-              >
-                Save
-              </Button>
-              <Button
-                isDisabled={busy}
-                onClick={() => {
-                  setText(rule.text);
-                  setEditing(false);
-                }}
-              >
-                Cancel
-              </Button>
-            </>
-          ) : (
-            <>
-              {rule.status !== 'approved' ? (
-                <Button appearance="primary" isDisabled={busy} onClick={() => onChange({ id: rule.id, action: 'approve' })}>
-                  Approve
-                </Button>
-              ) : null}
-              <Button isDisabled={busy} onClick={() => setEditing(true)}>
-                Edit
-              </Button>
-              {rule.status !== 'disabled' ? (
-                <Button appearance="subtle" isDisabled={busy} onClick={() => onChange({ id: rule.id, action: 'disable' })}>
-                  Disable
-                </Button>
-              ) : null}
-            </>
-          )}
-        </Inline>
+        {saved ? <SectionMessage appearance="success"><Text>{saved}</Text></SectionMessage> : null}
+        {error ? <SectionMessage appearance="error"><Text>{error}</Text></SectionMessage> : null}
       </Stack>
     </Box>
   );
 };
 
 const App = () => {
-  const product = useProductContext();
-  const me = product?.accountId;
   const [rules, setRules] = useState<Rule[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [note, setNote] = useState<{ appearance: 'success' | 'information'; text: string } | null>(null);
 
   useEffect(() => {
     call<Rule[]>('listRules')
@@ -221,20 +246,16 @@ const App = () => {
       .finally(() => setLoading(false));
   }, []);
 
-  const [baselineNote, setBaselineNote] = useState('');
-
   const loadBaseline = async () => {
     setBusy(true);
     setError('');
-    setBaselineNote('');
+    setNote(null);
     try {
       const r = await call<{ added: number; rules: Rule[] }>('loadBaseline');
       setRules(r.rules);
-      setBaselineNote(
-        r.added > 0
-          ? `Added ${r.added} security rules as proposed. Review and approve them below.`
-          : 'Every baseline rule is already in this project.',
-      );
+      setNote(r.added > 0
+        ? { appearance: 'success', text: `Added ${r.added} security rules to review. Approve the ones your team wants.` }
+        : { appearance: 'information', text: 'All security baseline rules are already in this project.' });
     } catch (e: any) {
       setError(e.message);
     } finally {
@@ -242,7 +263,7 @@ const App = () => {
     }
   };
 
-  const change = async (c: { id: string; action: 'approve' | 'disable' | 'edit'; text?: string }) => {
+  const change = async (c: Change) => {
     setBusy(true);
     setError('');
     try {
@@ -257,46 +278,57 @@ const App = () => {
     }
   };
 
+  const newest = (a: Rule, b: Rule) => b.createdAt.localeCompare(a.createdAt);
+  const proposed = rules.filter((r) => r.status === 'proposed').sort(newest);
+  const approved = rules.filter((r) => r.status === 'approved').sort(newest);
+  const disabled = rules.filter((r) => r.status === 'disabled').sort(newest);
+
   return (
-    <Stack space="space.300">
-      <Stack space="space.100">
-        <Heading size="large">Intent rules</Heading>
-        <Text>
-          Approved rules are added to the specs of later tickets in this project. Editing a rule sends it back to
-          proposed. Agents can propose rules but never approve, edit or disable them.
-        </Text>
-        {error ? (
-          <SectionMessage appearance="error">
-            <Text>{error}</Text>
-          </SectionMessage>
-        ) : null}
-        {loading ? <Spinner label="Loading rules" /> : null}
-        <Inline space="space.100" alignBlock="center">
-          <Button isDisabled={busy || loading} onClick={loadBaseline}>
-            Load security baseline
-          </Button>
-          <Text size="small">Adds about a dozen common security rules as proposed. Approve the ones your team wants.</Text>
-        </Inline>
-        {baselineNote ? <Text size="small">{baselineNote}</Text> : null}
-        {!loading && rules.length === 0 && !error ? (
-          <Text>No rules yet. Propose one from the Intent panel on an issue.</Text>
-        ) : null}
-        {STATUSES.map(({ status, title }) => {
-          const group = rules.filter((r) => r.status === status).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-          if (group.length === 0) return null;
-          return (
-            <Stack key={status} space="space.050">
-              <Heading size="small">
-                {title} ({group.length})
-              </Heading>
-              {group.map((r) => (
-                <RuleItem key={`${r.id}-${r.status}-${r.text}`} rule={r} me={me} busy={busy} onChange={change} />
-              ))}
-            </Stack>
-          );
-        })}
-      </Stack>
-      <ContextSection me={me} />
+    <Stack space="space.200">
+      <Text>
+        Approved rules go into the spec of every later ticket in this project. People approve rules; agents and the Intent
+        monitor can only propose them. Editing a rule sends it back for review.
+      </Text>
+      {error ? <SectionMessage appearance="error"><Text>{error}</Text></SectionMessage> : null}
+      {loading ? <Spinner label="Loading rules" /> : (
+        <Tabs id="intent-rules-tabs">
+          <TabList>
+            <Tab>{`To review (${proposed.length})`}</Tab>
+            <Tab>{`Approved (${approved.length})`}</Tab>
+            <Tab>{`Turned off (${disabled.length})`}</Tab>
+            <Tab>Project context</Tab>
+          </TabList>
+          <TabPanel>
+            <Box paddingBlock="space.200">
+              <Stack space="space.200">
+                <Inline space="space.200" alignBlock="center" spread="space-between" shouldWrap>
+                  <Text>Rules proposed from issues, by agents, by the Intent monitor or from the security baseline.</Text>
+                  <Button isDisabled={busy} onClick={loadBaseline}>Load security baseline</Button>
+                </Inline>
+                {note ? <SectionMessage appearance={note.appearance}><Text>{note.text}</Text></SectionMessage> : null}
+                <RulesTable rules={proposed} busy={busy} onChange={change}
+                  empty={{ header: 'Nothing to review', description: 'New rules appear here when someone proposes one from an issue, when the Intent monitor blocks a change, or when you load the security baseline.' }} />
+              </Stack>
+            </Box>
+          </TabPanel>
+          <TabPanel>
+            <Box paddingBlock="space.200">
+              <RulesTable rules={approved} busy={busy} onChange={change}
+                empty={{ header: 'No approved rules yet', description: 'Approve rules in To review. Approved rules are added to the spec of every later ticket.' }} />
+            </Box>
+          </TabPanel>
+          <TabPanel>
+            <Box paddingBlock="space.200">
+              <RulesTable rules={disabled} busy={busy} onChange={change}
+                empty={{ header: 'No rules turned off', description: 'Rules you dismiss or turn off stay here, so they are not proposed again.' }} />
+            </Box>
+          </TabPanel>
+          <TabPanel>
+            <ContextTab />
+          </TabPanel>
+        </Tabs>
+      )}
+      {busy ? <Spinner size="small" label="Saving" /> : null}
     </Stack>
   );
 };

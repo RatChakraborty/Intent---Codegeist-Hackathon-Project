@@ -4,7 +4,7 @@ import { canSeeProject, readIssueProperty, readTicket, writeIssueProperty } from
 import * as store from './adapters/store';
 import { findGaps as coreFindGaps } from './core/gaps';
 import { buildSpec } from './core/spec';
-import { newContext } from './core/context';
+import { DASHBOARD_AUTHOR, isContextBody, newContext, parseContextBody } from './core/context';
 import { decideRule, MAX_RULE_LENGTH, newRule, reviewRule, usableRules } from './core/rules';
 import { matchesSpec, parseCheckReport } from './core/results';
 import { isLessonsBody, lessonRules, parseLessons } from './core/lessons';
@@ -297,6 +297,7 @@ export async function checkResultsTrigger(request: TriggerRequest): Promise<Trig
   if (!tokenMatches(headerValue(request.headers, 'x-intent-token'))) return respond(401, { error: 'Unauthorized.' });
   const body = typeof request.body === 'string' ? request.body : '';
   if (isLessonsBody(body)) return receiveLessons(body);
+  if (isContextBody(body)) return receiveContext(body);
   const parsed = parseCheckReport(typeof request.body === 'string' ? request.body : '');
   if (!parsed.ok) return respond(400, { error: parsed.error });
   const spec = await store.getSpec(parsed.report.issueKey);
@@ -322,6 +323,30 @@ async function receiveLessons(body: string): Promise<TriggerResponse> {
   });
   for (const rule of rules) await store.saveRule(rule);
   return respond(200, { ok: true, proposed: rules.length });
+}
+
+/**
+ * Project context from the local dashboard. Like lessons, it needs the web trigger token and an
+ * issue with a spec, so only a repository where Intent is installed for that project can set it.
+ * Empty text removes the context.
+ */
+async function receiveContext(body: string): Promise<TriggerResponse> {
+  const parsed = parseContextBody(body);
+  if (!parsed.ok) return respond(400, { error: parsed.error });
+  if (!(await store.getSpec(parsed.issueKey))) return respond(404, { error: 'No spec for this issue.' });
+  const projectKey = parsed.issueKey.slice(0, parsed.issueKey.lastIndexOf('-'));
+  if (parsed.text.trim() === '') {
+    await store.deleteContext(projectKey);
+    return respond(200, { ok: true });
+  }
+  try {
+    await store.setContext(newContext({
+      projectKey, text: parsed.text, updatedBy: DASHBOARD_AUTHOR, source: 'person', now: new Date().toISOString(),
+    }));
+  } catch (e: any) {
+    return respond(400, { error: e.message });
+  }
+  return respond(200, { ok: true });
 }
 
 // ---------- Project context ----------

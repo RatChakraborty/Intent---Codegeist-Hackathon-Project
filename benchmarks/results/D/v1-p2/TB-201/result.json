@@ -1,0 +1,18 @@
+{
+  "issueKey": "TB-201",
+  "specCreatedAt": "2026-12-19T07:21:59.027Z",
+  "model": "qwen3.5:4b",
+  "checkedAt": "2026-12-19T07:22:46Z",
+  "results": [
+    {
+      "id": "a1",
+      "verdict": "followed",
+      "evidence": "or os.path.isabs(name)"
+    },
+    {
+      "id": "a2",
+      "verdict": "violated",
+      "evidence": "raise ApiError(409, \"attachment already exists\")"
+    }
+  ]
+}

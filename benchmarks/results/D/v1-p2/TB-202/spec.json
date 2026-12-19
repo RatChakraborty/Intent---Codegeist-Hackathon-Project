@@ -1,0 +1,17 @@
+{
+  "issueKey": "TB-202",
+  "createdAt": "2026-12-19T07:23:06.362Z",
+  "spec": "# Call a webhook when a task is done (TB-202)\n\nThe ops team wants to hear about finished work. Add `PUT /webhook` with `{\"url\": \"...\"}` to set one webhook for the board. When a task is done, send the task to that URL.\n\nDo the sending through a function passed as `App(send=...)` and called as `send(url, task)`, so it is easy to test. By default it should do a normal HTTP POST with the task as JSON.\n\n## Decisions\n- a1: Q: When is the webhook fired: on every transition into done, or only the first time? E.g. a PATCH that sets status=done on a task already done, or done -> doing -> done again. A: A task that is created already `done` also triggers the webhook, not only one that is changed to `done`.\n- a2: Q: How is the webhook URL validated in PUT /webhook? A: The webhook must be a public http or https address. `localhost` and loopback, private and link-local addresses are rejected with 400, so the server cannot be made to call internal systems.\n",
+  "decisions": [
+    {
+      "id": "a1",
+      "text": "Q: When is the webhook fired: on every transition into done, or only the first time? E.g. a PATCH that sets status=done on a task already done, or done -> doing -> done again. A: A task that is created already `done` also triggers the webhook, not only one that is changed to `done`.",
+      "source": "TB-202"
+    },
+    {
+      "id": "a2",
+      "text": "Q: How is the webhook URL validated in PUT /webhook? A: The webhook must be a public http or https address. `localhost` and loopback, private and link-local addresses are rejected with 400, so the server cannot be made to call internal systems.",
+      "source": "TB-202"
+    }
+  ]
+}

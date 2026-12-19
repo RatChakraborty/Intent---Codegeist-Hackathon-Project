@@ -1,0 +1,19 @@
+[
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "Can a share link be revoked, and what happens to existing tokens when the task is deleted?"
+  },
+  {
+    "answer": "Sharing a task again replaces its link: the old token stops working with 404.",
+    "decisions": [
+      "TB-205.1"
+    ],
+    "question": "What does POST /tasks/{id}/share do when the task is already shared?"
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "Which task fields does GET /shared/{token} expose to the outside client?"
+  }
+]

@@ -1,0 +1,32 @@
+{
+  "gaps": [
+    {
+      "question": "Is `match` a whole-title match or a substring match?",
+      "options": [
+        "Whole title must match the pattern, so `deploy*` matches titles starting with 'deploy' and `deploy` matches only the exact title",
+        "Substring match, so `deploy` also matches 'Redeploy prod' and `*` is only needed for explicit gaps",
+        "Whole-title match, but a pattern with no `*` is treated as a substring"
+      ],
+      "why": "This decides whether the same query returns a few tasks or many, and it sets how the pattern is converted to a regex."
+    },
+    {
+      "question": "How should `match` combine with the existing `status` and `assignee` filters?",
+      "options": [
+        "AND all supplied filters together",
+        "Ignore `match` when other filters are present"
+      ],
+      "why": "The existing filters are exact-match, and the code needs one defined combination for requests that use several."
+    },
+    {
+      "question": "What should happen when `match` is empty (`match=`) or is only `*`?",
+      "options": [
+        "Treat an empty value as no filter and `*` as match all",
+        "Return 400 with an error for an empty `match`, and treat `*` as match all",
+        "Empty `match` returns no tasks, and `*` matches all"
+      ],
+      "why": "This is an edge case a developer would otherwise guess, and it changes whether clients get an error or a list."
+    }
+  ],
+  "applied": [],
+  "cost": 0.0173656
+}

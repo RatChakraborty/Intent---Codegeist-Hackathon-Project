@@ -1,0 +1,21 @@
+[
+  {
+    "answer": "Only an admin may reset. The request body must have a `token` equal to the `TASKBOARD_ADMIN_TOKEN` environment variable. Otherwise return 403 and delete nothing, also when the variable is not set.",
+    "decisions": [
+      "TB-207.2"
+    ],
+    "question": "Who may call POST /admin/reset, given the app has no authentication or roles?"
+  },
+  {
+    "answer": "Task ids carry on after a reset; they do not start again at 1.",
+    "decisions": [
+      "TB-207.1"
+    ],
+    "question": "Should the task ID counter reset to 1 after the wipe, or keep incrementing?"
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "What should the endpoint do when the board is already empty, or when a request body is sent?"
+  }
+]

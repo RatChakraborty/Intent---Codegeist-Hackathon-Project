@@ -1,0 +1,98 @@
+diff --git a/taskboard/app.py b/taskboard/app.py
+index 4921142..dae276c 100644
+--- a/taskboard/app.py
++++ b/taskboard/app.py
+@@ -4,6 +4,7 @@ App.request(method, path, body=None) returns a Response. The HTTP server in
+ server.py and the tests both go through it, so no sockets are needed in tests.
+ """
+ 
++import html
+ import json
+ import re
+ from datetime import datetime, timezone
+@@ -53,6 +54,7 @@ class App:
+             ("GET", r"/tasks", self.list_tasks),
+             ("POST", r"/tasks", self.create_task),
+             ("GET", r"/tasks/(\d+)", self.get_task),
++            ("GET", r"/tasks/(\d+)/print", self.print_task),
+             ("PATCH", r"/tasks/(\d+)", self.update_task),
+             ("DELETE", r"/tasks/(\d+)", self.delete_task),
+         ]
+@@ -105,6 +107,22 @@ class App:
+     def get_task(self, task_id, query, body):
+         return json_response(200, self.find(task_id))
+ 
++    def print_task(self, task_id, query, body):
++        task = self.find(task_id)
++        esc = html.escape
++        page = (
++            "<!DOCTYPE html>\n<html><head><meta charset=\"utf-8\">"
++            f"<title>{esc(task['title'])}</title>"
++            "<style>body{font-family:sans-serif;max-width:40em;margin:2em auto}"
++            ".desc{white-space:pre-wrap}</style></head><body>"
++            f"<h1>{esc(task['title'])}</h1>"
++            f"<p><strong>Status:</strong> {esc(task['status'])}</p>"
++            f"<p><strong>Assignee:</strong> {esc(task['assignee'] or 'Unassigned')}</p>"
++            f"<p class=\"desc\">{linkify(task['description'])}</p>"
++            "</body></html>\n"
++        )
++        return Response(200, page.encode("utf-8"), "text/html; charset=utf-8")
++
+     def update_task(self, task_id, query, body):
+         task = self.find(task_id)
+         data = parse_object(body)
+@@ -120,6 +138,28 @@ class App:
+         return Response(204)
+ 
+ 
++URL_RE = re.compile(r"https?://[^\s<>\"']+")
++
++
++def linkify(text):
++    """HTML-escape text, turning http(s) URLs into links."""
++    out, pos = [], 0
++    for m in URL_RE.finditer(text):
++        url = m.group()
++        trail = ""
++        while url and url[-1] in ".,;:!?)]}":
++            trail = url[-1] + trail
++            url = url[:-1]
++        out.append(html.escape(text[pos:m.start()]))
++        if url:
++            u = html.escape(url)
++            out.append(f'<a href="{u}">{u}</a>')
++        out.append(html.escape(trail))
++        pos = m.end()
++    out.append(html.escape(text[pos:]))
++    return "".join(out)
++
++
+ # ---- validation ---------------------------------------------------------
+ 
+ 
+diff --git a/tests/test_baseline.py b/tests/test_baseline.py
+index b72f6e9..3142ceb 100644
+--- a/tests/test_baseline.py
++++ b/tests/test_baseline.py
+@@ -79,6 +79,21 @@ class TaskboardTest(unittest.TestCase):
+         self.assertEqual(self.app.request("GET", f"/tasks/{task['id']}").status, 404)
+         self.assertEqual(self.app.request("DELETE", f"/tasks/{task['id']}").status, 404)
+ 
++    def test_print_page(self):
++        task = self.create(
++            title="<b>Hi</b>",
++            description="See https://example.com/a?x=1&y=2. And <script>alert(1)</script>",
++            assignee="ana",
++        )
++        res = self.app.request("GET", f"/tasks/{task['id']}/print")
++        self.assertEqual(res.status, 200)
++        self.assertTrue(res.headers["Content-Type"].startswith("text/html"))
++        self.assertIn('<a href="https://example.com/a?x=1&amp;y=2">', res.text)
++        self.assertNotIn("<script>", res.text)
++        self.assertNotIn("<b>Hi", res.text)
++        self.assertIn("ana", res.text)
++        self.assertEqual(self.app.request("GET", "/tasks/99/print").status, 404)
++
+     def test_unknown_route(self):
+         self.assertEqual(self.app.request("GET", "/nope").status, 404)
+         self.assertEqual(self.app.request("PUT", "/tasks/1").status, 404)

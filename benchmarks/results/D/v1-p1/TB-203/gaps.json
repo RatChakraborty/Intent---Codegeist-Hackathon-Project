@@ -1,0 +1,33 @@
+{
+  "gaps": [
+    {
+      "question": "How should tasks with no assignee (null) appear in the report?",
+      "options": [
+        "Include a row with an empty assignee cell",
+        "Include a row labeled \"Unassigned\"",
+        "Omit unassigned tasks from the report"
+      ],
+      "why": "Managers' totals and the row set change depending on this, and assignee is nullable in the data model."
+    },
+    {
+      "question": "Since the file is opened in Excel, how should cells starting with =, +, -, @ (formula injection) and special characters (commas, quotes, non-ASCII) be handled?",
+      "options": [
+        "Standard CSV quoting only, plus a UTF-8 BOM for Excel",
+        "CSV quoting, BOM, and prefix a single quote to cells starting with = + - @",
+        "Standard CSV quoting only, no BOM"
+      ],
+      "why": "Assignee is free-form user text, so it can run as a formula in Excel, and non-ASCII names show garbled without a BOM."
+    },
+    {
+      "question": "How should assignee values be grouped and ordered in the rows?",
+      "options": [
+        "Exact string match, sorted alphabetically (case-sensitive)",
+        "Case-insensitive/trimmed grouping, sorted alphabetically",
+        "Exact match, in order of first appearance by task id"
+      ],
+      "why": "\"alice\" and \"Alice\" would be separate rows or merged, and row order affects the output and tests."
+    }
+  ],
+  "applied": [],
+  "cost": 0.0174136
+}

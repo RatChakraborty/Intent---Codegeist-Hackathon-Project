@@ -1,0 +1,19 @@
+[
+  {
+    "answer": "The pattern must match the whole title, so `deploy` without a `*` finds only tasks titled exactly that.",
+    "decisions": [
+      "TB-204.1"
+    ],
+    "question": "Should `match` be a whole-title match or a substring match?"
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "How should an empty `match` value (`match=`) be handled?"
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "How should `match` combine with the existing `status` and `assignee` filters?"
+  }
+]

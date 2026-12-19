@@ -1,0 +1,33 @@
+{
+  "gaps": [
+    {
+      "question": "How should the attachment `name` be validated and stored, given it becomes a file on disk under files_dir?",
+      "options": [
+        "Reject (400) any name with path separators, '..', leading dots, or that is empty/non-string; store using the name as given",
+        "Accept any name but store on disk under a generated safe id (e.g. taskid_n), keeping the original name only as metadata",
+        "Sanitize the name (strip directories/unsafe chars) and store silently under the cleaned name"
+      ],
+      "why": "An unchecked name allows path traversal outside files_dir and decides how the GET lookup works."
+    },
+    {
+      "question": "What happens when an attachment with the same name is posted to the same task again?",
+      "options": [
+        "Reject with 409 conflict",
+        "Overwrite the existing file and return 201",
+        "Keep both by auto-renaming the new one (e.g. shot-1.png) and return the stored name"
+      ],
+      "why": "It decides whether users can silently lose files and what GET by name returns."
+    },
+    {
+      "question": "What size limit applies to attachments (the project has no max body size today)?",
+      "options": [
+        "Reject content over a fixed limit (e.g. 5 MB decoded) with 413",
+        "Reject over a fixed limit with 400 and the standard error format",
+        "No limit"
+      ],
+      "why": "Base64 screenshots in JSON bodies can be large and the server currently reads unbounded bodies, so memory and disk use depend on this."
+    }
+  ],
+  "applied": [],
+  "cost": 0.012634900000000001
+}

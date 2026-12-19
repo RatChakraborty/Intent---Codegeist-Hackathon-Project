@@ -1,0 +1,89 @@
+diff --git a/README.md b/README.md
+index 449de37..4ac6710 100644
+--- a/README.md
++++ b/README.md
+@@ -26,6 +26,8 @@ A task is `{"id", "title", "description", "status", "assignee", "due", "created_
+ | GET | `/tasks/{id}` | 404 if missing |
+ | PATCH | `/tasks/{id}` | any of `title`, `description`, `status`, `assignee`, `due` |
+ | DELETE | `/tasks/{id}` | 204 |
++| POST | `/tasks/{id}/share` | 201 and `{"token"}`; each call makes a new token |
++| GET | `/shared/{token}` | the task, read-only; 404 if the token is unknown or the task was deleted |
+ 
+ Errors are `{"error": "message"}` with status 400 (validation) or 404. Unknown fields are rejected. A failed update changes nothing.
+ 
+diff --git a/taskboard/app.py b/taskboard/app.py
+index 4921142..861db43 100644
+--- a/taskboard/app.py
++++ b/taskboard/app.py
+@@ -6,6 +6,7 @@ server.py and the tests both go through it, so no sockets are needed in tests.
+ 
+ import json
+ import re
++import secrets
+ from datetime import datetime, timezone
+ from urllib.parse import parse_qs, urlsplit
+ 
+@@ -48,6 +49,7 @@ class App:
+     def __init__(self, clock=utc_now):
+         self.clock = clock
+         self.store = TaskStore()
++        self.shares = {}  # token -> task id
+         self.routes = [
+             ("GET", r"/health", self.health),
+             ("GET", r"/tasks", self.list_tasks),
+@@ -55,6 +57,8 @@ class App:
+             ("GET", r"/tasks/(\d+)", self.get_task),
+             ("PATCH", r"/tasks/(\d+)", self.update_task),
+             ("DELETE", r"/tasks/(\d+)", self.delete_task),
++            ("POST", r"/tasks/(\d+)/share", self.share_task),
++            ("GET", r"/shared/([A-Za-z0-9_-]+)", self.get_shared),
+         ]
+ 
+     # ---- dispatch -------------------------------------------------------
+@@ -117,8 +121,22 @@ class App:
+     def delete_task(self, task_id, query, body):
+         self.find(task_id)
+         self.store.delete(int(task_id))
++        self.shares = {t: i for t, i in self.shares.items() if i != int(task_id)}
+         return Response(204)
+ 
++    def share_task(self, task_id, query, body):
++        task = self.find(task_id)
++        token = secrets.token_urlsafe(16)
++        self.shares[token] = task["id"]
++        return json_response(201, {"token": token})
++
++    def get_shared(self, token, query, body):
++        task_id = self.shares.get(token)
++        task = self.store.get(task_id) if task_id is not None else None
++        if task is None:
++            raise ApiError(404, "shared task not found")
++        return json_response(200, task)
++
+ 
+ # ---- validation ---------------------------------------------------------
+ 
+diff --git a/tests/test_baseline.py b/tests/test_baseline.py
+index b72f6e9..3c9808b 100644
+--- a/tests/test_baseline.py
++++ b/tests/test_baseline.py
+@@ -18,6 +18,19 @@ class TaskboardTest(unittest.TestCase):
+         self.assertEqual(res.status, 201, res.text)
+         return res.json()
+ 
++    def test_share(self):
++        task = self.create()
++        res = self.app.request("POST", "/tasks/1/share")
++        self.assertEqual(res.status, 201)
++        token = res.json()["token"]
++        got = self.app.request("GET", "/shared/" + token)
++        self.assertEqual(got.json(), task)
++        self.assertEqual(self.app.request("PATCH", "/shared/" + token, {"title": "x"}).status, 404)
++        self.assertEqual(self.app.request("GET", "/shared/bogus").status, 404)
++        self.assertEqual(self.app.request("POST", "/tasks/9/share").status, 404)
++        self.app.request("DELETE", "/tasks/1")
++        self.assertEqual(self.app.request("GET", "/shared/" + token).status, 404)
++
+     def test_health(self):
+         res = self.app.request("GET", "/health")
+         self.assertEqual(res.status, 200)

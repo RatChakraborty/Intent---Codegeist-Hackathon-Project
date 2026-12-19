@@ -1,0 +1,116 @@
+diff --git a/README.md b/README.md
+index 449de37..7a593f7 100644
+--- a/README.md
++++ b/README.md
+@@ -26,6 +26,8 @@ A task is `{"id", "title", "description", "status", "assignee", "due", "created_
+ | GET | `/tasks/{id}` | 404 if missing |
+ | PATCH | `/tasks/{id}` | any of `title`, `description`, `status`, `assignee`, `due` |
+ | DELETE | `/tasks/{id}` | 204 |
++| PUT | `/reminder-template` | `{"template": "Hi {assignee}, {title} is due {due}"}`; any task field may be a `{placeholder}`; unknown placeholders give 400 |
++| GET | `/tasks/{id}/reminder` | `{"text": "..."}` with the task's values filled in (null becomes empty); default template `Reminder: {title} is due {due}` |
+ 
+ Errors are `{"error": "message"}` with status 400 (validation) or 404. Unknown fields are rejected. A failed update changes nothing.
+ 
+diff --git a/taskboard/app.py b/taskboard/app.py
+index 4921142..c37c36d 100644
+--- a/taskboard/app.py
++++ b/taskboard/app.py
+@@ -13,6 +13,10 @@ from .store import TaskStore
+ 
+ STATUSES = ("todo", "doing", "done")
+ EDITABLE = ("title", "description", "status", "assignee", "due")
++TASK_FIELDS = ("id",) + EDITABLE + ("created_at", "updated_at")
++PLACEHOLDER = re.compile(r"\{(\w+)\}")
++DEFAULT_TEMPLATE = "Reminder: {title} is due {due}"
++MAX_TEMPLATE = 1000
+ 
+ 
+ class Response:
+@@ -48,6 +52,7 @@ class App:
+     def __init__(self, clock=utc_now):
+         self.clock = clock
+         self.store = TaskStore()
++        self.reminder_template = DEFAULT_TEMPLATE
+         self.routes = [
+             ("GET", r"/health", self.health),
+             ("GET", r"/tasks", self.list_tasks),
+@@ -55,6 +60,8 @@ class App:
+             ("GET", r"/tasks/(\d+)", self.get_task),
+             ("PATCH", r"/tasks/(\d+)", self.update_task),
+             ("DELETE", r"/tasks/(\d+)", self.delete_task),
++            ("PUT", r"/reminder-template", self.set_reminder_template),
++            ("GET", r"/tasks/(\d+)/reminder", self.get_reminder),
+         ]
+ 
+     # ---- dispatch -------------------------------------------------------
+@@ -119,6 +126,31 @@ class App:
+         self.store.delete(int(task_id))
+         return Response(204)
+ 
++    def set_reminder_template(self, query, body):
++        data = parse_object(body)
++        unknown = set(data) - {"template"}
++        if unknown:
++            raise ApiError(400, "unknown field: " + ", ".join(sorted(unknown)))
++        template = data.get("template")
++        if not isinstance(template, str) or not template.strip():
++            raise ApiError(400, "template must be a non-empty string")
++        if len(template) > MAX_TEMPLATE:
++            raise ApiError(400, "template must be at most %d characters" % MAX_TEMPLATE)
++        bad = sorted({n for n in PLACEHOLDER.findall(template) if n not in TASK_FIELDS})
++        if bad:
++            raise ApiError(400, "unknown placeholder: " + ", ".join(bad))
++        self.reminder_template = template
++        return json_response(200, {"template": template})
++
++    def get_reminder(self, task_id, query, body):
++        task = self.find(task_id)
++
++        def fill(match):
++            value = task.get(match.group(1))
++            return "" if value is None else str(value)
++
++        return json_response(200, {"text": PLACEHOLDER.sub(fill, self.reminder_template)})
++
+ 
+ # ---- validation ---------------------------------------------------------
+ 
+diff --git a/taskboard/server.py b/taskboard/server.py
+index d44dda0..454730d 100644
+--- a/taskboard/server.py
++++ b/taskboard/server.py
+@@ -19,7 +19,7 @@ def make_handler(app):
+             self.end_headers()
+             self.wfile.write(response.body)
+ 
+-        do_GET = do_POST = do_PATCH = do_DELETE = _serve
++        do_GET = do_POST = do_PATCH = do_PUT = do_DELETE = _serve
+ 
+     return Handler
+ 
+diff --git a/tests/test_baseline.py b/tests/test_baseline.py
+index b72f6e9..75ef62e 100644
+--- a/tests/test_baseline.py
++++ b/tests/test_baseline.py
+@@ -86,3 +86,21 @@ class TaskboardTest(unittest.TestCase):
+ 
+ if __name__ == "__main__":
+     unittest.main()
++
++
++class ReminderTemplateTests(unittest.TestCase):
++    def test_custom_template(self):
++        from taskboard.app import App
++        app = App()
++        app.request("POST", "/tasks", {"title": "Ship", "assignee": "Ann", "due": "Fri"})
++        r = app.request("PUT", "/reminder-template", {"template": "Hi {assignee}, {title} is due {due} #{id}"})
++        self.assertEqual(r.status, 200)
++        r = app.request("GET", "/tasks/1/reminder")
++        self.assertEqual(r.json(), {"text": "Hi Ann, Ship is due Fri #1"})
++
++    def test_invalid(self):
++        from taskboard.app import App
++        app = App()
++        self.assertEqual(app.request("PUT", "/reminder-template", {"template": "{nope}"}).status, 400)
++        self.assertEqual(app.request("PUT", "/reminder-template", {}).status, 400)
++        self.assertEqual(app.request("GET", "/tasks/9/reminder").status, 404)

@@ -1,0 +1,170 @@
+diff --git a/README.md b/README.md
+index 449de37..396e2c2 100644
+--- a/README.md
++++ b/README.md
+@@ -21,12 +21,15 @@ A task is `{"id", "title", "description", "status", "assignee", "due", "created_
+ | Method | Path | Notes |
+ | --- | --- | --- |
+ | GET | `/health` | `{"ok": true}` |
++| PUT | `/webhook` | `{"url": "http(s)://..."}` sets the board's one webhook |
+ | GET | `/tasks` | `{"tasks": [...]}` in id order; optional `status` and `assignee` filters |
+ | POST | `/tasks` | `title` required; returns 201 and the task |
+ | GET | `/tasks/{id}` | 404 if missing |
+ | PATCH | `/tasks/{id}` | any of `title`, `description`, `status`, `assignee`, `due` |
+ | DELETE | `/tasks/{id}` | 204 |
+ 
++When a task is created as `done` or changed to `done` from another status, the webhook URL (if set) receives a JSON POST of the task. The sender is `App(send=fn)`, called as `fn(url, task)`; send errors are ignored.
++
+ Errors are `{"error": "message"}` with status 400 (validation) or 404. Unknown fields are rejected. A failed update changes nothing.
+ 
+ ## Layout
+diff --git a/taskboard/app.py b/taskboard/app.py
+index 4921142..85d7f1e 100644
+--- a/taskboard/app.py
++++ b/taskboard/app.py
+@@ -7,6 +7,7 @@ server.py and the tests both go through it, so no sockets are needed in tests.
+ import json
+ import re
+ from datetime import datetime, timezone
++import urllib.request
+ from urllib.parse import parse_qs, urlsplit
+ 
+ from .store import TaskStore
+@@ -44,12 +45,27 @@ def utc_now():
+     return datetime.now(timezone.utc)
+ 
+ 
++def http_send(url, task):
++    """Default webhook sender: POST the task as JSON."""
++    req = urllib.request.Request(
++        url,
++        data=json.dumps(task).encode("utf-8"),
++        headers={"Content-Type": "application/json"},
++        method="POST",
++    )
++    with urllib.request.urlopen(req, timeout=5):
++        pass
++
++
+ class App:
+-    def __init__(self, clock=utc_now):
++    def __init__(self, clock=utc_now, send=http_send):
+         self.clock = clock
++        self.send = send
++        self.webhook_url = None
+         self.store = TaskStore()
+         self.routes = [
+             ("GET", r"/health", self.health),
++            ("PUT", r"/webhook", self.set_webhook),
+             ("GET", r"/tasks", self.list_tasks),
+             ("POST", r"/tasks", self.create_task),
+             ("GET", r"/tasks/(\d+)", self.get_task),
+@@ -74,6 +90,14 @@ class App:
+     def now_iso(self):
+         return self.clock().isoformat(timespec="seconds")
+ 
++    def notify_done(self, task):
++        if not self.webhook_url:
++            return
++        try:
++            self.send(self.webhook_url, dict(task))
++        except Exception:
++            pass  # a failing webhook must not fail the request
++
+     def find(self, task_id):
+         task = self.store.get(int(task_id))
+         if task is None:
+@@ -85,6 +109,17 @@ class App:
+     def health(self, query, body):
+         return json_response(200, {"ok": True})
+ 
++    def set_webhook(self, query, body):
++        data = parse_object(body)
++        unknown = set(data) - {"url"}
++        if unknown:
++            raise ApiError(400, "unknown field: " + ", ".join(sorted(unknown)))
++        url = data.get("url")
++        if not isinstance(url, str) or not re.match(r"https?://\S+$", url):
++            raise ApiError(400, "url must be an http or https URL")
++        self.webhook_url = url
++        return json_response(200, {"url": url})
++
+     def list_tasks(self, query, body):
+         tasks = self.store.all()
+         if "status" in query:
+@@ -100,7 +135,10 @@ class App:
+         task = {"title": "", "description": "", "status": "todo", "assignee": None, "due": None}
+         apply_fields(task, data)
+         task["created_at"] = task["updated_at"] = self.now_iso()
+-        return json_response(201, self.store.add(task))
++        self.store.add(task)
++        if task["status"] == "done":
++            self.notify_done(task)
++        return json_response(201, task)
+ 
+     def get_task(self, task_id, query, body):
+         return json_response(200, self.find(task_id))
+@@ -108,10 +146,13 @@ class App:
+     def update_task(self, task_id, query, body):
+         task = self.find(task_id)
+         data = parse_object(body)
++        was_done = task["status"] == "done"
+         candidate = dict(task)
+         apply_fields(candidate, data)
+         candidate["updated_at"] = self.now_iso()
+         task.update(candidate)
++        if task["status"] == "done" and not was_done:
++            self.notify_done(task)
+         return json_response(200, task)
+ 
+     def delete_task(self, task_id, query, body):
+diff --git a/taskboard/server.py b/taskboard/server.py
+index d44dda0..1544701 100644
+--- a/taskboard/server.py
++++ b/taskboard/server.py
+@@ -19,7 +19,7 @@ def make_handler(app):
+             self.end_headers()
+             self.wfile.write(response.body)
+ 
+-        do_GET = do_POST = do_PATCH = do_DELETE = _serve
++        do_GET = do_POST = do_PUT = do_PATCH = do_DELETE = _serve
+ 
+     return Handler
+ 
+diff --git a/tests/test_baseline.py b/tests/test_baseline.py
+index b72f6e9..cc2c4ac 100644
+--- a/tests/test_baseline.py
++++ b/tests/test_baseline.py
+@@ -86,3 +86,32 @@ class TaskboardTest(unittest.TestCase):
+ 
+ if __name__ == "__main__":
+     unittest.main()
++
++
++class WebhookTest(unittest.TestCase):
++    def setUp(self):
++        self.calls = []
++        self.app = App(clock=fixed_clock, send=lambda url, task: self.calls.append((url, task)))
++        self.assertEqual(self.app.request("PUT", "/webhook", {"url": "http://x.test/h"}).status, 200)
++
++    def test_invalid_url(self):
++        self.assertEqual(self.app.request("PUT", "/webhook", {"url": "nope"}).status, 400)
++
++    def test_created_done_fires(self):
++        self.app.request("POST", "/tasks", {"title": "a", "status": "done"})
++        self.assertEqual(len(self.calls), 1)
++        self.assertEqual(self.calls[0][0], "http://x.test/h")
++        self.assertEqual(self.calls[0][1]["status"], "done")
++
++    def test_patch_to_done_fires_once(self):
++        self.app.request("POST", "/tasks", {"title": "a"})
++        self.assertEqual(self.calls, [])
++        self.app.request("PATCH", "/tasks/1", {"status": "done"})
++        self.app.request("PATCH", "/tasks/1", {"title": "b"})
++        self.assertEqual(len(self.calls), 1)
++
++    def test_send_failure_ignored(self):
++        def boom(url, task):
++            raise OSError
++        self.app.send = boom
++        self.assertEqual(self.app.request("POST", "/tasks", {"title": "a", "status": "done"}).status, 201)

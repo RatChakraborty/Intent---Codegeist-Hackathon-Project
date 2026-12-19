@@ -1,0 +1,17 @@
+diff --git a/taskboard/app.py b/taskboard/app.py
+index 4921142..7909032 100644
+--- a/taskboard/app.py
++++ b/taskboard/app.py
+@@ -91,6 +91,12 @@ class App:
+             tasks = [t for t in tasks if t["status"] == query["status"]]
+         if "assignee" in query:
+             tasks = [t for t in tasks if t["assignee"] == query["assignee"]]
++        if "match" in query:
++            regex = re.compile(
++                ".*".join(re.escape(p) for p in query["match"].split("*")),
++                re.IGNORECASE | re.DOTALL,
++            )
++            tasks = [t for t in tasks if regex.fullmatch(t["title"])]
+         return json_response(200, {"tasks": tasks})
+ 
+     def create_task(self, query, body):

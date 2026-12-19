@@ -1,0 +1,60 @@
+diff --git a/README.md b/README.md
+index 449de37..b160e8d 100644
+--- a/README.md
++++ b/README.md
+@@ -23,6 +23,7 @@ A task is `{"id", "title", "description", "status", "assignee", "due", "created_
+ | GET | `/health` | `{"ok": true}` |
+ | GET | `/tasks` | `{"tasks": [...]}` in id order; optional `status` and `assignee` filters |
+ | POST | `/tasks` | `title` required; returns 201 and the task |
++| POST | `/tasks/import` | `{"tasks": [...]}`, entries as in `POST /tasks`; all-or-nothing (400 names the bad entry); returns 200 `{"imported": n}` |
+ | GET | `/tasks/{id}` | 404 if missing |
+ | PATCH | `/tasks/{id}` | any of `title`, `description`, `status`, `assignee`, `due` |
+ | DELETE | `/tasks/{id}` | 204 |
+diff --git a/taskboard/app.py b/taskboard/app.py
+index 4921142..a37c4ed 100644
+--- a/taskboard/app.py
++++ b/taskboard/app.py
+@@ -52,6 +52,7 @@ class App:
+             ("GET", r"/health", self.health),
+             ("GET", r"/tasks", self.list_tasks),
+             ("POST", r"/tasks", self.create_task),
++            ("POST", r"/tasks/import", self.import_tasks),
+             ("GET", r"/tasks/(\d+)", self.get_task),
+             ("PATCH", r"/tasks/(\d+)", self.update_task),
+             ("DELETE", r"/tasks/(\d+)", self.delete_task),
+@@ -94,13 +95,33 @@ class App:
+         return json_response(200, {"tasks": tasks})
+ 
+     def create_task(self, query, body):
+-        data = parse_object(body)
++        return json_response(201, self.store.add(self.build_task(parse_object(body))))
++
++    def build_task(self, data):
++        if not isinstance(data, dict):
++            raise ApiError(400, "body must be a JSON object")
+         if "title" not in data:
+             raise ApiError(400, "title is required")
+         task = {"title": "", "description": "", "status": "todo", "assignee": None, "due": None}
+         apply_fields(task, data)
+         task["created_at"] = task["updated_at"] = self.now_iso()
+-        return json_response(201, self.store.add(task))
++        return task
++
++    def import_tasks(self, query, body):
++        data = parse_object(body)
++        entries = data.get("tasks")
++        if set(data) - {"tasks"} or not isinstance(entries, list):
++            raise ApiError(400, 'body must be {"tasks": [...]}')
++        # Validate everything first so a bad entry imports nothing.
++        built = []
++        for i, entry in enumerate(entries):
++            try:
++                built.append(self.build_task(entry))
++            except ApiError as err:
++                raise ApiError(400, f"tasks[{i}]: {err.message}")
++        for task in built:
++            self.store.add(task)
++        return json_response(200, {"imported": len(built)})
+ 
+     def get_task(self, task_id, query, body):
+         return json_response(200, self.find(task_id))

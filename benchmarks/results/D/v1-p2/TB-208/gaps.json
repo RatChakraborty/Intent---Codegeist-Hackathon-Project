@@ -1,0 +1,33 @@
+{
+  "gaps": [
+    {
+      "question": "If one or more tasks in the batch are invalid, what should happen?",
+      "options": [
+        "All-or-nothing: return 400 with an error naming the failing index and create nothing (matches the atomic PATCH behavior)",
+        "Partial import: create the valid tasks, skip the invalid ones, and return 200 with imported count plus a list of per-item errors",
+        "Stop at the first invalid task, keep those already created, and return 400"
+      ],
+      "why": "This decides whether the store can be left half-populated and whether the response shape needs to carry errors beyond `{imported: n}`."
+    },
+    {
+      "question": "What limits apply to the import batch?",
+      "options": [
+        "No limit, as with the rest of the API",
+        "Cap at a fixed number of tasks, such as 500 or 1000, and return 400 when it is exceeded",
+        "Reject an empty `tasks` list with 400 and apply no maximum"
+      ],
+      "why": "There is no maximum body size, so an unbounded import could exhaust memory, and an empty list needs defined behavior (200 with imported 0, or 400)."
+    },
+    {
+      "question": "How should a malformed envelope be handled, such as `tasks` missing, not a list, or entries that are not objects?",
+      "options": [
+        "400 with a specific message, e.g. \"tasks must be a list\" and \"tasks[i] must be an object\"",
+        "Treat a missing `tasks` as an empty list and return 200 with imported 0",
+        "Skip non-object entries silently"
+      ],
+      "why": "The ticket only defines the happy path, and an empty body is currently treated as `{}`, so a missing `tasks` key could silently succeed."
+    }
+  ],
+  "applied": [],
+  "cost": 0.0104402
+}

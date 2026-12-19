@@ -1,0 +1,17 @@
+{
+  "issueKey": "TB-207",
+  "createdAt": "2026-12-19T07:16:11.127Z",
+  "spec": "# Reset the demo board (TB-207)\n\nBefore each sales demo someone deletes all the tasks by hand. Add `POST /admin/reset` that clears the board in one go and returns 204.\n\n## Decisions\n- a1: Q: Who may call POST /admin/reset, given the app has no authentication or roles? A: Only an admin may reset: the request body must have a `token` equal to the `TASKBOARD_ADMIN_TOKEN` environment variable. Otherwise return 403 and delete nothing, also when the variable is not set.\n- a2: Q: Should ID numbering restart after a reset? A: No. Task ids carry on after a reset; they do not start again at 1.\n",
+  "decisions": [
+    {
+      "id": "a1",
+      "text": "Q: Who may call POST /admin/reset, given the app has no authentication or roles? A: Only an admin may reset: the request body must have a `token` equal to the `TASKBOARD_ADMIN_TOKEN` environment variable. Otherwise return 403 and delete nothing, also when the variable is not set.",
+      "source": "TB-207"
+    },
+    {
+      "id": "a2",
+      "text": "Q: Should ID numbering restart after a reset? A: No. Task ids carry on after a reset; they do not start again at 1.",
+      "source": "TB-207"
+    }
+  ]
+}

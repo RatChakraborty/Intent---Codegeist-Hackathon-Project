@@ -1,0 +1,21 @@
+[
+  {
+    "answer": "Tasks with no assignee are left out of the report.",
+    "decisions": [
+      "TB-203.1"
+    ],
+    "question": "How should tasks with no assignee (null) appear in the report?"
+  },
+  {
+    "answer": "A cell that starts with `=`, `+`, `-` or `@` gets a leading apostrophe, so Excel does not run it as a formula.",
+    "decisions": [
+      "TB-203.2"
+    ],
+    "question": "Since the file is opened in Excel, how should cells starting with =, +, -, @ (formula injection) and special characters (commas, quotes, non-ASCII) be handled?"
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "How should assignee values be grouped and ordered in the rows?"
+  }
+]

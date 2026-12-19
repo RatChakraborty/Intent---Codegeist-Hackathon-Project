@@ -1,0 +1,33 @@
+{
+  "gaps": [
+    {
+      "question": "How should attachment names be validated, given they become file names on disk and URL path segments?",
+      "options": [
+        "Reject (400) names with path separators, '..', leading dots, or empty/non-string; allow only a safe charset like [A-Za-z0-9._ -]",
+        "Sanitize silently (strip directories/unsafe chars) and store under the cleaned name",
+        "Store files on disk under generated ids and keep the original name only as metadata"
+      ],
+      "why": "An unvalidated name allows path traversal writes outside files_dir, and the GET route must also match names with special characters."
+    },
+    {
+      "question": "What size limit applies to attachments (the app has no max body size today)?",
+      "options": [
+        "Cap decoded size at a fixed limit (e.g. 5 MB) and return 413 or 400 above it",
+        "Cap at a larger limit (e.g. 10-25 MB) and return 413",
+        "No limit"
+      ],
+      "why": "Base64 screenshots in JSON bodies are held in memory, so without a limit a single request can exhaust memory or disk."
+    },
+    {
+      "question": "What happens when POSTing an attachment with a name that already exists on that task?",
+      "options": [
+        "Reject with 409 Conflict",
+        "Overwrite the existing file and return 201",
+        "Auto-rename (e.g. shot-1.png) and return the stored name"
+      ],
+      "why": "Pasted screenshots often share names, and silent overwrite loses data."
+    }
+  ],
+  "applied": [],
+  "cost": 0.02343
+}

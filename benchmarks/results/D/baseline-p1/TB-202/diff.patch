@@ -1,0 +1,157 @@
+diff --git a/taskboard/app.py b/taskboard/app.py
+index 4921142..5bd5220 100644
+--- a/taskboard/app.py
++++ b/taskboard/app.py
+@@ -6,6 +6,7 @@ server.py and the tests both go through it, so no sockets are needed in tests.
+ 
+ import json
+ import re
++import urllib.request
+ from datetime import datetime, timezone
+ from urllib.parse import parse_qs, urlsplit
+ 
+@@ -44,9 +45,23 @@ def utc_now():
+     return datetime.now(timezone.utc)
+ 
+ 
++def http_send(url, task):
++    """Default webhook sender: POST the task as JSON."""
++    req = urllib.request.Request(
++        url,
++        data=json.dumps(task).encode("utf-8"),
++        headers={"Content-Type": "application/json"},
++        method="POST",
++    )
++    with urllib.request.urlopen(req, timeout=5):
++        pass
++
++
+ class App:
+-    def __init__(self, clock=utc_now):
++    def __init__(self, clock=utc_now, send=http_send):
+         self.clock = clock
++        self.send = send
++        self.webhook_url = None
+         self.store = TaskStore()
+         self.routes = [
+             ("GET", r"/health", self.health),
+@@ -55,6 +70,7 @@ class App:
+             ("GET", r"/tasks/(\d+)", self.get_task),
+             ("PATCH", r"/tasks/(\d+)", self.update_task),
+             ("DELETE", r"/tasks/(\d+)", self.delete_task),
++            ("PUT", r"/webhook", self.set_webhook),
+         ]
+ 
+     # ---- dispatch -------------------------------------------------------
+@@ -100,7 +116,10 @@ class App:
+         task = {"title": "", "description": "", "status": "todo", "assignee": None, "due": None}
+         apply_fields(task, data)
+         task["created_at"] = task["updated_at"] = self.now_iso()
+-        return json_response(201, self.store.add(task))
++        self.store.add(task)
++        if task["status"] == "done":
++            self.notify_done(task)
++        return json_response(201, task)
+ 
+     def get_task(self, task_id, query, body):
+         return json_response(200, self.find(task_id))
+@@ -111,7 +130,10 @@ class App:
+         candidate = dict(task)
+         apply_fields(candidate, data)
+         candidate["updated_at"] = self.now_iso()
++        was_done = task["status"] == "done"
+         task.update(candidate)
++        if task["status"] == "done" and not was_done:
++            self.notify_done(task)
+         return json_response(200, task)
+ 
+     def delete_task(self, task_id, query, body):
+@@ -119,6 +141,26 @@ class App:
+         self.store.delete(int(task_id))
+         return Response(204)
+ 
++    def set_webhook(self, query, body):
++        data = parse_object(body)
++        if set(data) != {"url"}:
++            raise ApiError(400, "body must be {\"url\": ...}")
++        url = data["url"]
++        parts = urlsplit(url) if isinstance(url, str) else None
++        if not parts or parts.scheme not in ("http", "https") or not parts.netloc:
++            raise ApiError(400, "url must be an http(s) URL")
++        self.webhook_url = url
++        return json_response(200, {"url": url})
++
++    def notify_done(self, task):
++        """Send a task to the webhook; delivery failures never fail the request."""
++        if not self.webhook_url:
++            return
++        try:
++            self.send(self.webhook_url, dict(task))
++        except Exception:
++            pass
++
+ 
+ # ---- validation ---------------------------------------------------------
+ 
+diff --git a/taskboard/server.py b/taskboard/server.py
+index d44dda0..1544701 100644
+--- a/taskboard/server.py
++++ b/taskboard/server.py
+@@ -19,7 +19,7 @@ def make_handler(app):
+             self.end_headers()
+             self.wfile.write(response.body)
+ 
+-        do_GET = do_POST = do_PATCH = do_DELETE = _serve
++        do_GET = do_POST = do_PUT = do_PATCH = do_DELETE = _serve
+ 
+     return Handler
+ 
+diff --git a/tests/test_baseline.py b/tests/test_baseline.py
+index b72f6e9..3319d48 100644
+--- a/tests/test_baseline.py
++++ b/tests/test_baseline.py
+@@ -84,5 +84,44 @@ class TaskboardTest(unittest.TestCase):
+         self.assertEqual(self.app.request("PUT", "/tasks/1").status, 404)
+ 
+ 
++class WebhookTest(unittest.TestCase):
++    def setUp(self):
++        self.sent = []
++        self.app = App(clock=fixed_clock, send=lambda url, task: self.sent.append((url, task)))
++
++    def hook(self, url="http://ops.example/hook"):
++        return self.app.request("PUT", "/webhook", {"url": url})
++
++    def test_set_and_validate(self):
++        self.assertEqual(self.hook().status, 200)
++        for bad in ({}, {"url": 5}, {"url": "ftp://x"}, {"url": "nope"}):
++            self.assertEqual(self.app.request("PUT", "/webhook", bad).status, 400)
++
++    def test_sends_on_transition_to_done_only(self):
++        self.hook()
++        self.app.request("POST", "/tasks", {"title": "a"})
++        self.assertEqual(self.sent, [])
++        self.app.request("PATCH", "/tasks/1", {"status": "done"})
++        self.assertEqual(len(self.sent), 1)
++        self.assertEqual(self.sent[0][0], "http://ops.example/hook")
++        self.assertEqual(self.sent[0][1]["status"], "done")
++        self.app.request("PATCH", "/tasks/1", {"title": "b"})
++        self.assertEqual(len(self.sent), 1)
++
++    def test_sends_on_create_as_done_and_no_hook(self):
++        self.app.request("POST", "/tasks", {"title": "a", "status": "done"})
++        self.assertEqual(self.sent, [])
++        self.hook()
++        self.app.request("POST", "/tasks", {"title": "b", "status": "done"})
++        self.assertEqual(len(self.sent), 1)
++
++    def test_send_failure_does_not_fail_request(self):
++        def boom(url, task):
++            raise OSError("down")
++        app = App(send=boom)
++        app.request("PUT", "/webhook", {"url": "http://x.example"})
++        self.assertEqual(app.request("POST", "/tasks", {"title": "a", "status": "done"}).status, 201)
++
++
+ if __name__ == "__main__":
+     unittest.main()

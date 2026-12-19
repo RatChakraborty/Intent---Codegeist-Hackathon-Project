@@ -1,0 +1,33 @@
+{
+  "gaps": [
+    {
+      "question": "Can a share link be revoked or expire?",
+      "options": [
+        "Never expires and no revoke (simplest)",
+        "Add expiry (e.g. fixed TTL such as 7 days) using the injected clock; expired token returns 404",
+        "Add revoke endpoint (DELETE /tasks/{id}/share) and no expiry"
+      ],
+      "why": "A link given to an outside client grants access indefinitely unless a lifetime or revocation is defined, which changes the data stored and the endpoints."
+    },
+    {
+      "question": "What happens when POST /tasks/{id}/share is called repeatedly for the same task?",
+      "options": [
+        "Return a new token each time, with all earlier tokens still valid",
+        "Return the same existing token each time (idempotent); 201 on first call, and the same status after",
+        "Each call replaces the old token, so the previous one stops working"
+      ],
+      "why": "This decides how tokens are stored and whether old links keep working."
+    },
+    {
+      "question": "What does GET /shared/{token} return, and what happens when the task changes or is deleted?",
+      "options": [
+        "Full task dict, live view; deleted task or unknown token gives 404 {\"error\":\"not found\"}",
+        "Only a subset of fields (omit assignee, created_at, updated_at, etc.) live view; 404 when missing",
+        "Snapshot of the task at share time, which stays visible after edits or deletion"
+      ],
+      "why": "The shared view goes to outsiders, so which fields are exposed and whether it follows the task affects the response and storage."
+    }
+  ],
+  "applied": [],
+  "cost": 0.0182116
+}

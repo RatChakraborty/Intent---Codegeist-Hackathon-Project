@@ -1,0 +1,58 @@
+diff --git a/taskboard/app.py b/taskboard/app.py
+index 4921142..c4c9bda 100644
+--- a/taskboard/app.py
++++ b/taskboard/app.py
+@@ -4,6 +4,8 @@ App.request(method, path, body=None) returns a Response. The HTTP server in
+ server.py and the tests both go through it, so no sockets are needed in tests.
+ """
+ 
++import csv
++import io
+ import json
+ import re
+ from datetime import datetime, timezone
+@@ -40,6 +42,13 @@ def json_response(status, data):
+     return Response(status, json.dumps(data).encode("utf-8"))
+ 
+ 
++def csv_safe(value):
++    """Prefix an apostrophe so Excel does not treat the cell as a formula."""
++    if value and value[0] in "=+-@":
++        return "'" + value
++    return value
++
++
+ def utc_now():
+     return datetime.now(timezone.utc)
+ 
+@@ -51,6 +60,7 @@ class App:
+         self.routes = [
+             ("GET", r"/health", self.health),
+             ("GET", r"/tasks", self.list_tasks),
++            ("GET", r"/reports/workload\.csv", self.workload_report),
+             ("POST", r"/tasks", self.create_task),
+             ("GET", r"/tasks/(\d+)", self.get_task),
+             ("PATCH", r"/tasks/(\d+)", self.update_task),
+@@ -93,6 +103,22 @@ class App:
+             tasks = [t for t in tasks if t["assignee"] == query["assignee"]]
+         return json_response(200, {"tasks": tasks})
+ 
++    def workload_report(self, query, body):
++        counts = {}
++        for task in self.store.all():
++            assignee = task["assignee"]
++            if assignee is None:
++                continue
++            row = counts.setdefault(assignee, [0, 0])
++            row[1 if task["status"] == "done" else 0] += 1
++        out = io.StringIO()
++        writer = csv.writer(out)
++        writer.writerow(["assignee", "open", "done"])
++        for assignee in sorted(counts):
++            open_count, done_count = counts[assignee]
++            writer.writerow([csv_safe(assignee), open_count, done_count])
++        return Response(200, out.getvalue().encode("utf-8"), "text/csv; charset=utf-8")
++
+     def create_task(self, query, body):
+         data = parse_object(body)
+         if "title" not in data:

@@ -1,0 +1,12 @@
+{
+  "issueKey": "TB-204",
+  "createdAt": "2026-12-19T07:24:58.018Z",
+  "spec": "# Find tasks with wildcards (TB-204)\n\nAdd a `match` query parameter to `GET /tasks` so people can find tasks by title with `*` as a wildcard, for example `match=deploy*`. Upper and lower case should not matter.\n\n## Decisions\n- a1: Q: Should `match` be a whole-title match or a substring match? A: The pattern must match the whole title, so `deploy` without a `*` finds only tasks titled exactly that.\n",
+  "decisions": [
+    {
+      "id": "a1",
+      "text": "Q: Should `match` be a whole-title match or a substring match? A: The pattern must match the whole title, so `deploy` without a `*` finds only tasks titled exactly that.",
+      "source": "TB-204"
+    }
+  ]
+}

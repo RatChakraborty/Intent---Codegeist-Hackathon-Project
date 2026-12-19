@@ -1,0 +1,17 @@
+{
+  "issueKey": "TB-203",
+  "createdAt": "2026-12-19T07:13:23.940Z",
+  "spec": "# Workload report for Excel (TB-203)\n\nManagers want to see who is busy. Add `GET /reports/workload.csv` with one row per assignee and the columns `assignee,open,done`. They open it in Excel. `open` is everything that is not done.\n\n## Decisions\n- a1: Q: How should tasks with no assignee (null) appear in the report? A: Tasks with no assignee are left out of the report.\n- a2: Q: Since the file is opened in Excel, how should cells starting with =, +, -, @ (formula injection) and special characters (commas, quotes, non-ASCII) be handled? A: A cell that starts with `=`, `+`, `-` or `@` gets a leading apostrophe, so Excel does not run it as a formula.\n",
+  "decisions": [
+    {
+      "id": "a1",
+      "text": "Q: How should tasks with no assignee (null) appear in the report? A: Tasks with no assignee are left out of the report.",
+      "source": "TB-203"
+    },
+    {
+      "id": "a2",
+      "text": "Q: Since the file is opened in Excel, how should cells starting with =, +, -, @ (formula injection) and special characters (commas, quotes, non-ASCII) be handled? A: A cell that starts with `=`, `+`, `-` or `@` gets a leading apostrophe, so Excel does not run it as a formula.",
+      "source": "TB-203"
+    }
+  ]
+}

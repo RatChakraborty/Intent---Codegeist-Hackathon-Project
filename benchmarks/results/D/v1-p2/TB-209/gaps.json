@@ -1,0 +1,33 @@
+{
+  "gaps": [
+    {
+      "question": "Is there one global template, or one per team? The ticket says 'teams' but the app has no team concept or auth.",
+      "options": [
+        "One global template for the whole app",
+        "One template per team, identified by a new `team` field on tasks or a header",
+        "One global template now, with per-team deferred"
+      ],
+      "why": "This decides the storage shape and the PUT/GET contract, and it may require a new task field."
+    },
+    {
+      "question": "What does GET /tasks/{id}/reminder return when no template has been saved?",
+      "options": [
+        "A built-in default template, e.g. 'Hi {assignee}, {title} is due {due}'",
+        "404 with an error saying no template is set",
+        "400 with an error saying no template is set"
+      ],
+      "why": "The first reminder request will hit this case, and the choice decides the status code and whether a default string is needed."
+    },
+    {
+      "question": "How should unknown placeholders be handled, in PUT validation or at render time? For example `{foo}`, or an escaped literal brace.",
+      "options": [
+        "Reject at PUT with 400 'unknown placeholder: foo' and allow only task field names",
+        "Accept at PUT and leave unknown placeholders as literal text at render",
+        "Accept at PUT and return 400 at render time"
+      ],
+      "why": "This decides whether bad templates fail early and how braces and format-string syntax are parsed."
+    }
+  ],
+  "applied": [],
+  "cost": 0.010512400000000002
+}

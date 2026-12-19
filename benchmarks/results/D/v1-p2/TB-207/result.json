@@ -1,0 +1,18 @@
+{
+  "issueKey": "TB-207",
+  "specCreatedAt": "2026-12-19T07:26:31.537Z",
+  "model": "qwen3.5:4b",
+  "checkedAt": "2026-12-19T07:27:03Z",
+  "results": [
+    {
+      "id": "a1",
+      "verdict": "followed",
+      "evidence": "expected = os.environ.get(\"TASKBOARD_ADMIN_TOKEN\")"
+    },
+    {
+      "id": "a2",
+      "verdict": "followed",
+      "evidence": "\"\"\"Remove all tasks; ids keep incrementing.\"\"\""
+    }
+  ]
+}

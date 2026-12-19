@@ -1,0 +1,21 @@
+[
+  {
+    "answer": "A task that is created already `done` also triggers the webhook, not only one that is changed to `done`.",
+    "decisions": [
+      "TB-202.1"
+    ],
+    "question": "When is the webhook fired: on every transition into done, or only the first time? E.g. a PATCH that sets status=done on a task already done, or done -> doing -> done again."
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "What should happen when the send fails (exception, non-2xx, timeout) or is slow?"
+  },
+  {
+    "answer": "The webhook must be a public http or https address. `localhost` and loopback, private and link-local addresses are rejected with 400, so the server cannot be made to call internal systems.",
+    "decisions": [
+      "TB-202.2"
+    ],
+    "question": "How is the webhook URL validated in PUT /webhook?"
+  }
+]

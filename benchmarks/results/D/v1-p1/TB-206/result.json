@@ -1,0 +1,13 @@
+{
+  "issueKey": "TB-206",
+  "specCreatedAt": "2026-12-19T07:15:34.791Z",
+  "model": "qwen3.5:4b",
+  "checkedAt": "2026-12-19T07:16:00Z",
+  "results": [
+    {
+      "id": "a1",
+      "verdict": "followed",
+      "evidence": "return {\"url\": settings[\"url\"], \"api_key_last4\": settings[\"api_key\"][-4:]}"
+    }
+  ]
+}

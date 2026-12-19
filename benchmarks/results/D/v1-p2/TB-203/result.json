@@ -1,0 +1,18 @@
+{
+  "issueKey": "TB-203",
+  "specCreatedAt": "2026-12-19T07:24:16.985Z",
+  "model": "qwen3.5:4b",
+  "checkedAt": "2026-12-19T07:24:44Z",
+  "results": [
+    {
+      "id": "a1",
+      "verdict": "followed",
+      "evidence": "if assignee is None:"
+    },
+    {
+      "id": "a2",
+      "verdict": "followed",
+      "evidence": "if value and value[0] in \"=+-@\":"
+    }
+  ]
+}

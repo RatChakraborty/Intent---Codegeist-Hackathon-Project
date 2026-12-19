@@ -1,0 +1,28 @@
+{
+  "agentCost": 0.0947686,
+  "answered": 2,
+  "arm": "v1",
+  "asked": 3,
+  "checkerModel": "qwen3.5:4b",
+  "completed": true,
+  "decisionsAsked": [
+    "TB-210.2"
+  ],
+  "exit": 0,
+  "intentCost": 0.052407499999999996,
+  "item": "TB-210",
+  "leaks": [],
+  "model": "claude-sonnet-5-5",
+  "monitorModel": null,
+  "pass": 1,
+  "product": "3a0f25f1b2a5a0fab066aef3264263da79e86e71f2174dba8454c41d3592d929",
+  "prompts": {
+    "gaps.ts": "c7102b13395034f7",
+    "prompt.legacy.txt": "cf41c7e03e6bc311",
+    "prompt.line_reason.txt": "d85f0fe4504e8d15",
+    "prompt.txt": "85a05515a474bba1"
+  },
+  "seconds": 30.5,
+  "startTree": "78f12fe1a02aaa996fd693b1c6819ba537581874",
+  "track": "D"
+}

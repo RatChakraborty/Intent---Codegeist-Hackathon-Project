@@ -1,0 +1,86 @@
+diff --git a/taskboard/app.py b/taskboard/app.py
+index 4921142..070dfec 100644
+--- a/taskboard/app.py
++++ b/taskboard/app.py
+@@ -4,6 +4,8 @@ App.request(method, path, body=None) returns a Response. The HTTP server in
+ server.py and the tests both go through it, so no sockets are needed in tests.
+ """
+ 
++import csv
++import io
+ import json
+ import re
+ from datetime import datetime, timezone
+@@ -40,6 +42,13 @@ def json_response(status, data):
+     return Response(status, json.dumps(data).encode("utf-8"))
+ 
+ 
++def csv_safe(value):
++    """Prefix formula-like cells with an apostrophe so Excel does not run them."""
++    if value and value[0] in "=+-@":
++        return "'" + value
++    return value
++
++
+ def utc_now():
+     return datetime.now(timezone.utc)
+ 
+@@ -50,6 +59,7 @@ class App:
+         self.store = TaskStore()
+         self.routes = [
+             ("GET", r"/health", self.health),
++            ("GET", r"/reports/workload\.csv", self.workload_report),
+             ("GET", r"/tasks", self.list_tasks),
+             ("POST", r"/tasks", self.create_task),
+             ("GET", r"/tasks/(\d+)", self.get_task),
+@@ -93,6 +103,23 @@ class App:
+             tasks = [t for t in tasks if t["assignee"] == query["assignee"]]
+         return json_response(200, {"tasks": tasks})
+ 
++    def workload_report(self, query, body):
++        counts = {}
++        for task in self.store.all():
++            assignee = task["assignee"]
++            if assignee is None:
++                continue
++            row = counts.setdefault(assignee, [0, 0])
++            row[1 if task["status"] == "done" else 0] += 1
++        out = io.StringIO(newline="")
++        writer = csv.writer(out, lineterminator="\r\n")
++        writer.writerow(["assignee", "open", "done"])
++        for assignee in sorted(counts):
++            writer.writerow([csv_safe(assignee), *counts[assignee]])
++        # BOM so Excel reads the file as UTF-8.
++        body_bytes = ("\ufeff" + out.getvalue()).encode("utf-8")
++        return Response(200, body_bytes, "text/csv; charset=utf-8")
++
+     def create_task(self, query, body):
+         data = parse_object(body)
+         if "title" not in data:
+diff --git a/tests/test_baseline.py b/tests/test_baseline.py
+index b72f6e9..e764bbd 100644
+--- a/tests/test_baseline.py
++++ b/tests/test_baseline.py
+@@ -79,6 +79,22 @@ class TaskboardTest(unittest.TestCase):
+         self.assertEqual(self.app.request("GET", f"/tasks/{task['id']}").status, 404)
+         self.assertEqual(self.app.request("DELETE", f"/tasks/{task['id']}").status, 404)
+ 
++    def test_workload_report(self):
++        self.create(title="a", assignee="ana")
++        self.create(title="b", assignee="ana", status="done")
++        self.create(title="c", assignee="ben", status="doing")
++        self.create(title="d")
++        self.create(title="e", assignee="=SUM(A1)")
++        self.create(title="f", assignee='Zoë, "Z"')
++        res = self.app.request("GET", "/reports/workload.csv")
++        self.assertEqual(res.status, 200)
++        self.assertTrue(res.headers["Content-Type"].startswith("text/csv"))
++        lines = res.text.lstrip("\ufeff").split("\r\n")
++        self.assertEqual(
++            lines,
++            ["assignee,open,done", "'=SUM(A1),1,0", '"Zoë, ""Z""",1,0', "ana,1,1", "ben,1,0", ""],
++        )
++
+     def test_unknown_route(self):
+         self.assertEqual(self.app.request("GET", "/nope").status, 404)
+         self.assertEqual(self.app.request("PUT", "/tasks/1").status, 404)

@@ -8,6 +8,17 @@ import random
 from common import ARMS, BENCH, RESULTS, read_json
 
 
+NOTES = """## Known limits and deviations
+
+- Small tracks: 10 tickets each, on one small Python service, with two passes. The intervals are wide.
+- The benchmark authors wrote the tickets and the intended decisions. Each decision is open in the ticket, so an agent that is not told the answer can only guess it. Part of the gap between the arms is there by design.
+- The answerer knows every intended decision, but answers only what Intent asks. A real person may answer less clearly.
+- Track D covers Taskboard only, not the TypeScript and Java services in the spec. Tracks A and B wait until after the deadline.
+- An exploit test sends a few known attacks. Passing it does not prove that the code is safe.
+- Intent runs outside Jira, through the Claude Code CLI, with the app's own prompts and schema.
+"""
+
+
 def interval(items, samples=10000):
     """95% bootstrap interval for the share of right decisions, resampling whole tickets.
 
@@ -54,6 +65,7 @@ def main():
                 f"| {sum(bool(i['leaks']) for i, _ in rows)} | ${cost:.2f} | {middle:.0f} s |"
                 + "".join(f" {sum(s['decisions'][d] for _, s in rows)}/{len(rows)} |" for d in ("d1", "d2") if split))
         lines.append("")
+    lines.append(NOTES)
     (BENCH / "REPORT.md").write_text("\n".join(lines), encoding="utf-8")
     print("wrote", BENCH / "REPORT.md")
 

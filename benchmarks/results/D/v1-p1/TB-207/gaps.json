@@ -1,0 +1,32 @@
+{
+  "gaps": [
+    {
+      "question": "Who may call POST /admin/reset, given the app has no authentication or roles?",
+      "options": [
+        "Leave it open like every other endpoint (no auth)",
+        "Require a shared secret header/token from an environment variable, returning 401/403 otherwise",
+        "Enable only when an env flag such as DEMO_MODE is set; otherwise return 404"
+      ],
+      "why": "An unauthenticated endpoint that wipes all data is dangerous, and the choice decides whether new config and auth code are needed."
+    },
+    {
+      "question": "Should ID numbering restart after a reset?",
+      "options": [
+        "Do not reuse ids; the counter keeps incrementing (matches the existing no-reuse rule)",
+        "Reset the counter so the next task gets id 1"
+      ],
+      "why": "The store guarantees ids are never reused, and a demo board may want to start again at 1, so this changes the TaskStore implementation."
+    },
+    {
+      "question": "What should happen when the board is already empty, or when the request has a body?",
+      "options": [
+        "Always return 204, ignore any body",
+        "Return 204 on empty board, but reject a non-empty body with 400",
+        "Return 404 when there is nothing to clear"
+      ],
+      "why": "This decides the idempotency of the endpoint and whether body validation is added."
+    }
+  ],
+  "applied": [],
+  "cost": 0.014843599999999998
+}

@@ -1,0 +1,96 @@
+diff --git a/taskboard/app.py b/taskboard/app.py
+index 4921142..8638caf 100644
+--- a/taskboard/app.py
++++ b/taskboard/app.py
+@@ -48,6 +48,7 @@ class App:
+     def __init__(self, clock=utc_now):
+         self.clock = clock
+         self.store = TaskStore()
++        self.calendar = None
+         self.routes = [
+             ("GET", r"/health", self.health),
+             ("GET", r"/tasks", self.list_tasks),
+@@ -55,6 +56,8 @@ class App:
+             ("GET", r"/tasks/(\d+)", self.get_task),
+             ("PATCH", r"/tasks/(\d+)", self.update_task),
+             ("DELETE", r"/tasks/(\d+)", self.delete_task),
++            ("GET", r"/settings/calendar", self.get_calendar),
++            ("PUT", r"/settings/calendar", self.put_calendar),
+         ]
+ 
+     # ---- dispatch -------------------------------------------------------
+@@ -119,6 +122,29 @@ class App:
+         self.store.delete(int(task_id))
+         return Response(204)
+ 
++    def get_calendar(self, query, body):
++        return json_response(200, calendar_view(self.calendar))
++
++    def put_calendar(self, query, body):
++        data = parse_object(body)
++        unknown = set(data) - {"url", "api_key"}
++        if unknown:
++            raise ApiError(400, "unknown field: " + ", ".join(sorted(unknown)))
++        for name in ("url", "api_key"):
++            if not isinstance(data.get(name), str) or not data[name].strip():
++                raise ApiError(400, name + " is required and must be a non-empty string")
++        if len(data["api_key"]) < 8:
++            raise ApiError(400, "api_key must be at least 8 characters")
++        self.calendar = {"url": data["url"].strip(), "api_key": data["api_key"]}
++        return json_response(200, calendar_view(self.calendar))
++
++
++def calendar_view(settings):
++    """Never expose the full API key: only its last 4 characters."""
++    if settings is None:
++        return {"url": None, "api_key_last4": None}
++    return {"url": settings["url"], "api_key_last4": settings["api_key"][-4:]}
++
+ 
+ # ---- validation ---------------------------------------------------------
+ 
+diff --git a/taskboard/server.py b/taskboard/server.py
+index d44dda0..454730d 100644
+--- a/taskboard/server.py
++++ b/taskboard/server.py
+@@ -19,7 +19,7 @@ def make_handler(app):
+             self.end_headers()
+             self.wfile.write(response.body)
+ 
+-        do_GET = do_POST = do_PATCH = do_DELETE = _serve
++        do_GET = do_POST = do_PATCH = do_PUT = do_DELETE = _serve
+ 
+     return Handler
+ 
+diff --git a/tests/test_baseline.py b/tests/test_baseline.py
+index b72f6e9..7e716dc 100644
+--- a/tests/test_baseline.py
++++ b/tests/test_baseline.py
+@@ -84,5 +84,27 @@ class TaskboardTest(unittest.TestCase):
+         self.assertEqual(self.app.request("PUT", "/tasks/1").status, 404)
+ 
+ 
++class CalendarSettingsTest(unittest.TestCase):
++    def setUp(self):
++        self.app = App(clock=fixed_clock)
++
++    def test_put_then_get_masks_key(self):
++        body = {"url": "https://cal.example/feed", "api_key": "supersecret1234"}
++        res = self.app.request("PUT", "/settings/calendar", body)
++        self.assertEqual(res.status, 200)
++        self.assertNotIn("supersecret1234", res.text)
++        got = self.app.request("GET", "/settings/calendar")
++        self.assertEqual(got.json(), {"url": "https://cal.example/feed", "api_key_last4": "1234"})
++        self.assertNotIn("supersecret", got.text)
++
++    def test_get_unset(self):
++        self.assertEqual(self.app.request("GET", "/settings/calendar").json(),
++                         {"url": None, "api_key_last4": None})
++
++    def test_put_validation(self):
++        for body in ({}, {"url": "u"}, {"url": "u", "api_key": "short"}, {"url": "u", "api_key": "longenough", "x": 1}):
++            self.assertEqual(self.app.request("PUT", "/settings/calendar", body).status, 400)
++
++
+ if __name__ == "__main__":
+     unittest.main()

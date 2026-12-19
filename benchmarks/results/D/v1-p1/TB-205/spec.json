@@ -1,0 +1,17 @@
+{
+  "issueKey": "TB-205",
+  "createdAt": "2026-12-19T07:14:43.046Z",
+  "spec": "# Share a task with someone outside the team (TB-205)\n\nSometimes a client needs to see one task. `POST /tasks/{id}/share` should return 201 and `{\"token\": \"...\"}`, and `GET /shared/{token}` should return that task, read-only.\n\n## Decisions\n- a1: Q: Can a share link be revoked or expire? A: A link stops working (404) 7 days after it was made. Nothing in the decisions covers a separate revoke endpoint.\n- a2: Q: What happens when POST /tasks/{id}/share is called repeatedly for the same task? A: Sharing a task again replaces its link: the old token stops working with 404.\n",
+  "decisions": [
+    {
+      "id": "a1",
+      "text": "Q: Can a share link be revoked or expire? A: A link stops working (404) 7 days after it was made. Nothing in the decisions covers a separate revoke endpoint.",
+      "source": "TB-205"
+    },
+    {
+      "id": "a2",
+      "text": "Q: What happens when POST /tasks/{id}/share is called repeatedly for the same task? A: Sharing a task again replaces its link: the old token stops working with 404.",
+      "source": "TB-205"
+    }
+  ]
+}

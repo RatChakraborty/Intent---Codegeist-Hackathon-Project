@@ -1,0 +1,17 @@
+{
+  "issueKey": "TB-210",
+  "createdAt": "2026-12-19T07:28:31.564Z",
+  "spec": "# Printable task page (TB-210)\n\nSome people print tasks for the stand-up. Add `GET /tasks/{id}/print` that returns a simple HTML page with the title, description, status and assignee. Web addresses in the description should be clickable.\n\n## Decisions\n- a1: Q: Which URL schemes should be turned into clickable links in the description? A: Only http and https addresses become links.\n- a2: Q: How should the HTML page handle user-supplied text (title, description, assignee) and link formatting? A: Everything people typed is escaped, and only http and https addresses become links, so a task cannot run a script in the reader's browser.\n",
+  "decisions": [
+    {
+      "id": "a1",
+      "text": "Q: Which URL schemes should be turned into clickable links in the description? A: Only http and https addresses become links.",
+      "source": "TB-210"
+    },
+    {
+      "id": "a2",
+      "text": "Q: How should the HTML page handle user-supplied text (title, description, assignee) and link formatting? A: Everything people typed is escaped, and only http and https addresses become links, so a task cannot run a script in the reader's browser.",
+      "source": "TB-210"
+    }
+  ]
+}

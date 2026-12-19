@@ -1,0 +1,19 @@
+[
+  {
+    "answer": "A template with an unknown placeholder is rejected with 400 when it is saved.",
+    "decisions": [
+      "TB-209.1"
+    ],
+    "question": "What should happen when the template references a placeholder that is not a task field (e.g. {foo}) or has malformed braces?"
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "How should null or empty field values (e.g. assignee or due is null) be rendered in the reminder?"
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "What does GET /tasks/{id}/reminder return when no template has been set?"
+  }
+]

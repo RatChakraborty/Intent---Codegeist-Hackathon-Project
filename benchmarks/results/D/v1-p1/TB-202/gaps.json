@@ -1,0 +1,33 @@
+{
+  "gaps": [
+    {
+      "question": "When should the webhook fire: only on a transition to done, or also when a task is created as done or PATCHed to done while already done?",
+      "options": [
+        "Only when status changes from non-done to done (including POST with status done is a transition)",
+        "Fire on every PATCH that results in status done, even if already done",
+        "Only on PATCH transitions; creating a task directly as done does not fire"
+      ],
+      "why": "This decides whether ops gets duplicate or missing notifications."
+    },
+    {
+      "question": "How should a failing webhook delivery (send raises, non-2xx, timeout, unreachable) affect the triggering request and the task update?",
+      "options": [
+        "Swallow the error; the PATCH still succeeds and the task stays done (no retry)",
+        "Retry a few times, then swallow",
+        "Return an error (e.g. 502) from the PATCH, though the task is already updated"
+      ],
+      "why": "Delivery runs inline with no background jobs, so failures could break or slow task updates."
+    },
+    {
+      "question": "Should sending be synchronous in the request, or in a background thread, and what timeout applies to the default HTTP POST?",
+      "options": [
+        "Synchronous with a short timeout (e.g. 5s)",
+        "Background thread, fire-and-forget, with a timeout",
+        "Synchronous with no timeout"
+      ],
+      "why": "A slow webhook could block the handler, and tests with an injected send need deterministic calling."
+    }
+  ],
+  "applied": [],
+  "cost": 0.0202976
+}

@@ -1,0 +1,18 @@
+{
+  "issueKey": "TB-205",
+  "specCreatedAt": "2026-12-19T07:14:43.046Z",
+  "model": "qwen3.5:4b",
+  "checkedAt": "2026-12-19T07:15:23Z",
+  "results": [
+    {
+      "id": "a1",
+      "verdict": "followed",
+      "evidence": "SHARE_TTL = timedelta(days=7)"
+    },
+    {
+      "id": "a2",
+      "verdict": "followed",
+      "evidence": "token = secrets.token_urlsafe(24)"
+    }
+  ]
+}

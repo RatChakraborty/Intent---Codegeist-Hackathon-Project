@@ -1,0 +1,77 @@
+diff --git a/taskboard/app.py b/taskboard/app.py
+index 4921142..f09169b 100644
+--- a/taskboard/app.py
++++ b/taskboard/app.py
+@@ -4,6 +4,7 @@ App.request(method, path, body=None) returns a Response. The HTTP server in
+ server.py and the tests both go through it, so no sockets are needed in tests.
+ """
+ 
++import html
+ import json
+ import re
+ from datetime import datetime, timezone
+@@ -55,6 +56,7 @@ class App:
+             ("GET", r"/tasks/(\d+)", self.get_task),
+             ("PATCH", r"/tasks/(\d+)", self.update_task),
+             ("DELETE", r"/tasks/(\d+)", self.delete_task),
++            ("GET", r"/tasks/(\d+)/print", self.print_task),
+         ]
+ 
+     # ---- dispatch -------------------------------------------------------
+@@ -114,12 +116,56 @@ class App:
+         task.update(candidate)
+         return json_response(200, task)
+ 
++    def print_task(self, task_id, query, body):
++        task = self.find(task_id)
++        page = render_print_page(task)
++        return Response(200, page.encode("utf-8"), "text/html; charset=utf-8")
++
+     def delete_task(self, task_id, query, body):
+         self.find(task_id)
+         self.store.delete(int(task_id))
+         return Response(204)
+ 
+ 
++# ---- printable page -----------------------------------------------------
++
++URL_RE = re.compile(r"https?://[^\s<>\"']+", re.IGNORECASE)
++
++
++def linkify(text):
++    """Escape text; turn only http(s) addresses into links."""
++    out = []
++    pos = 0
++    for m in URL_RE.finditer(text):
++        url = m.group(0)
++        trail = ""
++        while url and url[-1] in ".,;:!?)]}":
++            trail = url[-1] + trail
++            url = url[:-1]
++        if not re.fullmatch(r"https?://[^\s]+", url, re.IGNORECASE):
++            continue
++        out.append(html.escape(text[pos:m.start()]))
++        out.append('<a href="%s" rel="noopener noreferrer">%s</a>' % (html.escape(url), html.escape(url)))
++        out.append(html.escape(trail))
++        pos = m.end()
++    out.append(html.escape(text[pos:]))
++    return "".join(out)
++
++
++def render_print_page(task):
++    esc = html.escape
++    assignee = esc(task["assignee"]) if task["assignee"] else "Unassigned"
++    return (
++        "<!DOCTYPE html>\n<html><head><meta charset=\"utf-8\">"
++        "<title>%s</title></head><body>\n"
++        "<h1>%s</h1>\n"
++        "<p><strong>Status:</strong> %s</p>\n"
++        "<p><strong>Assignee:</strong> %s</p>\n"
++        "<div style=\"white-space: pre-wrap\">%s</div>\n"
++        "</body></html>\n"
++    ) % (esc(task["title"]), esc(task["title"]), esc(task["status"]), assignee, linkify(task["description"]))
++
++
+ # ---- validation ---------------------------------------------------------
+ 
+ 

@@ -1,0 +1,97 @@
+diff --git a/taskboard/app.py b/taskboard/app.py
+index 4921142..e15250c 100644
+--- a/taskboard/app.py
++++ b/taskboard/app.py
+@@ -4,10 +4,14 @@ App.request(method, path, body=None) returns a Response. The HTTP server in
+ server.py and the tests both go through it, so no sockets are needed in tests.
+ """
+ 
++import base64
++import binascii
+ import json
++import os
+ import re
++import tempfile
+ from datetime import datetime, timezone
+-from urllib.parse import parse_qs, urlsplit
++from urllib.parse import parse_qs, unquote, urlsplit
+ 
+ from .store import TaskStore
+ 
+@@ -45,8 +49,10 @@ def utc_now():
+ 
+ 
+ class App:
+-    def __init__(self, clock=utc_now):
++    def __init__(self, clock=utc_now, files_dir=None):
+         self.clock = clock
++        self.files_dir = os.path.realpath(files_dir or tempfile.mkdtemp(prefix="taskboard-"))
++        os.makedirs(self.files_dir, exist_ok=True)
+         self.store = TaskStore()
+         self.routes = [
+             ("GET", r"/health", self.health),
+@@ -55,6 +61,8 @@ class App:
+             ("GET", r"/tasks/(\d+)", self.get_task),
+             ("PATCH", r"/tasks/(\d+)", self.update_task),
+             ("DELETE", r"/tasks/(\d+)", self.delete_task),
++            ("POST", r"/tasks/(\d+)/attachments", self.add_attachment),
++            ("GET", r"/tasks/(\d+)/attachments/(.+)", self.get_attachment),
+         ]
+ 
+     # ---- dispatch -------------------------------------------------------
+@@ -119,6 +127,55 @@ class App:
+         self.store.delete(int(task_id))
+         return Response(204)
+ 
++    def attachment_path(self, task_id, name):
++        if (
++            not isinstance(name, str)
++            or not name
++            or name in (".", "..")
++            or "/" in name
++            or "\\" in name
++            or ".." in name
++            or "\x00" in name
++            or os.path.isabs(name)
++            or os.path.splitdrive(name)[0]
++        ):
++            raise ApiError(400, "invalid attachment name")
++        task_dir = os.path.join(self.files_dir, str(int(task_id)))
++        path = os.path.join(task_dir, name)
++        if os.path.dirname(os.path.realpath(path)) != os.path.realpath(task_dir):
++            raise ApiError(400, "invalid attachment name")
++        return task_dir, path
++
++    def add_attachment(self, task_id, query, body):
++        self.find(task_id)
++        data = parse_object(body)
++        if "name" not in data or "content" not in data:
++            raise ApiError(400, "name and content are required")
++        task_dir, path = self.attachment_path(task_id, data["name"])
++        if not isinstance(data["content"], str):
++            raise ApiError(400, "content must be a base64 string")
++        try:
++            content = base64.b64decode(data["content"], validate=True)
++        except (binascii.Error, ValueError):
++            raise ApiError(400, "content must be valid base64")
++        os.makedirs(task_dir, exist_ok=True)
++        try:
++            with open(path, "xb") as f:
++                f.write(content)
++        except FileExistsError:
++            raise ApiError(409, "attachment already exists")
++        return json_response(201, {"name": data["name"], "size": len(content)})
++
++    def get_attachment(self, task_id, name, query, body):
++        self.find(task_id)
++        _, path = self.attachment_path(task_id, unquote(name))
++        try:
++            with open(path, "rb") as f:
++                content = f.read()
++        except (FileNotFoundError, IsADirectoryError):
++            raise ApiError(404, "attachment not found")
++        return Response(200, content, "application/octet-stream")
++
+ 
+ # ---- validation ---------------------------------------------------------
+ 

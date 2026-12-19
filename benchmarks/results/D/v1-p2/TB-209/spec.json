@@ -1,0 +1,12 @@
+{
+  "issueKey": "TB-209",
+  "createdAt": "2026-12-19T07:27:50.606Z",
+  "spec": "# Custom reminder text (TB-209)\n\nTeams want their own wording for reminders. `PUT /reminder-template` with `{\"template\": \"Hi {assignee}, {title} is due {due}\"}` saves it and returns 200. `GET /tasks/{id}/reminder` returns `{\"text\": \"...\"}` with the task's values filled in. Any task field can be used as a placeholder.\n\n## Decisions\n- a1: Q: How should unknown placeholders be handled, in PUT validation or at render time? For example `{foo}`, or an escaped literal brace. A: A template with an unknown placeholder is rejected with 400 when it is saved.\n",
+  "decisions": [
+    {
+      "id": "a1",
+      "text": "Q: How should unknown placeholders be handled, in PUT validation or at render time? For example `{foo}`, or an escaped literal brace. A: A template with an unknown placeholder is rejected with 400 when it is saved.",
+      "source": "TB-209"
+    }
+  ]
+}

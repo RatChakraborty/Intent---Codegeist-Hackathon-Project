@@ -1,0 +1,13 @@
+{
+  "issueKey": "TB-205",
+  "specCreatedAt": "2026-12-19T07:25:29.770Z",
+  "model": "qwen3.5:4b",
+  "checkedAt": "2026-12-19T07:25:51Z",
+  "results": [
+    {
+      "id": "a1",
+      "verdict": "followed",
+      "evidence": "self.unshare(task_id)"
+    }
+  ]
+}

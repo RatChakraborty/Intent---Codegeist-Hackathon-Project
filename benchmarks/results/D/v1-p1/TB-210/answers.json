@@ -1,0 +1,21 @@
+[
+  {
+    "answer": "Only http and https addresses become links.",
+    "decisions": [
+      "TB-210.2"
+    ],
+    "question": "Which URLs in the description should become clickable links?"
+  },
+  {
+    "answer": "Everything people typed is escaped, and only http and https addresses become links.",
+    "decisions": [
+      "TB-210.2"
+    ],
+    "question": "How should the title, description and assignee be escaped, and how should the link anchors be built?"
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "What should the response be when the task does not exist?"
+  }
+]

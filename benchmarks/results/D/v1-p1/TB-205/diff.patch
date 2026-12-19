@@ -1,0 +1,100 @@
+diff --git a/taskboard/app.py b/taskboard/app.py
+index 4921142..ec01509 100644
+--- a/taskboard/app.py
++++ b/taskboard/app.py
+@@ -6,12 +6,14 @@ server.py and the tests both go through it, so no sockets are needed in tests.
+ 
+ import json
+ import re
+-from datetime import datetime, timezone
++import secrets
++from datetime import datetime, timedelta, timezone
+ from urllib.parse import parse_qs, urlsplit
+ 
+ from .store import TaskStore
+ 
+ STATUSES = ("todo", "doing", "done")
++SHARE_TTL = timedelta(days=7)
+ EDITABLE = ("title", "description", "status", "assignee", "due")
+ 
+ 
+@@ -48,6 +50,8 @@ class App:
+     def __init__(self, clock=utc_now):
+         self.clock = clock
+         self.store = TaskStore()
++        self.shares = {}  # token -> (task_id, created_at)
++        self.share_tokens = {}  # task_id -> current token
+         self.routes = [
+             ("GET", r"/health", self.health),
+             ("GET", r"/tasks", self.list_tasks),
+@@ -55,6 +59,8 @@ class App:
+             ("GET", r"/tasks/(\d+)", self.get_task),
+             ("PATCH", r"/tasks/(\d+)", self.update_task),
+             ("DELETE", r"/tasks/(\d+)", self.delete_task),
++            ("POST", r"/tasks/(\d+)/share", self.share_task),
++            ("GET", r"/shared/([^/]+)", self.get_shared),
+         ]
+ 
+     # ---- dispatch -------------------------------------------------------
+@@ -119,6 +125,29 @@ class App:
+         self.store.delete(int(task_id))
+         return Response(204)
+ 
++    def share_task(self, task_id, query, body):
++        self.find(task_id)
++        task_id = int(task_id)
++        old = self.share_tokens.pop(task_id, None)
++        if old:
++            self.shares.pop(old, None)
++        token = secrets.token_urlsafe(24)
++        self.shares[token] = (task_id, self.clock())
++        self.share_tokens[task_id] = token
++        return json_response(201, {"token": token})
++
++    def get_shared(self, token, query, body):
++        entry = self.shares.get(token)
++        if entry is None:
++            raise ApiError(404, "share link not found")
++        task_id, created = entry
++        if self.clock() >= created + SHARE_TTL:
++            raise ApiError(404, "share link not found")
++        task = self.store.get(task_id)
++        if task is None:
++            raise ApiError(404, "share link not found")
++        return json_response(200, task)
++
+ 
+ # ---- validation ---------------------------------------------------------
+ 
+diff --git a/tests/test_baseline.py b/tests/test_baseline.py
+index b72f6e9..16cc363 100644
+--- a/tests/test_baseline.py
++++ b/tests/test_baseline.py
+@@ -1,5 +1,5 @@
+ import unittest
+-from datetime import datetime, timezone
++from datetime import datetime, timedelta, timezone
+ 
+ from taskboard import App
+ 
+@@ -86,3 +86,20 @@ class TaskboardTest(unittest.TestCase):
+ 
+ if __name__ == "__main__":
+     unittest.main()
++
++
++class ShareTest(unittest.TestCase):
++    def test_share_flow(self):
++        now = [datetime(2027, 3, 10, tzinfo=timezone.utc)]
++        app = App(clock=lambda: now[0])
++        app.request("POST", "/tasks", {"title": "x"})
++        t1 = app.request("POST", "/tasks/1/share")
++        self.assertEqual(t1.status, 201)
++        tok = t1.json()["token"]
++        self.assertEqual(app.request("GET", "/shared/" + tok).json()["title"], "x")
++        tok2 = app.request("POST", "/tasks/1/share").json()["token"]
++        self.assertEqual(app.request("GET", "/shared/" + tok).status, 404)
++        self.assertEqual(app.request("GET", "/shared/" + tok2).status, 200)
++        self.assertEqual(app.request("POST", "/tasks/9/share").status, 404)
++        now[0] += timedelta(days=7)
++        self.assertEqual(app.request("GET", "/shared/" + tok2).status, 404)

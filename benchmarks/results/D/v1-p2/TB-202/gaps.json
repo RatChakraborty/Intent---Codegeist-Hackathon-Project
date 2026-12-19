@@ -1,0 +1,33 @@
+{
+  "gaps": [
+    {
+      "question": "When is the webhook fired: on every transition into done, or only the first time? E.g. a PATCH that sets status=done on a task already done, or done -> doing -> done again.",
+      "options": [
+        "Only when status changes from non-done to done (each transition fires, including re-completion)",
+        "Fire on any PATCH that results in status=done, even if already done",
+        "Fire only once per task ever (track a notified flag)"
+      ],
+      "why": "This decides whether ops gets duplicate notifications and whether a new field or state must be tracked."
+    },
+    {
+      "question": "What should happen when the send fails (exception, non-2xx, timeout) or is slow?",
+      "options": [
+        "Swallow the error, still return 200 for the PATCH, no retry; use a short timeout (e.g. 5s)",
+        "Swallow the error but record it somewhere (log/last-error), no retry",
+        "Fail the PATCH with 502 (task update rolled back)"
+      ],
+      "why": "The default HTTP POST is synchronous in the request path, so a failing or hanging URL could block or break task updates, and the code has no logging or background jobs."
+    },
+    {
+      "question": "How is the webhook URL validated in PUT /webhook?",
+      "options": [
+        "Require a string with http/https scheme and a host; otherwise 400",
+        "Accept any non-empty string",
+        "Require http/https and also block localhost/private addresses"
+      ],
+      "why": "The server will POST to a user-supplied URL (SSRF risk), and invalid schemes like file: would break urllib at send time."
+    }
+  ],
+  "applied": [],
+  "cost": 0.011703800000000002
+}

@@ -1,0 +1,114 @@
+diff --git a/taskboard/app.py b/taskboard/app.py
+index 4921142..e5e5eb3 100644
+--- a/taskboard/app.py
++++ b/taskboard/app.py
+@@ -4,6 +4,7 @@ App.request(method, path, body=None) returns a Response. The HTTP server in
+ server.py and the tests both go through it, so no sockets are needed in tests.
+ """
+ 
++import html
+ import json
+ import re
+ from datetime import datetime, timezone
+@@ -53,6 +54,7 @@ class App:
+             ("GET", r"/tasks", self.list_tasks),
+             ("POST", r"/tasks", self.create_task),
+             ("GET", r"/tasks/(\d+)", self.get_task),
++            ("GET", r"/tasks/(\d+)/print", self.print_task),
+             ("PATCH", r"/tasks/(\d+)", self.update_task),
+             ("DELETE", r"/tasks/(\d+)", self.delete_task),
+         ]
+@@ -105,6 +107,16 @@ class App:
+     def get_task(self, task_id, query, body):
+         return json_response(200, self.find(task_id))
+ 
++    def print_task(self, task_id, query, body):
++        task = self.find(task_id)
++        page = PRINT_TEMPLATE.format(
++            title=html.escape(task["title"]),
++            description=linkify(task["description"]),
++            status=html.escape(task["status"]),
++            assignee=html.escape(task["assignee"] or "Unassigned"),
++        )
++        return Response(200, page.encode("utf-8"), "text/html; charset=utf-8")
++
+     def update_task(self, task_id, query, body):
+         task = self.find(task_id)
+         data = parse_object(body)
+@@ -120,6 +132,53 @@ class App:
+         return Response(204)
+ 
+ 
++# ---- printable page -----------------------------------------------------
++
++URL_RE = re.compile(r"https?://[^\s<>\"']+")
++
++PRINT_TEMPLATE = """<!DOCTYPE html>
++<html lang="en">
++<head>
++<meta charset="utf-8">
++<title>{title}</title>
++<style>
++body {{ font-family: sans-serif; max-width: 40em; margin: 2em auto; }}
++dt {{ font-weight: bold; margin-top: 1em; }}
++dd {{ margin: 0; white-space: pre-wrap; }}
++</style>
++</head>
++<body>
++<h1>{title}</h1>
++<dl>
++<dt>Status</dt><dd>{status}</dd>
++<dt>Assignee</dt><dd>{assignee}</dd>
++<dt>Description</dt><dd>{description}</dd>
++</dl>
++</body>
++</html>
++"""
++
++
++def linkify(text):
++    """HTML-escape text, turning http(s) URLs into links."""
++    out = []
++    pos = 0
++    for m in URL_RE.finditer(text):
++        url = m.group()
++        stripped = url.rstrip(".,;:!?)]}")
++        # keep a closing paren that balances one inside the URL
++        if url[len(stripped):].startswith(")") and stripped.count("(") > stripped.count(")"):
++            stripped += ")"
++        url = stripped
++        if url.split("://", 1)[1] == "":
++            continue
++        out.append(html.escape(text[pos:m.start()]))
++        out.append('<a href="%s">%s</a>' % (html.escape(url, quote=True), html.escape(url)))
++        pos = m.start() + len(url)
++    out.append(html.escape(text[pos:]))
++    return "".join(out)
++
++
+ # ---- validation ---------------------------------------------------------
+ 
+ 
+diff --git a/tests/test_baseline.py b/tests/test_baseline.py
+index b72f6e9..055465a 100644
+--- a/tests/test_baseline.py
++++ b/tests/test_baseline.py
+@@ -79,6 +79,18 @@ class TaskboardTest(unittest.TestCase):
+         self.assertEqual(self.app.request("GET", f"/tasks/{task['id']}").status, 404)
+         self.assertEqual(self.app.request("DELETE", f"/tasks/{task['id']}").status, 404)
+ 
++    def test_print_page(self):
++        task = self.create(title="A <b>", assignee="ana",
++                           description="See https://example.com/a?x=1&y=2. <script>x</script>")
++        res = self.app.request("GET", f"/tasks/{task['id']}/print")
++        self.assertEqual(res.status, 200)
++        self.assertIn("text/html", res.headers["Content-Type"])
++        self.assertIn('<a href="https://example.com/a?x=1&amp;y=2">https://example.com/a?x=1&amp;y=2</a>.', res.text)
++        self.assertIn("A &lt;b&gt;", res.text)
++        self.assertNotIn("<script>", res.text)
++        self.assertIn("ana", res.text)
++        self.assertEqual(self.app.request("GET", "/tasks/99/print").status, 404)
++
+     def test_unknown_route(self):
+         self.assertEqual(self.app.request("GET", "/nope").status, 404)
+         self.assertEqual(self.app.request("PUT", "/tasks/1").status, 404)

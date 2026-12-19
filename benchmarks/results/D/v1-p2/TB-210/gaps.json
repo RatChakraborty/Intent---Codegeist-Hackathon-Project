@@ -1,0 +1,33 @@
+{
+  "gaps": [
+    {
+      "question": "Which URL schemes should be turned into clickable links in the description?",
+      "options": [
+        "Only http:// and https:// (safe, blocks javascript: and similar)",
+        "http, https and bare www. addresses (www. gets https:// prefixed)",
+        "http, https and mailto:"
+      ],
+      "why": "Linkifying arbitrary schemes like javascript: would create an XSS hole, and the detection rule changes the regex and the tests."
+    },
+    {
+      "question": "How should the HTML page handle user-supplied text (title, description, assignee) and link formatting?",
+      "options": [
+        "Escape all fields with html.escape, then linkify; links get rel=\"noopener noreferrer\" and target=_blank",
+        "Escape all fields and linkify, plain links without target or rel",
+        "Escape fields; trailing punctuation (.,)) is excluded from the link and the rest is linked"
+      ],
+      "why": "Unescaped task text would allow script injection, and trailing punctuation handling changes which characters end up inside the href."
+    },
+    {
+      "question": "What should the endpoint return for a missing task, and for a non-numeric id?",
+      "options": [
+        "Missing id returns 404 as JSON {\"error\": \"not found\"}; non-numeric id falls through to the existing 404",
+        "Missing id returns 404 as an HTML error page; non-numeric id falls through to the existing 404",
+        "Missing id returns 404 as JSON, and non-numeric id returns 400"
+      ],
+      "why": "The existing convention is JSON errors, but this endpoint serves HTML, so the error format is a choice that changes the handler and tests."
+    }
+  ],
+  "applied": [],
+  "cost": 0.0110069
+}

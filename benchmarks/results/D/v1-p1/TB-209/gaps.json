@@ -1,0 +1,33 @@
+{
+  "gaps": [
+    {
+      "question": "What should happen when the template references a placeholder that is not a task field (e.g. {foo}) or has malformed braces?",
+      "options": [
+        "Reject the PUT with 400 \"unknown placeholder: foo\" and for malformed braces, so only valid templates are saved",
+        "Accept the PUT and leave unknown placeholders as literal text at render time",
+        "Accept the PUT and render unknown placeholders as empty strings"
+      ],
+      "why": "This decides whether validation happens at save time or render time, and avoids a KeyError/500 from str.format."
+    },
+    {
+      "question": "How should null or empty field values (e.g. assignee or due is null) be rendered in the reminder?",
+      "options": [
+        "Render as an empty string",
+        "Render as a fallback like \"unassigned\" / \"no due date\"",
+        "Render the literal text \"None\"/\"null\""
+      ],
+      "why": "Many tasks have null assignee or due, so the output text for common cases depends on this."
+    },
+    {
+      "question": "What does GET /tasks/{id}/reminder return when no template has been set?",
+      "options": [
+        "Use a built-in default template, e.g. \"Reminder: {title} is due {due}\"",
+        "Return 404 with an error such as \"no reminder template\"",
+        "Return 400 with an error asking to configure a template"
+      ],
+      "why": "Without a defined default the endpoint's first-use behavior is a guess."
+    }
+  ],
+  "applied": [],
+  "cost": 0.0202916
+}

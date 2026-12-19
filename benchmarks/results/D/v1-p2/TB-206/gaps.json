@@ -1,0 +1,33 @@
+{
+  "gaps": [
+    {
+      "question": "Should GET /settings/calendar return the api_key in full, masked, or omit it?",
+      "options": [
+        "Return the full api_key",
+        "Return a masked value (e.g. last 4 characters only)",
+        "Omit api_key and return only url plus a has_api_key boolean"
+      ],
+      "why": "The API has no authentication, so returning the secret in full exposes it to anyone who can reach the endpoint."
+    },
+    {
+      "question": "What should GET return when settings have never been saved?",
+      "options": [
+        "404 with {\"error\": \"not found\"}",
+        "200 with {\"url\": null, \"api_key\": null}",
+        "200 with {}"
+      ],
+      "why": "The settings screen needs to handle the first-load case, and each option gives the client different behavior."
+    },
+    {
+      "question": "How should url be validated?",
+      "options": [
+        "Must be a non-empty string, with no format check",
+        "Must be an http(s) URL with a host",
+        "Must be an https URL only, with a maximum length such as 2048"
+      ],
+      "why": "This decides which inputs get a 400 and which get stored, and a later sync will call this URL."
+    }
+  ],
+  "applied": [],
+  "cost": 0.0081382
+}

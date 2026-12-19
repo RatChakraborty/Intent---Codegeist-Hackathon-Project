@@ -1,0 +1,32 @@
+{
+  "gaps": [
+    {
+      "question": "Who may call POST /admin/reset, given the app has no authentication or roles?",
+      "options": [
+        "Leave it open like every other endpoint (no auth)",
+        "Require a shared secret header/token read from an environment variable, returning 401/403 otherwise",
+        "Enable it only when an env flag (e.g. DEMO_MODE) is set, otherwise return 404"
+      ],
+      "why": "This is a destructive wipe of all data, and anyone who can reach the server could trigger it unless some guard is added."
+    },
+    {
+      "question": "Should the task ID counter reset to 1 after the wipe, or keep incrementing?",
+      "options": [
+        "Keep incrementing (IDs are never reused, matching the current store behavior)",
+        "Reset the counter so the next task gets id 1, giving a clean demo board"
+      ],
+      "why": "The store currently guarantees IDs are not reused, and the choice decides whether the store needs a new clear method that resets state."
+    },
+    {
+      "question": "What should the endpoint do when the board is already empty, or when a request body is sent?",
+      "options": [
+        "Always return 204, ignore any body, and do nothing if empty",
+        "Return 204 but reject a non-empty body with 400 per existing validation",
+        "Return 404 when there is nothing to clear"
+      ],
+      "why": "Handling of the empty-board and body cases changes the handler and tests, and a demo-prep script would want to be safely repeatable."
+    }
+  ],
+  "applied": [],
+  "cost": 0.0068952
+}

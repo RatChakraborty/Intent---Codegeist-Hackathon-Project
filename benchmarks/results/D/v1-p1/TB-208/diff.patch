@@ -1,0 +1,52 @@
+diff --git a/taskboard/app.py b/taskboard/app.py
+index 4921142..c3e50bf 100644
+--- a/taskboard/app.py
++++ b/taskboard/app.py
+@@ -12,7 +12,8 @@ from urllib.parse import parse_qs, urlsplit
+ from .store import TaskStore
+ 
+ STATUSES = ("todo", "doing", "done")
+-EDITABLE = ("title", "description", "status", "assignee", "due")
++MAX_IMPORT = 500
++EDITABLE =("title", "description", "status", "assignee", "due")
+ 
+ 
+ class Response:
+@@ -52,7 +53,8 @@ class App:
+             ("GET", r"/health", self.health),
+             ("GET", r"/tasks", self.list_tasks),
+             ("POST", r"/tasks", self.create_task),
+-            ("GET", r"/tasks/(\d+)", self.get_task),
++            ("POST", r"/tasks/import", self.import_tasks),
++        ("GET", r"/tasks/(\d+)", self.get_task),
+             ("PATCH", r"/tasks/(\d+)", self.update_task),
+             ("DELETE", r"/tasks/(\d+)", self.delete_task),
+         ]
+@@ -102,6 +104,27 @@ class App:
+         task["created_at"] = task["updated_at"] = self.now_iso()
+         return json_response(201, self.store.add(task))
+ 
++    def import_tasks(self, query, body):
++        data = parse_object(body)
++        entries = data.get("tasks")
++        if not isinstance(entries, list):
++            raise ApiError(400, "tasks must be a list")
++        if len(entries) > MAX_IMPORT:
++            raise ApiError(400, "at most %d tasks per import" % MAX_IMPORT)
++        imported = 0
++        for entry in entries:
++            if not isinstance(entry, dict) or "title" not in entry:
++                continue
++            task = {"title": "", "description": "", "status": "todo", "assignee": None, "due": None}
++            try:
++                apply_fields(task, entry)
++            except ApiError:
++                continue
++            task["created_at"] = task["updated_at"] = self.now_iso()
++            self.store.add(task)
++            imported += 1
++        return json_response(200, {"imported": imported})
++
+     def get_task(self, task_id, query, body):
+         return json_response(200, self.find(task_id))
+ 

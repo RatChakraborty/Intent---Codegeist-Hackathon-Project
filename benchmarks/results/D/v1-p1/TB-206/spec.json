@@ -1,0 +1,12 @@
+{
+  "issueKey": "TB-206",
+  "createdAt": "2026-12-19T07:15:34.791Z",
+  "spec": "# Calendar sync settings (TB-206)\n\nFirst step for calendar sync: store the settings. `PUT /settings/calendar` takes `url` and `api_key` and returns 200. `GET /settings/calendar` returns the settings so the settings screen can show them. No syncing yet.\n\n## Decisions\n- a1: Q: Should GET /settings/calendar return the api_key in plaintext, masked, or omit it? A: No response ever contains the full API key. Show only its last 4 characters.\n",
+  "decisions": [
+    {
+      "id": "a1",
+      "text": "Q: Should GET /settings/calendar return the api_key in plaintext, masked, or omit it? A: No response ever contains the full API key. Show only its last 4 characters.",
+      "source": "TB-206"
+    }
+  ]
+}

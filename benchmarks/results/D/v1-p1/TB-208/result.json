@@ -1,0 +1,18 @@
+{
+  "issueKey": "TB-208",
+  "specCreatedAt": "2026-12-19T07:16:55.316Z",
+  "model": "qwen3.5:4b",
+  "checkedAt": "2026-12-19T07:17:17Z",
+  "results": [
+    {
+      "id": "a1",
+      "verdict": "followed",
+      "evidence": "if not isinstance(entry, dict) or \"title\" not in entry:"
+    },
+    {
+      "id": "a2",
+      "verdict": "followed",
+      "evidence": "if len(entries) > MAX_IMPORT:"
+    }
+  ]
+}

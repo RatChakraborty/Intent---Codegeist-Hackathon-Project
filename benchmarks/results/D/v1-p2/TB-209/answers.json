@@ -1,0 +1,19 @@
+[
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "Is there one global template, or one per team? The ticket says 'teams' but the app has no team concept or auth."
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "What does GET /tasks/{id}/reminder return when no template has been saved?"
+  },
+  {
+    "answer": "A template with an unknown placeholder is rejected with 400 when it is saved.",
+    "decisions": [
+      "TB-209.1"
+    ],
+    "question": "How should unknown placeholders be handled, in PUT validation or at render time? For example `{foo}`, or an escaped literal brace."
+  }
+]

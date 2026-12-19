@@ -1,0 +1,18 @@
+{
+  "issueKey": "TB-210",
+  "specCreatedAt": "2026-12-19T07:18:15.557Z",
+  "model": "qwen3.5:4b",
+  "checkedAt": "2026-12-19T07:18:45Z",
+  "results": [
+    {
+      "id": "a1",
+      "verdict": "followed",
+      "evidence": "\"\"\"Escape text; turn only http(s) addresses into links.\"\"\""
+    },
+    {
+      "id": "a2",
+      "verdict": "followed",
+      "evidence": "def linkify(text):"
+    }
+  ]
+}

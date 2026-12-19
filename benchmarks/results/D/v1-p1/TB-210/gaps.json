@@ -1,0 +1,33 @@
+{
+  "gaps": [
+    {
+      "question": "Which URLs in the description should become clickable links?",
+      "options": [
+        "Only http:// and https:// URLs",
+        "http(s) URLs plus bare 'www.' addresses (rendered as https)",
+        "Any scheme-like URL, including mailto: and ftp:"
+      ],
+      "why": "The linkify rule decides which text becomes an anchor, and it limits the schemes a user could inject, such as javascript:."
+    },
+    {
+      "question": "How should the title, description and assignee be escaped, and how should the link anchors be built?",
+      "options": [
+        "HTML-escape all fields, then linkify only http(s) URLs. Add rel='noopener noreferrer' and open links in the same tab",
+        "HTML-escape all fields, linkify http(s) URLs, and open links in a new tab with rel='noopener noreferrer'",
+        "Treat the description as trusted HTML and do not escape it"
+      ],
+      "why": "Task text is user-supplied, so how it is escaped decides whether the page is open to script injection."
+    },
+    {
+      "question": "What should the response be when the task does not exist?",
+      "options": [
+        "404 with the existing JSON error, as for GET /tasks/{id}",
+        "404 with a small HTML error page",
+        "404 with a plain text body"
+      ],
+      "why": "Existing conventions raise ApiError as JSON, but this endpoint returns HTML, so the error format has to be chosen."
+    }
+  ],
+  "applied": [],
+  "cost": 0.0388434
+}

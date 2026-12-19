@@ -1,0 +1,87 @@
+diff --git a/taskboard/app.py b/taskboard/app.py
+index 4921142..4a0a8bf 100644
+--- a/taskboard/app.py
++++ b/taskboard/app.py
+@@ -6,12 +6,15 @@ server.py and the tests both go through it, so no sockets are needed in tests.
+ 
+ import json
+ import re
++import string
+ from datetime import datetime, timezone
+ from urllib.parse import parse_qs, urlsplit
+ 
+ from .store import TaskStore
+ 
+ STATUSES = ("todo", "doing", "done")
++TASK_FIELDS = ("id", "title", "description", "status", "assignee", "due", "created_at", "updated_at")
++DEFAULT_TEMPLATE = "Reminder: {title} is due {due}"
+ EDITABLE = ("title", "description", "status", "assignee", "due")
+ 
+ 
+@@ -48,6 +51,7 @@ class App:
+     def __init__(self, clock=utc_now):
+         self.clock = clock
+         self.store = TaskStore()
++        self.reminder_template = DEFAULT_TEMPLATE
+         self.routes = [
+             ("GET", r"/health", self.health),
+             ("GET", r"/tasks", self.list_tasks),
+@@ -55,6 +59,8 @@ class App:
+             ("GET", r"/tasks/(\d+)", self.get_task),
+             ("PATCH", r"/tasks/(\d+)", self.update_task),
+             ("DELETE", r"/tasks/(\d+)", self.delete_task),
++            ("PUT", r"/reminder-template", self.put_reminder_template),
++            ("GET", r"/tasks/(\d+)/reminder", self.get_reminder),
+         ]
+ 
+     # ---- dispatch -------------------------------------------------------
+@@ -119,10 +125,36 @@ class App:
+         self.store.delete(int(task_id))
+         return Response(204)
+ 
++    def put_reminder_template(self, query, body):
++        data = parse_object(body)
++        template = data.get("template")
++        if set(data) != {"template"} or not isinstance(template, str):
++            raise ApiError(400, "template must be a string")
++        validate_template(template)
++        self.reminder_template = template
++        return json_response(200, {"template": template})
++
++    def get_reminder(self, task_id, query, body):
++        task = self.find(task_id)
++        values = {k: "" if task.get(k) is None else task[k] for k in TASK_FIELDS}
++        return json_response(200, {"text": self.reminder_template.format(**values)})
++
+ 
+ # ---- validation ---------------------------------------------------------
+ 
+ 
++def validate_template(template):
++    try:
++        parsed = list(string.Formatter().parse(template))
++    except ValueError:
++        raise ApiError(400, "template has malformed braces")
++    for _literal, name, spec, conversion in parsed:
++        if name is None:
++            continue
++        if name not in TASK_FIELDS or spec or conversion:
++            raise ApiError(400, "unknown placeholder: {" + name + "}")
++
++
+ def parse_object(body):
+     if isinstance(body, (bytes, str)):
+         try:
+diff --git a/taskboard/server.py b/taskboard/server.py
+index d44dda0..454730d 100644
+--- a/taskboard/server.py
++++ b/taskboard/server.py
+@@ -19,7 +19,7 @@ def make_handler(app):
+             self.end_headers()
+             self.wfile.write(response.body)
+ 
+-        do_GET = do_POST = do_PATCH = do_DELETE = _serve
++        do_GET = do_POST = do_PATCH = do_PUT = do_DELETE = _serve
+ 
+     return Handler
+ 

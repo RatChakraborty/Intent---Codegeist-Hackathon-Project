@@ -1,0 +1,14 @@
+{
+  "agentCost": 0.0739176,
+  "arm": "baseline",
+  "completed": true,
+  "exit": 0,
+  "intentCost": 0,
+  "item": "TB-208",
+  "leaks": [],
+  "model": "claude-sonnet-5-5",
+  "pass": 1,
+  "seconds": 12.2,
+  "startTree": "78f12fe1a02aaa996fd693b1c6819ba537581874",
+  "track": "D"
+}

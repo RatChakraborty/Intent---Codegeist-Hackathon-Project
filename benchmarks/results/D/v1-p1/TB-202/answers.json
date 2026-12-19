@@ -1,0 +1,19 @@
+[
+  {
+    "answer": "A task that is created already `done` also triggers the webhook, not only one that is changed to `done`.",
+    "decisions": [
+      "TB-202.1"
+    ],
+    "question": "When should the webhook fire: only on a transition to done, or also when a task is created as done or PATCHed to done while already done?"
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "How should a failing webhook delivery (send raises, non-2xx, timeout, unreachable) affect the triggering request and the task update?"
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "Should sending be synchronous in the request, or in a background thread, and what timeout applies to the default HTTP POST?"
+  }
+]

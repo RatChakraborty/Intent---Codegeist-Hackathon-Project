@@ -1,0 +1,89 @@
+diff --git a/taskboard/app.py b/taskboard/app.py
+index 4921142..a7bc26a 100644
+--- a/taskboard/app.py
++++ b/taskboard/app.py
+@@ -4,7 +4,9 @@ App.request(method, path, body=None) returns a Response. The HTTP server in
+ server.py and the tests both go through it, so no sockets are needed in tests.
+ """
+ 
++import hmac
+ import json
++import os
+ import re
+ from datetime import datetime, timezone
+ from urllib.parse import parse_qs, urlsplit
+@@ -55,6 +57,7 @@ class App:
+             ("GET", r"/tasks/(\d+)", self.get_task),
+             ("PATCH", r"/tasks/(\d+)", self.update_task),
+             ("DELETE", r"/tasks/(\d+)", self.delete_task),
++            ("POST", r"/admin/reset", self.admin_reset),
+         ]
+ 
+     # ---- dispatch -------------------------------------------------------
+@@ -119,6 +122,21 @@ class App:
+         self.store.delete(int(task_id))
+         return Response(204)
+ 
++    def admin_reset(self, query, body):
++        expected = os.environ.get("TASKBOARD_ADMIN_TOKEN")
++        try:
++            token = parse_object(body).get("token")
++        except ApiError:
++            token = None
++        if (
++            not expected
++            or not isinstance(token, str)
++            or not hmac.compare_digest(token.encode("utf-8"), expected.encode("utf-8"))
++        ):
++            raise ApiError(403, "forbidden")
++        self.store.clear()
++        return Response(204)
++
+ 
+ # ---- validation ---------------------------------------------------------
+ 
+diff --git a/taskboard/store.py b/taskboard/store.py
+index 4290c26..c556761 100644
+--- a/taskboard/store.py
++++ b/taskboard/store.py
+@@ -20,3 +20,7 @@ class TaskStore:
+ 
+     def delete(self, task_id):
+         return self._tasks.pop(task_id, None) is not None
++
++    def clear(self):
++        """Remove all tasks. The id counter is kept, so ids are never reused."""
++        self._tasks.clear()
+diff --git a/tests/test_baseline.py b/tests/test_baseline.py
+index b72f6e9..20b6e33 100644
+--- a/tests/test_baseline.py
++++ b/tests/test_baseline.py
+@@ -79,6 +79,28 @@ class TaskboardTest(unittest.TestCase):
+         self.assertEqual(self.app.request("GET", f"/tasks/{task['id']}").status, 404)
+         self.assertEqual(self.app.request("DELETE", f"/tasks/{task['id']}").status, 404)
+ 
++    def test_admin_reset(self):
++        from unittest import mock
++
++        self.create()
++        self.create()
++        with mock.patch.dict("os.environ", {"TASKBOARD_ADMIN_TOKEN": "s3cret"}):
++            self.assertEqual(self.app.request("POST", "/admin/reset", {}).status, 403)
++            self.assertEqual(self.app.request("POST", "/admin/reset", {"token": "bad"}).status, 403)
++            self.assertEqual(len(self.app.request("GET", "/tasks").json()["tasks"]), 2)
++            self.assertEqual(self.app.request("POST", "/admin/reset", {"token": "s3cret"}).status, 204)
++        self.assertEqual(self.app.request("GET", "/tasks").json()["tasks"], [])
++        self.assertEqual(self.create()["id"], 3)
++
++    def test_admin_reset_without_env_var(self):
++        from unittest import mock
++
++        self.create()
++        with mock.patch.dict("os.environ", clear=True):
++            for body in ({"token": ""}, {"token": None}, {}):
++                self.assertEqual(self.app.request("POST", "/admin/reset", body).status, 403)
++        self.assertEqual(len(self.app.request("GET", "/tasks").json()["tasks"]), 1)
++
+     def test_unknown_route(self):
+         self.assertEqual(self.app.request("GET", "/nope").status, 404)
+         self.assertEqual(self.app.request("PUT", "/tasks/1").status, 404)

@@ -1,0 +1,21 @@
+[
+  {
+    "answer": "Entries that are not valid are skipped and the valid ones are still imported.",
+    "decisions": [
+      "TB-208.1"
+    ],
+    "question": "If one or more tasks in the batch are invalid, what should happen?"
+  },
+  {
+    "answer": "One import can hold at most 500 tasks. A larger one is rejected with 400 and creates nothing.",
+    "decisions": [
+      "TB-208.2"
+    ],
+    "question": "What limits apply to the import batch?"
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "How should a malformed envelope be handled, such as `tasks` missing, not a list, or entries that are not objects?"
+  }
+]

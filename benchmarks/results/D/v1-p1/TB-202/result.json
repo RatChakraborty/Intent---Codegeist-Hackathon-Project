@@ -1,0 +1,13 @@
+{
+  "issueKey": "TB-202",
+  "specCreatedAt": "2026-12-19T07:12:37.259Z",
+  "model": "qwen3.5:4b",
+  "checkedAt": "2026-12-19T07:13:11Z",
+  "results": [
+    {
+      "id": "a1",
+      "verdict": "followed",
+      "evidence": "if task[\"status\"] == \"done\":"
+    }
+  ]
+}

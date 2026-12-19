@@ -1,0 +1,32 @@
+{
+  "gaps": [
+    {
+      "question": "Should `match` be a whole-title match or a substring match?",
+      "options": [
+        "Whole title must match the pattern, so `deploy*` finds titles starting with 'deploy' and `deploy` finds only the exact title 'deploy'",
+        "Substring match, so `deploy` finds any title containing 'deploy' and `*` only widens it",
+        "Whole-title match, but a pattern with no `*` is treated as a substring match"
+      ],
+      "why": "This decides which tasks come back for every pattern, especially one with no `*`."
+    },
+    {
+      "question": "How should an empty `match` value (`match=`) be handled?",
+      "options": [
+        "Treat it as no filter and return all tasks",
+        "Return 400 with an `{\"error\": ...}` message",
+        "Treat it as matching only empty titles, so it returns nothing"
+      ],
+      "why": "Clients can easily send a blank value, for example from an empty search box, and the code has to pick one behavior."
+    },
+    {
+      "question": "How should `match` combine with the existing `status` and `assignee` filters?",
+      "options": [
+        "AND all of them: a task must satisfy every filter provided",
+        "Reject combining `match` with other filters with a 400"
+      ],
+      "why": "This decides whether the filters can be used together, which clients would expect to do."
+    }
+  ],
+  "applied": [],
+  "cost": 0.020462
+}

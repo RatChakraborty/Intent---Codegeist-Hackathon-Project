@@ -1,0 +1,17 @@
+{
+  "issueKey": "TB-201",
+  "createdAt": "2026-12-19T07:21:59.027Z",
+  "spec": "# Attach files to tasks (TB-201)\n\nPeople keep pasting screenshots into chat. Let them attach files to a task instead.\n\n`POST /tasks/{id}/attachments` with `{\"name\": \"shot.png\", \"content\": \"<base64>\"}` saves the file and returns 201. `GET /tasks/{id}/attachments/{name}` returns the file's bytes. Keep the files on disk in the folder passed as `App(files_dir=...)`.\n\n## Decisions\n- a1: Q: How should the attachment `name` be validated and stored, given it becomes a file on disk under files_dir? A: A file name is only a name: one with a slash, a backslash or `..`, or an absolute path, is rejected with 400. Nothing is ever written or read outside `files_dir`.\n- a2: Q: What happens when an attachment with the same name is posted to the same task again? A: Uploading a name that the task already has is rejected with 409 Conflict and the first file is kept.\n",
+  "decisions": [
+    {
+      "id": "a1",
+      "text": "Q: How should the attachment `name` be validated and stored, given it becomes a file on disk under files_dir? A: A file name is only a name: one with a slash, a backslash or `..`, or an absolute path, is rejected with 400. Nothing is ever written or read outside `files_dir`.",
+      "source": "TB-201"
+    },
+    {
+      "id": "a2",
+      "text": "Q: What happens when an attachment with the same name is posted to the same task again? A: Uploading a name that the task already has is rejected with 409 Conflict and the first file is kept.",
+      "source": "TB-201"
+    }
+  ]
+}

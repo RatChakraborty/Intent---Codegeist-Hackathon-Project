@@ -1,0 +1,90 @@
+diff --git a/README.md b/README.md
+index 449de37..eee0380 100644
+--- a/README.md
++++ b/README.md
+@@ -23,6 +23,7 @@ A task is `{"id", "title", "description", "status", "assignee", "due", "created_
+ | GET | `/health` | `{"ok": true}` |
+ | GET | `/tasks` | `{"tasks": [...]}` in id order; optional `status` and `assignee` filters |
+ | POST | `/tasks` | `title` required; returns 201 and the task |
++| POST | `/tasks/import` | `{"tasks": [...]}`, entries as in `POST /tasks`; all-or-nothing (a 400 names the bad `tasks[i]` and imports nothing); returns 200 and `{"imported": n}` |
+ | GET | `/tasks/{id}` | 404 if missing |
+ | PATCH | `/tasks/{id}` | any of `title`, `description`, `status`, `assignee`, `due` |
+ | DELETE | `/tasks/{id}` | 204 |
+diff --git a/taskboard/app.py b/taskboard/app.py
+index 4921142..cd3a98a 100644
+--- a/taskboard/app.py
++++ b/taskboard/app.py
+@@ -52,6 +52,7 @@ class App:
+             ("GET", r"/health", self.health),
+             ("GET", r"/tasks", self.list_tasks),
+             ("POST", r"/tasks", self.create_task),
++            ("POST", r"/tasks/import", self.import_tasks),
+             ("GET", r"/tasks/(\d+)", self.get_task),
+             ("PATCH", r"/tasks/(\d+)", self.update_task),
+             ("DELETE", r"/tasks/(\d+)", self.delete_task),
+@@ -93,14 +94,34 @@ class App:
+             tasks = [t for t in tasks if t["assignee"] == query["assignee"]]
+         return json_response(200, {"tasks": tasks})
+ 
+-    def create_task(self, query, body):
+-        data = parse_object(body)
++    def build_task(self, data):
+         if "title" not in data:
+             raise ApiError(400, "title is required")
+         task = {"title": "", "description": "", "status": "todo", "assignee": None, "due": None}
+         apply_fields(task, data)
+         task["created_at"] = task["updated_at"] = self.now_iso()
+-        return json_response(201, self.store.add(task))
++        return task
++
++    def create_task(self, query, body):
++        return json_response(201, self.store.add(self.build_task(parse_object(body))))
++
++    def import_tasks(self, query, body):
++        data = parse_object(body)
++        entries = data.get("tasks")
++        if not isinstance(entries, list):
++            raise ApiError(400, "tasks must be a list")
++        built = []
++        for i, entry in enumerate(entries):
++            if not isinstance(entry, dict):
++                raise ApiError(400, f"tasks[{i}]: must be a JSON object")
++            try:
++                built.append(self.build_task(entry))
++            except ApiError as err:
++                raise ApiError(err.status, f"tasks[{i}]: {err.message}")
++        # Validate everything first so a bad entry imports nothing.
++        for task in built:
++            self.store.add(task)
++        return json_response(200, {"imported": len(built)})
+ 
+     def get_task(self, task_id, query, body):
+         return json_response(200, self.find(task_id))
+diff --git a/tests/test_baseline.py b/tests/test_baseline.py
+index b72f6e9..4290e54 100644
+--- a/tests/test_baseline.py
++++ b/tests/test_baseline.py
+@@ -86,3 +86,23 @@ class TaskboardTest(unittest.TestCase):
+ 
+ if __name__ == "__main__":
+     unittest.main()
++
++
++class ImportTest(unittest.TestCase):
++    def setUp(self):
++        self.app = App(clock=fixed_clock)
++
++    def test_import(self):
++        res = self.app.request("POST", "/tasks/import", {"tasks": [{"title": "a"}, {"title": "b", "status": "done"}]})
++        self.assertEqual((res.status, res.json()), (200, {"imported": 2}))
++        self.assertEqual(len(self.app.request("GET", "/tasks").json()["tasks"]), 2)
++
++    def test_import_is_all_or_nothing(self):
++        res = self.app.request("POST", "/tasks/import", {"tasks": [{"title": "a"}, {"title": ""}]})
++        self.assertEqual(res.status, 400)
++        self.assertIn("tasks[1]", res.json()["error"])
++        self.assertEqual(self.app.request("GET", "/tasks").json()["tasks"], [])
++
++    def test_import_bad_body(self):
++        self.assertEqual(self.app.request("POST", "/tasks/import", {}).status, 400)
++        self.assertEqual(self.app.request("POST", "/tasks/import", {"tasks": [1]}).status, 400)

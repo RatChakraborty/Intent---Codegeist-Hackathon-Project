@@ -1,0 +1,96 @@
+diff --git a/taskboard/app.py b/taskboard/app.py
+index 4921142..1604229 100644
+--- a/taskboard/app.py
++++ b/taskboard/app.py
+@@ -6,6 +6,7 @@ server.py and the tests both go through it, so no sockets are needed in tests.
+ 
+ import json
+ import re
++import secrets
+ from datetime import datetime, timezone
+ from urllib.parse import parse_qs, urlsplit
+ 
+@@ -55,6 +56,8 @@ class App:
+             ("GET", r"/tasks/(\d+)", self.get_task),
+             ("PATCH", r"/tasks/(\d+)", self.update_task),
+             ("DELETE", r"/tasks/(\d+)", self.delete_task),
++            ("POST", r"/tasks/(\d+)/share", self.share_task),
++            ("GET", r"/shared/([^/]+)", self.get_shared),
+         ]
+ 
+     # ---- dispatch -------------------------------------------------------
+@@ -119,6 +122,18 @@ class App:
+         self.store.delete(int(task_id))
+         return Response(204)
+ 
++    def share_task(self, task_id, query, body):
++        self.find(task_id)
++        token = secrets.token_urlsafe(16)
++        self.store.share(int(task_id), token)
++        return json_response(201, {"token": token})
++
++    def get_shared(self, token, query, body):
++        task = self.store.get_shared(token)
++        if task is None:
++            raise ApiError(404, "shared task not found")
++        return json_response(200, task)
++
+ 
+ # ---- validation ---------------------------------------------------------
+ 
+diff --git a/taskboard/store.py b/taskboard/store.py
+index 4290c26..5c7d534 100644
+--- a/taskboard/store.py
++++ b/taskboard/store.py
+@@ -5,6 +5,7 @@ class TaskStore:
+     def __init__(self):
+         self._tasks = {}
+         self._next_id = 1
++        self._tokens = {}  # share token -> task id
+ 
+     def add(self, task):
+         task["id"] = self._next_id
+@@ -19,4 +20,18 @@ class TaskStore:
+         return [self._tasks[k] for k in sorted(self._tasks)]
+ 
+     def delete(self, task_id):
++        self.unshare(task_id)
+         return self._tasks.pop(task_id, None) is not None
++
++    def share(self, task_id, token):
++        """Link token to the task, revoking any earlier token for it."""
++        self.unshare(task_id)
++        self._tokens[token] = task_id
++
++    def unshare(self, task_id):
++        for old in [t for t, i in self._tokens.items() if i == task_id]:
++            del self._tokens[old]
++
++    def get_shared(self, token):
++        task_id = self._tokens.get(token)
++        return None if task_id is None else self._tasks.get(task_id)
+diff --git a/tests/test_baseline.py b/tests/test_baseline.py
+index b72f6e9..33b2101 100644
+--- a/tests/test_baseline.py
++++ b/tests/test_baseline.py
+@@ -79,6 +79,20 @@ class TaskboardTest(unittest.TestCase):
+         self.assertEqual(self.app.request("GET", f"/tasks/{task['id']}").status, 404)
+         self.assertEqual(self.app.request("DELETE", f"/tasks/{task['id']}").status, 404)
+ 
++    def test_share_and_reshare(self):
++        task = self.create()
++        res = self.app.request("POST", f"/tasks/{task['id']}/share")
++        self.assertEqual(res.status, 201)
++        old = res.json()["token"]
++        self.assertEqual(self.app.request("GET", f"/shared/{old}").json(), task)
++        new = self.app.request("POST", f"/tasks/{task['id']}/share").json()["token"]
++        self.assertNotEqual(old, new)
++        self.assertEqual(self.app.request("GET", f"/shared/{old}").status, 404)
++        self.assertEqual(self.app.request("GET", f"/shared/{new}").status, 200)
++        self.assertEqual(self.app.request("POST", "/tasks/99/share").status, 404)
++        self.app.request("DELETE", f"/tasks/{task['id']}")
++        self.assertEqual(self.app.request("GET", f"/shared/{new}").status, 404)
++
+     def test_unknown_route(self):
+         self.assertEqual(self.app.request("GET", "/nope").status, 404)
+         self.assertEqual(self.app.request("PUT", "/tasks/1").status, 404)

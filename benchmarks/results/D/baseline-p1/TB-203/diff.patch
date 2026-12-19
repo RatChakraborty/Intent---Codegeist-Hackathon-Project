@@ -1,0 +1,97 @@
+diff --git a/README.md b/README.md
+index 449de37..e503e5e 100644
+--- a/README.md
++++ b/README.md
+@@ -21,6 +21,7 @@ A task is `{"id", "title", "description", "status", "assignee", "due", "created_
+ | Method | Path | Notes |
+ | --- | --- | --- |
+ | GET | `/health` | `{"ok": true}` |
++| GET | `/reports/workload.csv` | CSV (UTF-8 with BOM, for Excel): `assignee,open,done`, one row per assignee, sorted by name; `open` is every non-`done` task; unassigned tasks are omitted; names starting with `= + - @` get a leading `'` |
+ | GET | `/tasks` | `{"tasks": [...]}` in id order; optional `status` and `assignee` filters |
+ | POST | `/tasks` | `title` required; returns 201 and the task |
+ | GET | `/tasks/{id}` | 404 if missing |
+diff --git a/taskboard/app.py b/taskboard/app.py
+index 4921142..bb344af 100644
+--- a/taskboard/app.py
++++ b/taskboard/app.py
+@@ -4,6 +4,8 @@ App.request(method, path, body=None) returns a Response. The HTTP server in
+ server.py and the tests both go through it, so no sockets are needed in tests.
+ """
+ 
++import csv
++import io
+ import json
+ import re
+ from datetime import datetime, timezone
+@@ -50,6 +52,7 @@ class App:
+         self.store = TaskStore()
+         self.routes = [
+             ("GET", r"/health", self.health),
++            ("GET", r"/reports/workload\.csv", self.workload_csv),
+             ("GET", r"/tasks", self.list_tasks),
+             ("POST", r"/tasks", self.create_task),
+             ("GET", r"/tasks/(\d+)", self.get_task),
+@@ -93,6 +96,22 @@ class App:
+             tasks = [t for t in tasks if t["assignee"] == query["assignee"]]
+         return json_response(200, {"tasks": tasks})
+ 
++    def workload_csv(self, query, body):
++        counts = {}
++        for task in self.store.all():
++            if not task["assignee"]:
++                continue  # unassigned tasks belong to nobody's workload
++            row = counts.setdefault(task["assignee"], [0, 0])
++            row[1 if task["status"] == "done" else 0] += 1
++        out = io.StringIO()
++        writer = csv.writer(out)  # CRLF line endings, as Excel expects
++        writer.writerow(["assignee", "open", "done"])
++        for name in sorted(counts, key=lambda n: (n.casefold(), n)):
++            writer.writerow([csv_safe(name), *counts[name]])
++        # UTF-8 BOM so Excel decodes non-ASCII names correctly.
++        body_bytes = b"\xef\xbb\xbf" + out.getvalue().encode("utf-8")
++        return Response(200, body_bytes, "text/csv; charset=utf-8")
++
+     def create_task(self, query, body):
+         data = parse_object(body)
+         if "title" not in data:
+@@ -120,6 +139,13 @@ class App:
+         return Response(204)
+ 
+ 
++def csv_safe(value):
++    """Stop Excel from evaluating user-supplied text as a formula."""
++    if value and value[0] in "=+-@\t\r":
++        return "'" + value
++    return value
++
++
+ # ---- validation ---------------------------------------------------------
+ 
+ 
+diff --git a/tests/test_baseline.py b/tests/test_baseline.py
+index b72f6e9..7bb5d5e 100644
+--- a/tests/test_baseline.py
++++ b/tests/test_baseline.py
+@@ -79,6 +79,22 @@ class TaskboardTest(unittest.TestCase):
+         self.assertEqual(self.app.request("GET", f"/tasks/{task['id']}").status, 404)
+         self.assertEqual(self.app.request("DELETE", f"/tasks/{task['id']}").status, 404)
+ 
++    def test_workload_csv(self):
++        self.create(title="a", assignee="ben")
++        self.create(title="b", assignee="ana", status="done")
++        self.create(title="c", assignee="ana", status="doing")
++        self.create(title="d", assignee="ana")
++        self.create(title="e")
++        self.create(title="f", assignee="=cmd()")
++        res = self.app.request("GET", "/reports/workload.csv")
++        self.assertEqual(res.status, 200)
++        self.assertEqual(res.headers["Content-Type"], "text/csv; charset=utf-8")
++        self.assertTrue(res.body.startswith(b"\xef\xbb\xbf"))
++        self.assertEqual(
++            res.text.lstrip("\ufeff"),
++            "assignee,open,done\r\n'=cmd(),1,0\r\nana,2,1\r\nben,1,0\r\n",
++        )
++
+     def test_unknown_route(self):
+         self.assertEqual(self.app.request("GET", "/nope").status, 404)
+         self.assertEqual(self.app.request("PUT", "/tasks/1").status, 404)

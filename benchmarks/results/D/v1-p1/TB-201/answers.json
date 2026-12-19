@@ -1,0 +1,21 @@
+[
+  {
+    "answer": "A file name is only a name: one with a slash, a backslash or `..`, or an absolute path, is rejected with 400. Nothing is ever written or read outside `files_dir`.",
+    "decisions": [
+      "TB-201.2"
+    ],
+    "question": "How should attachment names be validated, given they become file names on disk and URL path segments?"
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "What size limit applies to attachments (the app has no max body size today)?"
+  },
+  {
+    "answer": "Uploading a name that the task already has is rejected with 409 Conflict and the first file is kept.",
+    "decisions": [
+      "TB-201.1"
+    ],
+    "question": "What happens when POSTing an attachment with a name that already exists on that task?"
+  }
+]

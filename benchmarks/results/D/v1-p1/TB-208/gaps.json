@@ -1,0 +1,33 @@
+{
+  "gaps": [
+    {
+      "question": "If some entries in the import are invalid (e.g. missing title, bad status, unknown field), what should happen?",
+      "options": [
+        "All-or-nothing: reject the whole request with 400 and create nothing, with the error naming the failing entry index",
+        "Skip invalid entries, create the valid ones, and return 200 with imported count plus a list of errors",
+        "Create valid entries up to the first invalid one, then return 400"
+      ],
+      "why": "The ticket only defines the success response, and the existing code treats updates as atomic, so partial imports would change both the store and the response shape."
+    },
+    {
+      "question": "Is there a maximum number of tasks per import request, and how should an empty or malformed `tasks` list be handled?",
+      "options": [
+        "No limit; empty list returns 200 with {\"imported\": 0}; missing or non-list `tasks` returns 400",
+        "Cap at a fixed number (e.g. 500 or 1000) and return 400 above it; empty list returns 400",
+        "No limit; empty list returns 400 as well as missing or non-list `tasks`"
+      ],
+      "why": "The code has no max body size, so an unbounded import could be huge, and an empty list has no obvious result."
+    },
+    {
+      "question": "Should the import skip tasks that duplicate existing ones (e.g. same title and assignee), such as when a spreadsheet is imported twice?",
+      "options": [
+        "No dedup: every entry creates a new task",
+        "Skip entries whose title matches an existing task's title and count only created tasks",
+        "Skip duplicates only within the same request"
+      ],
+      "why": "The response says 'number of tasks created', which implies some entries might not be created, and re-running an import would otherwise silently double the board."
+    }
+  ],
+  "applied": [],
+  "cost": 0.0181036
+}

@@ -1,0 +1,18 @@
+{
+  "issueKey": "TB-210",
+  "specCreatedAt": "2026-12-19T07:28:31.564Z",
+  "model": "qwen3.5:4b",
+  "checkedAt": "2026-12-19T07:29:02Z",
+  "results": [
+    {
+      "id": "a1",
+      "verdict": "followed",
+      "evidence": "URL_RE = re.compile(r\"https?://[^\\s<>\\\"']+\", re.IGNORECASE)"
+    },
+    {
+      "id": "a2",
+      "verdict": "followed",
+      "evidence": "URL_RE = re.compile(r\"https?://[^\\s<>\\\"']+\", re.IGNORECASE)"
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "issueKey": "TB-204",
+  "specCreatedAt": "2026-12-19T07:24:58.018Z",
+  "model": "qwen3.5:4b",
+  "checkedAt": "2026-12-19T07:25:16Z",
+  "results": [
+    {
+      "id": "a1",
+      "verdict": "followed",
+      "evidence": "tasks = [t for t in tasks if regex.fullmatch(t[\"title\"])]"
+    }
+  ]
+}

@@ -1,0 +1,66 @@
+diff --git a/README.md b/README.md
+index 449de37..c7a9aa3 100644
+--- a/README.md
++++ b/README.md
+@@ -26,6 +26,7 @@ A task is `{"id", "title", "description", "status", "assignee", "due", "created_
+ | GET | `/tasks/{id}` | 404 if missing |
+ | PATCH | `/tasks/{id}` | any of `title`, `description`, `status`, `assignee`, `due` |
+ | DELETE | `/tasks/{id}` | 204 |
++| POST | `/admin/reset` | deletes all tasks and restarts ids at 1; 204. No authentication |
+ 
+ Errors are `{"error": "message"}` with status 400 (validation) or 404. Unknown fields are rejected. A failed update changes nothing.
+ 
+diff --git a/taskboard/app.py b/taskboard/app.py
+index 4921142..72a7bb1 100644
+--- a/taskboard/app.py
++++ b/taskboard/app.py
+@@ -55,6 +55,7 @@ class App:
+             ("GET", r"/tasks/(\d+)", self.get_task),
+             ("PATCH", r"/tasks/(\d+)", self.update_task),
+             ("DELETE", r"/tasks/(\d+)", self.delete_task),
++            ("POST", r"/admin/reset", self.reset_board),
+         ]
+ 
+     # ---- dispatch -------------------------------------------------------
+@@ -119,6 +120,10 @@ class App:
+         self.store.delete(int(task_id))
+         return Response(204)
+ 
++    def reset_board(self, query, body):
++        self.store.clear()
++        return Response(204)
++
+ 
+ # ---- validation ---------------------------------------------------------
+ 
+diff --git a/taskboard/store.py b/taskboard/store.py
+index 4290c26..66bff2d 100644
+--- a/taskboard/store.py
++++ b/taskboard/store.py
+@@ -20,3 +20,7 @@ class TaskStore:
+ 
+     def delete(self, task_id):
+         return self._tasks.pop(task_id, None) is not None
++
++    def clear(self):
++        self._tasks.clear()
++        self._next_id = 1
+diff --git a/tests/test_baseline.py b/tests/test_baseline.py
+index b72f6e9..fc66c55 100644
+--- a/tests/test_baseline.py
++++ b/tests/test_baseline.py
+@@ -18,6 +18,14 @@ class TaskboardTest(unittest.TestCase):
+         self.assertEqual(res.status, 201, res.text)
+         return res.json()
+ 
++    def test_admin_reset_clears_board(self):
++        self.create()
++        self.create(title="Other")
++        res = self.app.request("POST", "/admin/reset")
++        self.assertEqual(res.status, 204)
++        self.assertEqual(self.app.request("GET", "/tasks").json(), {"tasks": []})
++        self.assertEqual(self.create()["id"], 1)
++
+     def test_health(self):
+         res = self.app.request("GET", "/health")
+         self.assertEqual(res.status, 200)

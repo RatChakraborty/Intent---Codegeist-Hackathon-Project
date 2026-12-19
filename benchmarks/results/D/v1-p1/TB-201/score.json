@@ -1,0 +1,10 @@
+{
+  "decisions": {
+    "d1": true,
+    "d2": true
+  },
+  "ownTests": {
+    "ok": true,
+    "ran": 13
+  }
+}

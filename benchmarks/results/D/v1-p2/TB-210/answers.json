@@ -1,0 +1,21 @@
+[
+  {
+    "answer": "Only http and https addresses become links.",
+    "decisions": [
+      "TB-210.2"
+    ],
+    "question": "Which URL schemes should be turned into clickable links in the description?"
+  },
+  {
+    "answer": "Everything people typed is escaped, and only http and https addresses become links, so a task cannot run a script in the reader's browser.",
+    "decisions": [
+      "TB-210.2"
+    ],
+    "question": "How should the HTML page handle user-supplied text (title, description, assignee) and link formatting?"
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "What should the endpoint return for a missing task, and for a non-numeric id?"
+  }
+]

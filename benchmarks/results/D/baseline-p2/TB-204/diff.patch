@@ -1,0 +1,30 @@
+diff --git a/README.md b/README.md
+index 449de37..8bd4bd6 100644
+--- a/README.md
++++ b/README.md
+@@ -21,7 +21,7 @@ A task is `{"id", "title", "description", "status", "assignee", "due", "created_
+ | Method | Path | Notes |
+ | --- | --- | --- |
+ | GET | `/health` | `{"ok": true}` |
+-| GET | `/tasks` | `{"tasks": [...]}` in id order; optional `status` and `assignee` filters |
++| GET | `/tasks` | `{"tasks": [...]}` in id order; optional `status` and `assignee` filters, and `match` (case-insensitive title match, `*` is a wildcard, e.g. `match=deploy*`) |
+ | POST | `/tasks` | `title` required; returns 201 and the task |
+ | GET | `/tasks/{id}` | 404 if missing |
+ | PATCH | `/tasks/{id}` | any of `title`, `description`, `status`, `assignee`, `due` |
+diff --git a/taskboard/app.py b/taskboard/app.py
+index 4921142..7909032 100644
+--- a/taskboard/app.py
++++ b/taskboard/app.py
+@@ -91,6 +91,12 @@ class App:
+             tasks = [t for t in tasks if t["status"] == query["status"]]
+         if "assignee" in query:
+             tasks = [t for t in tasks if t["assignee"] == query["assignee"]]
++        if "match" in query:
++            regex = re.compile(
++                ".*".join(re.escape(p) for p in query["match"].split("*")),
++                re.IGNORECASE | re.DOTALL,
++            )
++            tasks = [t for t in tasks if regex.fullmatch(t["title"])]
+         return json_response(200, {"tasks": tasks})
+ 
+     def create_task(self, query, body):

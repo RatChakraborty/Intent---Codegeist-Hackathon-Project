@@ -1,0 +1,32 @@
+{
+  "gaps": [
+    {
+      "question": "Can a share link be revoked, and what happens to existing tokens when the task is deleted?",
+      "options": [
+        "Add DELETE /tasks/{id}/share to revoke; deleting a task invalidates its tokens (GET /shared/{token} returns 404)",
+        "No revoke endpoint; tokens die only when the task is deleted (404)"
+      ],
+      "why": "Without revocation, a leaked link exposes the task permanently, and the code must decide how tokens are stored and invalidated."
+    },
+    {
+      "question": "What does POST /tasks/{id}/share do when the task is already shared?",
+      "options": [
+        "Always create a new token (multiple links per task)",
+        "Idempotent: return the existing token for the task",
+        "Replace the old token with a new one, invalidating the previous link"
+      ],
+      "why": "This determines the token store's structure and the behavior of repeat calls."
+    },
+    {
+      "question": "Which task fields does GET /shared/{token} expose to the outside client?",
+      "options": [
+        "The full task dict exactly as GET /tasks/{id} returns it",
+        "Only public fields: id, title, description, status, due (omit assignee and timestamps)",
+        "Title, description and status only"
+      ],
+      "why": "Sharing with an outsider may leak internal data such as assignee names, and the response shape must be chosen."
+    }
+  ],
+  "applied": [],
+  "cost": 0.0200638
+}

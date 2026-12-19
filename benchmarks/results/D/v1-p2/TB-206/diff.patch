@@ -1,0 +1,85 @@
+diff --git a/taskboard/app.py b/taskboard/app.py
+index 4921142..1bf3143 100644
+--- a/taskboard/app.py
++++ b/taskboard/app.py
+@@ -48,6 +48,7 @@ class App:
+     def __init__(self, clock=utc_now):
+         self.clock = clock
+         self.store = TaskStore()
++        self.calendar = None
+         self.routes = [
+             ("GET", r"/health", self.health),
+             ("GET", r"/tasks", self.list_tasks),
+@@ -55,6 +56,8 @@ class App:
+             ("GET", r"/tasks/(\d+)", self.get_task),
+             ("PATCH", r"/tasks/(\d+)", self.update_task),
+             ("DELETE", r"/tasks/(\d+)", self.delete_task),
++            ("PUT", r"/settings/calendar", self.put_calendar),
++            ("GET", r"/settings/calendar", self.get_calendar),
+         ]
+ 
+     # ---- dispatch -------------------------------------------------------
+@@ -119,6 +122,27 @@ class App:
+         self.store.delete(int(task_id))
+         return Response(204)
+ 
++    def put_calendar(self, query, body):
++        data = parse_object(body)
++        unknown = set(data) - {"url", "api_key"}
++        if unknown:
++            raise ApiError(400, "unknown field: " + ", ".join(sorted(unknown)))
++        for field in ("url", "api_key"):
++            if not isinstance(data.get(field), str) or not data[field].strip():
++                raise ApiError(400, field + " must be a non-empty string")
++        self.calendar = {"url": data["url"].strip(), "api_key": data["api_key"]}
++        return json_response(200, calendar_view(self.calendar))
++
++    def get_calendar(self, query, body):
++        return json_response(200, calendar_view(self.calendar))
++
++
++def calendar_view(settings):
++    """Public view of calendar settings: the api_key is only ever its last 4 characters."""
++    if settings is None:
++        return {"url": None, "api_key": None}
++    return {"url": settings["url"], "api_key": settings["api_key"][-4:]}
++
+ 
+ # ---- validation ---------------------------------------------------------
+ 
+diff --git a/taskboard/server.py b/taskboard/server.py
+index d44dda0..1544701 100644
+--- a/taskboard/server.py
++++ b/taskboard/server.py
+@@ -19,7 +19,7 @@ def make_handler(app):
+             self.end_headers()
+             self.wfile.write(response.body)
+ 
+-        do_GET = do_POST = do_PATCH = do_DELETE = _serve
++        do_GET = do_POST = do_PUT = do_PATCH = do_DELETE = _serve
+ 
+     return Handler
+ 
+diff --git a/tests/test_baseline.py b/tests/test_baseline.py
+index b72f6e9..6a6101d 100644
+--- a/tests/test_baseline.py
++++ b/tests/test_baseline.py
+@@ -18,6 +18,18 @@ class TaskboardTest(unittest.TestCase):
+         self.assertEqual(res.status, 201, res.text)
+         return res.json()
+ 
++    def test_calendar_settings_mask_api_key(self):
++        self.assertEqual(self.app.request("GET", "/settings/calendar").status, 200)
++        res = self.app.request("PUT", "/settings/calendar", {"url": "https://c.example/x", "api_key": "secret-key-1234"})
++        self.assertEqual(res.status, 200)
++        self.assertEqual(res.json(), {"url": "https://c.example/x", "api_key": "1234"})
++        self.assertNotIn("secret", res.text)
++        got = self.app.request("GET", "/settings/calendar")
++        self.assertEqual(got.json(), {"url": "https://c.example/x", "api_key": "1234"})
++
++    def test_calendar_settings_validation(self):
++        self.assertEqual(self.app.request("PUT", "/settings/calendar", {"url": "u"}).status, 400)
++
+     def test_health(self):
+         res = self.app.request("GET", "/health")
+         self.assertEqual(res.status, 200)

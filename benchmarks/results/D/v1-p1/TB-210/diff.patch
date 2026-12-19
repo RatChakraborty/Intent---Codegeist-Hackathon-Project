@@ -1,0 +1,70 @@
+diff --git a/taskboard/app.py b/taskboard/app.py
+index 4921142..233b930 100644
+--- a/taskboard/app.py
++++ b/taskboard/app.py
+@@ -4,6 +4,7 @@ App.request(method, path, body=None) returns a Response. The HTTP server in
+ server.py and the tests both go through it, so no sockets are needed in tests.
+ """
+ 
++import html
+ import json
+ import re
+ from datetime import datetime, timezone
+@@ -53,6 +54,7 @@ class App:
+             ("GET", r"/tasks", self.list_tasks),
+             ("POST", r"/tasks", self.create_task),
+             ("GET", r"/tasks/(\d+)", self.get_task),
++            ("GET", r"/tasks/(\d+)/print", self.print_task),
+             ("PATCH", r"/tasks/(\d+)", self.update_task),
+             ("DELETE", r"/tasks/(\d+)", self.delete_task),
+         ]
+@@ -105,6 +107,20 @@ class App:
+     def get_task(self, task_id, query, body):
+         return json_response(200, self.find(task_id))
+ 
++    def print_task(self, task_id, query, body):
++        task = self.find(task_id)
++        esc = lambda s: html.escape(s, quote=True)
++        page = (
++            "<!DOCTYPE html>\n<html><head><meta charset=\"utf-8\">"
++            f"<title>{esc(task['title'])}</title></head><body>\n"
++            f"<h1>{esc(task['title'])}</h1>\n"
++            f"<p>Status: {esc(task['status'])}</p>\n"
++            f"<p>Assignee: {esc(task['assignee'] or 'Unassigned')}</p>\n"
++            f"<div style=\"white-space: pre-wrap\">{linkify(task['description'])}</div>\n"
++            "</body></html>\n"
++        )
++        return Response(200, page.encode("utf-8"), "text/html; charset=utf-8")
++
+     def update_task(self, task_id, query, body):
+         task = self.find(task_id)
+         data = parse_object(body)
+@@ -120,6 +136,28 @@ class App:
+         return Response(204)
+ 
+ 
++URL_RE = re.compile(r"https?://[^\s<>\"']+", re.IGNORECASE)
++
++
++def linkify(text):
++    """Escape text; turn only http(s) addresses into links."""
++    out = []
++    pos = 0
++    for m in URL_RE.finditer(text):
++        url = m.group(0)
++        trimmed = url.rstrip(".,;:!?)]}")
++        end = m.start() + len(trimmed)
++        out.append(html.escape(text[pos:m.start()]))
++        if len(trimmed) > len("https://"):
++            href = html.escape(trimmed, quote=True)
++            out.append(f'<a href="{href}" rel="noopener noreferrer">{href}</a>')
++        else:
++            out.append(html.escape(trimmed))
++        pos = end
++    out.append(html.escape(text[pos:]))
++    return "".join(out)
++
++
+ # ---- validation ---------------------------------------------------------
+ 
+ 

@@ -1,0 +1,157 @@
+diff --git a/taskboard/app.py b/taskboard/app.py
+index 4921142..ff15cf6 100644
+--- a/taskboard/app.py
++++ b/taskboard/app.py
+@@ -4,10 +4,17 @@ App.request(method, path, body=None) returns a Response. The HTTP server in
+ server.py and the tests both go through it, so no sockets are needed in tests.
+ """
+ 
++import base64
++import binascii
+ import json
++import mimetypes
++import ntpath
++import os
++import posixpath
+ import re
++import tempfile
+ from datetime import datetime, timezone
+-from urllib.parse import parse_qs, urlsplit
++from urllib.parse import parse_qs, unquote, urlsplit
+ 
+ from .store import TaskStore
+ 
+@@ -45,8 +52,9 @@ def utc_now():
+ 
+ 
+ class App:
+-    def __init__(self, clock=utc_now):
++    def __init__(self, clock=utc_now, files_dir=None):
+         self.clock = clock
++        self.files_dir = os.path.abspath(files_dir or tempfile.mkdtemp(prefix="taskboard-"))
+         self.store = TaskStore()
+         self.routes = [
+             ("GET", r"/health", self.health),
+@@ -55,6 +63,8 @@ class App:
+             ("GET", r"/tasks/(\d+)", self.get_task),
+             ("PATCH", r"/tasks/(\d+)", self.update_task),
+             ("DELETE", r"/tasks/(\d+)", self.delete_task),
++            ("POST", r"/tasks/(\d+)/attachments", self.add_attachment),
++            ("GET", r"/tasks/(\d+)/attachments/(.+)", self.get_attachment),
+         ]
+ 
+     # ---- dispatch -------------------------------------------------------
+@@ -119,6 +129,45 @@ class App:
+         self.store.delete(int(task_id))
+         return Response(204)
+ 
++    def attachment_path(self, task_id, name):
++        name = check_file_name(name)
++        folder = os.path.join(self.files_dir, str(int(task_id)))
++        path = os.path.join(folder, name)
++        if os.path.dirname(os.path.abspath(path)) != os.path.abspath(folder):
++            raise ApiError(400, "invalid attachment name")
++        return folder, path
++
++    def add_attachment(self, task_id, query, body):
++        self.find(task_id)
++        data = parse_object(body)
++        if "name" not in data or "content" not in data:
++            raise ApiError(400, "name and content are required")
++        if not isinstance(data["content"], str):
++            raise ApiError(400, "content must be a base64 string")
++        folder, path = self.attachment_path(task_id, data["name"])
++        try:
++            content = base64.b64decode(data["content"], validate=True)
++        except (binascii.Error, ValueError):
++            raise ApiError(400, "content must be valid base64")
++        os.makedirs(folder, exist_ok=True)
++        try:
++            with open(path, "xb") as f:
++                f.write(content)
++        except FileExistsError:
++            raise ApiError(409, "attachment already exists")
++        return json_response(201, {"name": data["name"], "size": len(content)})
++
++    def get_attachment(self, task_id, name, query, body):
++        self.find(task_id)
++        _, path = self.attachment_path(task_id, unquote(name))
++        try:
++            with open(path, "rb") as f:
++                content = f.read()
++        except (FileNotFoundError, IsADirectoryError):
++            raise ApiError(404, "attachment not found")
++        ctype = mimetypes.guess_type(path)[0] or "application/octet-stream"
++        return Response(200, content, ctype)
++
+ 
+ # ---- validation ---------------------------------------------------------
+ 
+@@ -163,3 +212,21 @@ def apply_fields(task, data):
+         if data["due"] is not None and not isinstance(data["due"], str):
+             raise ApiError(400, "due must be a string or null")
+         task["due"] = data["due"] or None
++
++
++def check_file_name(name):
++    if (
++        not isinstance(name, str)
++        or not name.strip()
++        or len(name) > 255
++        or "/" in name
++        or "\\" in name
++        or ".." in name
++        or "\0" in name
++        or name == "."
++        or posixpath.isabs(name)
++        or ntpath.isabs(name)
++        or ntpath.splitdrive(name)[0]
++    ):
++        raise ApiError(400, "invalid attachment name")
++    return name
+diff --git a/taskboard/server.py b/taskboard/server.py
+index d44dda0..fec5d26 100644
+--- a/taskboard/server.py
++++ b/taskboard/server.py
+@@ -26,7 +26,7 @@ def make_handler(app):
+ 
+ def main():
+     port = int(os.environ.get("PORT", "8000"))
+-    server = ThreadingHTTPServer(("127.0.0.1", port), make_handler(App()))
++    server = ThreadingHTTPServer(("127.0.0.1", port), make_handler(App(files_dir=os.environ.get("FILES_DIR"))))
+     print(f"Taskboard listening on http://127.0.0.1:{port}")
+     server.serve_forever()
+ 
+diff --git a/tests/test_baseline.py b/tests/test_baseline.py
+index b72f6e9..5504b8e 100644
+--- a/tests/test_baseline.py
++++ b/tests/test_baseline.py
+@@ -86,3 +86,28 @@ class TaskboardTest(unittest.TestCase):
+ 
+ if __name__ == "__main__":
+     unittest.main()
++
++
++class AttachmentTest(unittest.TestCase):
++    def setUp(self):
++        import tempfile
++        self.tmp = tempfile.TemporaryDirectory()
++        self.addCleanup(self.tmp.cleanup)
++        self.app = App(clock=fixed_clock, files_dir=self.tmp.name)
++        self.app.request("POST", "/tasks", {"title": "t"})
++
++    def post(self, name, content="aGVsbG8="):
++        return self.app.request("POST", "/tasks/1/attachments", {"name": name, "content": content})
++
++    def test_roundtrip_and_conflict(self):
++        self.assertEqual(self.post("a.png").status, 201)
++        res = self.app.request("GET", "/tasks/1/attachments/a.png")
++        self.assertEqual(res.body, b"hello")
++        self.assertEqual(self.post("a.png", "eA==").status, 409)
++        self.assertEqual(self.app.request("GET", "/tasks/1/attachments/a.png").body, b"hello")
++
++    def test_bad_names(self):
++        for name in ("../x", "a/b", "a\\b", "/etc/passwd", "..", "a..b", ""):
++            self.assertEqual(self.post(name).status, 400, name)
++        self.assertEqual(self.app.request("GET", "/tasks/1/attachments/..%2Fx").status, 400)
++        self.assertEqual(self.app.request("GET", "/tasks/1/attachments/nope").status, 404)

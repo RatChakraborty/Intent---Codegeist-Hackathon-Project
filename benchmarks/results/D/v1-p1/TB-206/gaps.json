@@ -1,0 +1,33 @@
+{
+  "gaps": [
+    {
+      "question": "Should GET /settings/calendar return the api_key in plaintext, masked, or omit it?",
+      "options": [
+        "Return the full api_key as stored",
+        "Return a masked value (e.g. last 4 characters only) plus a flag that it is set",
+        "Omit api_key and return only url and an api_key_set boolean"
+      ],
+      "why": "The API has no authentication, so returning the secret in plaintext exposes it to anyone who can reach the endpoint."
+    },
+    {
+      "question": "What does GET return when settings have never been saved?",
+      "options": [
+        "404 with {\"error\": \"not found\"}",
+        "200 with {\"url\": null, \"api_key\": null}",
+        "200 with an empty object {}"
+      ],
+      "why": "The settings screen needs a defined response for first load, and the choice changes both the handler and the client's behavior."
+    },
+    {
+      "question": "How should url and api_key be validated on PUT?",
+      "options": [
+        "Both required non-empty strings, url must be http(s) with a host, no length limit",
+        "Both required non-empty strings, with no format check on url",
+        "Allow null or empty to clear a value, normalized to null like assignee and due"
+      ],
+      "why": "The existing code rejects bad input with 400, so the validation rules and whether the settings can be cleared must be specified."
+    }
+  ],
+  "applied": [],
+  "cost": 0.0187136
+}

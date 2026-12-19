@@ -1,0 +1,13 @@
+{
+  "issueKey": "TB-209",
+  "specCreatedAt": "2026-12-19T07:27:50.606Z",
+  "model": "qwen3.5:4b",
+  "checkedAt": "2026-12-19T07:28:20Z",
+  "results": [
+    {
+      "id": "a1",
+      "verdict": "followed",
+      "evidence": "raise ApiError(400, \"unknown placeholder: {\" + name + \"}\")"
+    }
+  ]
+}

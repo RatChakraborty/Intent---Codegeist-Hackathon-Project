@@ -1,0 +1,102 @@
+diff --git a/README.md b/README.md
+index 449de37..334eb50 100644
+--- a/README.md
++++ b/README.md
+@@ -26,6 +26,10 @@ A task is `{"id", "title", "description", "status", "assignee", "due", "created_
+ | GET | `/tasks/{id}` | 404 if missing |
+ | PATCH | `/tasks/{id}` | any of `title`, `description`, `status`, `assignee`, `due` |
+ | DELETE | `/tasks/{id}` | 204 |
++| GET | `/settings/calendar` | `{"url", "api_key"}`; both `null` until set |
++| PUT | `/settings/calendar` | `url` (http/https) and `api_key` required; returns 200 and the settings |
++
++Calendar settings are only stored (in memory); nothing is synced yet.
+ 
+ Errors are `{"error": "message"}` with status 400 (validation) or 404. Unknown fields are rejected. A failed update changes nothing.
+ 
+diff --git a/taskboard/app.py b/taskboard/app.py
+index 4921142..4b1ecb7 100644
+--- a/taskboard/app.py
++++ b/taskboard/app.py
+@@ -48,6 +48,7 @@ class App:
+     def __init__(self, clock=utc_now):
+         self.clock = clock
+         self.store = TaskStore()
++        self.calendar_settings = {"url": None, "api_key": None}
+         self.routes = [
+             ("GET", r"/health", self.health),
+             ("GET", r"/tasks", self.list_tasks),
+@@ -55,6 +56,8 @@ class App:
+             ("GET", r"/tasks/(\d+)", self.get_task),
+             ("PATCH", r"/tasks/(\d+)", self.update_task),
+             ("DELETE", r"/tasks/(\d+)", self.delete_task),
++            ("GET", r"/settings/calendar", self.get_calendar_settings),
++            ("PUT", r"/settings/calendar", self.put_calendar_settings),
+         ]
+ 
+     # ---- dispatch -------------------------------------------------------
+@@ -119,6 +122,24 @@ class App:
+         self.store.delete(int(task_id))
+         return Response(204)
+ 
++    def get_calendar_settings(self, query, body):
++        return json_response(200, self.calendar_settings)
++
++    def put_calendar_settings(self, query, body):
++        data = parse_object(body)
++        unknown = set(data) - {"url", "api_key"}
++        if unknown:
++            raise ApiError(400, "unknown field: " + ", ".join(sorted(unknown)))
++        for field in ("url", "api_key"):
++            value = data.get(field)
++            if not isinstance(value, str) or not value.strip():
++                raise ApiError(400, field + " must be a non-empty string")
++        url = data["url"].strip()
++        if urlsplit(url).scheme not in ("http", "https") or not urlsplit(url).netloc:
++            raise ApiError(400, "url must be an http(s) URL")
++        self.calendar_settings = {"url": url, "api_key": data["api_key"].strip()}
++        return json_response(200, self.calendar_settings)
++
+ 
+ # ---- validation ---------------------------------------------------------
+ 
+diff --git a/taskboard/server.py b/taskboard/server.py
+index d44dda0..454730d 100644
+--- a/taskboard/server.py
++++ b/taskboard/server.py
+@@ -19,7 +19,7 @@ def make_handler(app):
+             self.end_headers()
+             self.wfile.write(response.body)
+ 
+-        do_GET = do_POST = do_PATCH = do_DELETE = _serve
++        do_GET = do_POST = do_PATCH = do_PUT = do_DELETE = _serve
+ 
+     return Handler
+ 
+diff --git a/tests/test_baseline.py b/tests/test_baseline.py
+index b72f6e9..d8d939b 100644
+--- a/tests/test_baseline.py
++++ b/tests/test_baseline.py
+@@ -86,3 +86,23 @@ class TaskboardTest(unittest.TestCase):
+ 
+ if __name__ == "__main__":
+     unittest.main()
++
++
++class CalendarSettingsTest(unittest.TestCase):
++    def setUp(self):
++        self.app = App(clock=fixed_clock)
++
++    def test_default_then_put_then_get(self):
++        res = self.app.request("GET", "/settings/calendar")
++        self.assertEqual(res.json(), {"url": None, "api_key": None})
++        body = {"url": "https://cal.example.com/feed", "api_key": "k123"}
++        self.assertEqual(self.app.request("PUT", "/settings/calendar", body).status, 200)
++        self.assertEqual(self.app.request("GET", "/settings/calendar").json(), body)
++
++    def test_validation_changes_nothing(self):
++        good = {"url": "https://cal.example.com", "api_key": "k"}
++        self.app.request("PUT", "/settings/calendar", good)
++        for bad in ({"url": "https://x.com"}, {"url": "ftp://x", "api_key": "k"},
++                    {"url": "https://x.com", "api_key": ""}, {**good, "extra": 1}):
++            self.assertEqual(self.app.request("PUT", "/settings/calendar", bad).status, 400)
++        self.assertEqual(self.app.request("GET", "/settings/calendar").json(), good)

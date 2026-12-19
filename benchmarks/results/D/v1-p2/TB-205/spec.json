@@ -1,0 +1,12 @@
+{
+  "issueKey": "TB-205",
+  "createdAt": "2026-12-19T07:25:29.770Z",
+  "spec": "# Share a task with someone outside the team (TB-205)\n\nSometimes a client needs to see one task. `POST /tasks/{id}/share` should return 201 and `{\"token\": \"...\"}`, and `GET /shared/{token}` should return that task, read-only.\n\n## Decisions\n- a1: Q: What does POST /tasks/{id}/share do when the task is already shared? A: Sharing a task again replaces its link: the old token stops working with 404.\n",
+  "decisions": [
+    {
+      "id": "a1",
+      "text": "Q: What does POST /tasks/{id}/share do when the task is already shared? A: Sharing a task again replaces its link: the old token stops working with 404.",
+      "source": "TB-205"
+    }
+  ]
+}

@@ -1,0 +1,76 @@
+diff --git a/taskboard/app.py b/taskboard/app.py
+index 4921142..842eca2 100644
+--- a/taskboard/app.py
++++ b/taskboard/app.py
+@@ -4,6 +4,8 @@ App.request(method, path, body=None) returns a Response. The HTTP server in
+ server.py and the tests both go through it, so no sockets are needed in tests.
+ """
+ 
++import csv
++import io
+ import json
+ import re
+ from datetime import datetime, timezone
+@@ -50,6 +52,7 @@ class App:
+         self.store = TaskStore()
+         self.routes = [
+             ("GET", r"/health", self.health),
++            ("GET", r"/reports/workload\.csv", self.workload_report),
+             ("GET", r"/tasks", self.list_tasks),
+             ("POST", r"/tasks", self.create_task),
+             ("GET", r"/tasks/(\d+)", self.get_task),
+@@ -93,6 +96,22 @@ class App:
+             tasks = [t for t in tasks if t["assignee"] == query["assignee"]]
+         return json_response(200, {"tasks": tasks})
+ 
++    def workload_report(self, query, body):
++        counts = {}
++        for task in self.store.all():
++            if not task["assignee"]:
++                continue
++            row = counts.setdefault(task["assignee"], {"open": 0, "done": 0})
++            row["done" if task["status"] == "done" else "open"] += 1
++        out = io.StringIO()
++        writer = csv.writer(out, lineterminator="\r\n")
++        writer.writerow(["assignee", "open", "done"])
++        for name in sorted(counts, key=lambda n: (n.casefold(), n)):
++            writer.writerow([csv_safe(name), counts[name]["open"], counts[name]["done"]])
++        # UTF-8 BOM so Excel decodes non-ASCII names correctly.
++        body = ("\ufeff" + out.getvalue()).encode("utf-8")
++        return Response(200, body, "text/csv; charset=utf-8")
++
+     def create_task(self, query, body):
+         data = parse_object(body)
+         if "title" not in data:
+@@ -120,6 +139,11 @@ class App:
+         return Response(204)
+ 
+ 
++def csv_safe(value):
++    """Stop Excel from evaluating user text as a formula."""
++    return "'" + value if value[:1] in ("=", "+", "-", "@", "\t", "\r") else value
++
++
+ # ---- validation ---------------------------------------------------------
+ 
+ 
+diff --git a/tests/test_baseline.py b/tests/test_baseline.py
+index b72f6e9..093e171 100644
+--- a/tests/test_baseline.py
++++ b/tests/test_baseline.py
+@@ -83,6 +83,15 @@ class TaskboardTest(unittest.TestCase):
+         self.assertEqual(self.app.request("GET", "/nope").status, 404)
+         self.assertEqual(self.app.request("PUT", "/tasks/1").status, 404)
+ 
++    def test_workload_report(self):
++        for title, assignee, status in [("a", "bob", "todo"), ("b", "bob", "done"), ("c", "Ana", "doing"),
++                                        ("d", None, "todo"), ("e", "=evil", "todo")]:
++            self.app.request("POST", "/tasks", {"title": title, "assignee": assignee, "status": status})
++        res = self.app.request("GET", "/reports/workload.csv")
++        self.assertEqual(res.status, 200)
++        self.assertEqual(res.headers["Content-Type"], "text/csv; charset=utf-8")
++        self.assertEqual(res.text, "\ufeffassignee,open,done\r\n'=evil,1,0\r\nAna,1,0\r\nbob,1,1\r\n")
++
+ 
+ if __name__ == "__main__":
+     unittest.main()

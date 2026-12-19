@@ -1,0 +1,19 @@
+[
+  {
+    "answer": "No response ever contains the full API key; show only its last 4 characters.",
+    "decisions": [
+      "TB-206.2"
+    ],
+    "question": "Should GET /settings/calendar return the api_key in full, masked, or omit it?"
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "What should GET return when settings have never been saved?"
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "How should url be validated?"
+  }
+]

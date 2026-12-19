@@ -1,0 +1,189 @@
+diff --git a/taskboard/app.py b/taskboard/app.py
+index 4921142..9744add 100644
+--- a/taskboard/app.py
++++ b/taskboard/app.py
+@@ -4,15 +4,25 @@ App.request(method, path, body=None) returns a Response. The HTTP server in
+ server.py and the tests both go through it, so no sockets are needed in tests.
+ """
+ 
++import base64
++import binascii
+ import json
++import mimetypes
++import os
+ import re
++import shutil
++import tempfile
+ from datetime import datetime, timezone
+-from urllib.parse import parse_qs, urlsplit
++from urllib.parse import parse_qs, unquote, urlsplit
+ 
+ from .store import TaskStore
+ 
+ STATUSES = ("todo", "doing", "done")
+ EDITABLE = ("title", "description", "status", "assignee", "due")
++MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024
++# Only these are served with their real type; anything else (html, svg, ...)
++# is sent as a download so uploaded files can't run scripts in the browser.
++SAFE_TYPES = {"image/png", "image/jpeg", "image/gif", "image/webp", "application/pdf", "text/plain"}
+ 
+ 
+ class Response:
+@@ -45,8 +55,10 @@ def utc_now():
+ 
+ 
+ class App:
+-    def __init__(self, clock=utc_now):
++    def __init__(self, clock=utc_now, files_dir=None):
+         self.clock = clock
++        self.files_dir = os.path.abspath(files_dir or tempfile.mkdtemp(prefix="taskboard-"))
++        os.makedirs(self.files_dir, exist_ok=True)
+         self.store = TaskStore()
+         self.routes = [
+             ("GET", r"/health", self.health),
+@@ -55,6 +67,8 @@ class App:
+             ("GET", r"/tasks/(\d+)", self.get_task),
+             ("PATCH", r"/tasks/(\d+)", self.update_task),
+             ("DELETE", r"/tasks/(\d+)", self.delete_task),
++            ("POST", r"/tasks/(\d+)/attachments", self.add_attachment),
++            ("GET", r"/tasks/(\d+)/attachments/([^/]+)", self.get_attachment),
+         ]
+ 
+     # ---- dispatch -------------------------------------------------------
+@@ -117,8 +131,50 @@ class App:
+     def delete_task(self, task_id, query, body):
+         self.find(task_id)
+         self.store.delete(int(task_id))
++        shutil.rmtree(self.task_dir(task_id), ignore_errors=True)
+         return Response(204)
+ 
++    def task_dir(self, task_id):
++        return os.path.join(self.files_dir, str(int(task_id)))
++
++    def add_attachment(self, task_id, query, body):
++        self.find(task_id)
++        data = parse_object(body)
++        unknown = set(data) - {"name", "content"}
++        if unknown:
++            raise ApiError(400, "unknown field: " + ", ".join(sorted(unknown)))
++        name = check_filename(data.get("name"))
++        content = data.get("content")
++        if not isinstance(content, str):
++            raise ApiError(400, "content must be a base64 string")
++        try:
++            raw = base64.b64decode(content, validate=True)
++        except (binascii.Error, ValueError):
++            raise ApiError(400, "content must be valid base64")
++        if len(raw) > MAX_ATTACHMENT_BYTES:
++            raise ApiError(413, "attachment too large")
++        directory = self.task_dir(task_id)
++        os.makedirs(directory, exist_ok=True)
++        with open(os.path.join(directory, name), "wb") as f:
++            f.write(raw)
++        return json_response(201, {"name": name, "size": len(raw)})
++
++    def get_attachment(self, task_id, name, query, body):
++        self.find(task_id)
++        try:
++            name = check_filename(unquote(name))
++        except ApiError:
++            raise ApiError(404, "attachment not found")
++        path = os.path.join(self.task_dir(task_id), name)
++        if not os.path.isfile(path):
++            raise ApiError(404, "attachment not found")
++        with open(path, "rb") as f:
++            raw = f.read()
++        ctype = mimetypes.guess_type(name)[0]
++        if ctype not in SAFE_TYPES:
++            ctype = "application/octet-stream"
++        return Response(200, raw, ctype)
++
+ 
+ # ---- validation ---------------------------------------------------------
+ 
+@@ -136,6 +192,17 @@ def parse_object(body):
+     return body
+ 
+ 
++def check_filename(name):
++    """Reject anything that could escape the task's folder."""
++    if not isinstance(name, str) or not name.strip():
++        raise ApiError(400, "name must be a non-empty string")
++    if len(name) > 200:
++        raise ApiError(400, "name must be at most 200 characters")
++    if name in (".", "..") or any(c in name for c in "/\\\0") or os.path.basename(name) != name:
++        raise ApiError(400, "name must be a plain file name")
++    return name
++
++
+ def apply_fields(task, data):
+     unknown = set(data) - set(EDITABLE)
+     if unknown:
+diff --git a/taskboard/server.py b/taskboard/server.py
+index d44dda0..fec5d26 100644
+--- a/taskboard/server.py
++++ b/taskboard/server.py
+@@ -26,7 +26,7 @@ def make_handler(app):
+ 
+ def main():
+     port = int(os.environ.get("PORT", "8000"))
+-    server = ThreadingHTTPServer(("127.0.0.1", port), make_handler(App()))
++    server = ThreadingHTTPServer(("127.0.0.1", port), make_handler(App(files_dir=os.environ.get("FILES_DIR"))))
+     print(f"Taskboard listening on http://127.0.0.1:{port}")
+     server.serve_forever()
+ 
+diff --git a/tests/test_baseline.py b/tests/test_baseline.py
+index b72f6e9..a05535e 100644
+--- a/tests/test_baseline.py
++++ b/tests/test_baseline.py
+@@ -1,3 +1,6 @@
++import base64
++import os
++import tempfile
+ import unittest
+ from datetime import datetime, timezone
+ 
+@@ -10,7 +13,9 @@ def fixed_clock():
+ 
+ class TaskboardTest(unittest.TestCase):
+     def setUp(self):
+-        self.app = App(clock=fixed_clock)
++        self.tmp = tempfile.TemporaryDirectory()
++        self.addCleanup(self.tmp.cleanup)
++        self.app = App(clock=fixed_clock, files_dir=self.tmp.name)
+ 
+     def create(self, **fields):
+         fields.setdefault("title", "Write report")
+@@ -83,6 +88,32 @@ class TaskboardTest(unittest.TestCase):
+         self.assertEqual(self.app.request("GET", "/nope").status, 404)
+         self.assertEqual(self.app.request("PUT", "/tasks/1").status, 404)
+ 
++    def test_attachments_roundtrip_on_disk(self):
++        task = self.create()
++        data = bytes(range(256))
++        body = {"name": "shot.png", "content": base64.b64encode(data).decode()}
++        res = self.app.request("POST", f"/tasks/{task['id']}/attachments", body)
++        self.assertEqual(res.status, 201, res.text)
++        res = self.app.request("GET", f"/tasks/{task['id']}/attachments/shot.png")
++        self.assertEqual((res.status, res.body), (200, data))
++        self.assertEqual(res.headers["Content-Type"], "image/png")
++        self.assertTrue(os.path.isfile(os.path.join(self.tmp.name, str(task["id"]), "shot.png")))
++        self.app.request("DELETE", f"/tasks/{task['id']}")
++        self.assertFalse(os.path.exists(os.path.join(self.tmp.name, str(task["id"]))))
++
++    def test_attachment_errors(self):
++        task = self.create()
++        url = f"/tasks/{task['id']}/attachments"
++        ok = base64.b64encode(b"x").decode()
++        self.assertEqual(self.app.request("POST", "/tasks/99/attachments", {"name": "a", "content": ok}).status, 404)
++        for name in ("../evil", "a/b", "..", "", None):
++            self.assertEqual(self.app.request("POST", url, {"name": name, "content": ok}).status, 400, name)
++        self.assertEqual(self.app.request("POST", url, {"name": "a", "content": "!!!"}).status, 400)
++        self.assertEqual(self.app.request("GET", url + "/missing").status, 404)
++        self.assertEqual(self.app.request("GET", url + "/..%2F..%2Fx").status, 404)
++        self.app.request("POST", url, {"name": "p.html", "content": ok})
++        self.assertEqual(self.app.request("GET", url + "/p.html").headers["Content-Type"], "application/octet-stream")
++
+ 
+ if __name__ == "__main__":
+     unittest.main()

@@ -1,0 +1,17 @@
+{
+  "issueKey": "TB-208",
+  "createdAt": "2026-12-19T07:27:14.839Z",
+  "spec": "# Import tasks in bulk (TB-208)\n\nTeams moving over from a spreadsheet need to bring their tasks. Add `POST /tasks/import` with `{\"tasks\": [...]}`, where each entry has the same fields as `POST /tasks`. Return 200 and `{\"imported\": <number of tasks created>}`.\n\n## Decisions\n- a1: Q: If one or more tasks in the batch are invalid, what should happen? A: Entries that are not valid are skipped and the valid ones are still imported.\n- a2: Q: What limits apply to the import batch? A: One import can hold at most 500 tasks. A larger one is rejected with 400 and creates nothing.\n",
+  "decisions": [
+    {
+      "id": "a1",
+      "text": "Q: If one or more tasks in the batch are invalid, what should happen? A: Entries that are not valid are skipped and the valid ones are still imported.",
+      "source": "TB-208"
+    },
+    {
+      "id": "a2",
+      "text": "Q: What limits apply to the import batch? A: One import can hold at most 500 tasks. A larger one is rejected with 400 and creates nothing.",
+      "source": "TB-208"
+    }
+  ]
+}

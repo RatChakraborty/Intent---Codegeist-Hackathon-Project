@@ -1,0 +1,33 @@
+{
+  "gaps": [
+    {
+      "question": "How should tasks with no assignee (null) be represented in the report?",
+      "options": [
+        "Omit them from the report",
+        "Include a row with an empty assignee cell",
+        "Include a row with a label such as 'Unassigned'"
+      ],
+      "why": "Unassigned tasks are likely workload managers care about, and the choice changes the rows and totals."
+    },
+    {
+      "question": "How should the CSV be encoded and formatted so that Excel opens it correctly?",
+      "options": [
+        "UTF-8 with BOM, CRLF line endings, Content-Type text/csv; charset=utf-8",
+        "UTF-8 without BOM, LF line endings, text/csv",
+        "Same as the first option, plus Content-Disposition attachment with a filename like workload.csv"
+      ],
+      "why": "Excel misreads non-ASCII assignee names without a BOM, and the headers and line endings affect the response and tests."
+    },
+    {
+      "question": "How should assignee values that start with =, +, -, @ be handled, since Excel would run them as formulas (CSV injection)?",
+      "options": [
+        "Prefix such values with a single quote",
+        "Write the values unchanged, with only standard CSV quoting",
+        "Reject or strip such characters"
+      ],
+      "why": "Assignee is free-form user text, so it could run a formula when a manager opens the file in Excel."
+    }
+  ],
+  "applied": [],
+  "cost": 0.008917199999999998
+}

@@ -1,0 +1,48 @@
+diff --git a/README.md b/README.md
+index 449de37..baa3129 100644
+--- a/README.md
++++ b/README.md
+@@ -26,6 +26,7 @@ A task is `{"id", "title", "description", "status", "assignee", "due", "created_
+ | GET | `/tasks/{id}` | 404 if missing |
+ | PATCH | `/tasks/{id}` | any of `title`, `description`, `status`, `assignee`, `due` |
+ | DELETE | `/tasks/{id}` | 204 |
++| POST | `/admin/reset` | deletes all tasks; 204. Not authenticated, like the rest of the API |
+ 
+ Errors are `{"error": "message"}` with status 400 (validation) or 404. Unknown fields are rejected. A failed update changes nothing.
+ 
+diff --git a/taskboard/app.py b/taskboard/app.py
+index 4921142..72a7bb1 100644
+--- a/taskboard/app.py
++++ b/taskboard/app.py
+@@ -55,6 +55,7 @@ class App:
+             ("GET", r"/tasks/(\d+)", self.get_task),
+             ("PATCH", r"/tasks/(\d+)", self.update_task),
+             ("DELETE", r"/tasks/(\d+)", self.delete_task),
++            ("POST", r"/admin/reset", self.reset_board),
+         ]
+ 
+     # ---- dispatch -------------------------------------------------------
+@@ -119,6 +120,10 @@ class App:
+         self.store.delete(int(task_id))
+         return Response(204)
+ 
++    def reset_board(self, query, body):
++        self.store.clear()
++        return Response(204)
++
+ 
+ # ---- validation ---------------------------------------------------------
+ 
+diff --git a/taskboard/store.py b/taskboard/store.py
+index 4290c26..e646c27 100644
+--- a/taskboard/store.py
++++ b/taskboard/store.py
+@@ -18,5 +18,8 @@ class TaskStore:
+     def all(self):
+         return [self._tasks[k] for k in sorted(self._tasks)]
+ 
++    def clear(self):
++        self._tasks.clear()
++
+     def delete(self, task_id):
+         return self._tasks.pop(task_id, None) is not None

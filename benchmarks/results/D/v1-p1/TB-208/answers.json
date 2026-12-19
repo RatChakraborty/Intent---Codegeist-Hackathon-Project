@@ -1,0 +1,21 @@
+[
+  {
+    "answer": "Entries that are not valid are skipped and the valid ones are still imported.",
+    "decisions": [
+      "TB-208.1"
+    ],
+    "question": "If some entries in the import are invalid (e.g. missing title, bad status, unknown field), what should happen?"
+  },
+  {
+    "answer": "One import can hold at most 500 tasks; a larger one is rejected with 400 and creates nothing.",
+    "decisions": [
+      "TB-208.2"
+    ],
+    "question": "Is there a maximum number of tasks per import request, and how should an empty or malformed `tasks` list be handled?"
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "Should the import skip tasks that duplicate existing ones (e.g. same title and assignee), such as when a spreadsheet is imported twice?"
+  }
+]

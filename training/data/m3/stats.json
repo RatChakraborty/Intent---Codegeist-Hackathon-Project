@@ -1,0 +1,54 @@
+{
+  "exclusion_file": "/home/claude/intent/benchmarks/EXCLUDE.jsonl",
+  "exclusion_sha256": "0449e39756b96dae3ca77f9bc3dd7c884a2185808ca5532d046989359c71bd3f",
+  "dropped_by_exclusion": {},
+  "train": {
+    "rows": 930,
+    "by_label": {
+      "followed": 399,
+      "violated": 338,
+      "unsure": 193
+    },
+    "by_kind": {
+      "cybernative-followed": 81,
+      "cybernative-violated": 45,
+      "cvefixes-followed": 60,
+      "cvefixes-violated": 60,
+      "eval-data": 100,
+      "template-followed": 218,
+      "template-violated": 193,
+      "template-unsure": 173
+    }
+  },
+  "val": {
+    "rows": 108,
+    "by_label": {
+      "followed": 45,
+      "violated": 52,
+      "unsure": 11
+    },
+    "by_kind": {
+      "cvefixes-followed": 12,
+      "cvefixes-violated": 12,
+      "eval-data": 40,
+      "template-followed": 17,
+      "template-violated": 24,
+      "template-unsure": 3
+    }
+  },
+  "test": {
+    "rows": 103,
+    "by_label": {
+      "followed": 46,
+      "violated": 57
+    },
+    "by_kind": {
+      "cybernative-followed": 14,
+      "cybernative-violated": 13,
+      "cvefixes-followed": 10,
+      "cvefixes-violated": 10,
+      "template-violated": 34,
+      "template-followed": 22
+    }
+  }
+}

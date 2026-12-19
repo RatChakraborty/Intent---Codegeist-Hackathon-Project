@@ -74,4 +74,11 @@ Small gaps in SPEC.md and ADDENDUM.md, and the option chosen.
     - **Button.** **Load security baseline** on the rules page (resolver `loadBaseline`) adds the rules that are missing as `proposed` project rules: `source: "baseline"`, `sourceIssue: "baseline"`, and owner the person who clicked. A rule whose normalized text is already in the project, in any status, is skipped, so a disabled rule is not re-added.
     - **Approval.** Each rule still needs approval, as model output and button presses never approve rules.
     - **Specs.** As with any rule, Find gaps picks which approved rules apply to a ticket, and a spec holds at most 7 rules (`MAX_SPEC_RULES`).
+33. **Feedback questions (ADDENDUM-2 phase 4).**
+    - **Resolver.** `feedbackQuestions` needs a stored report that matches the current spec. It sends the decisions, verdicts, evidence, and the monitor rules proposed from this issue (`source: "monitor"`, `sourceIssue` = this issue) to `GAPS_MODEL` with `FEEDBACK_PROMPT`.
+    - **Cleaning.** Output is cleaned with the same `cleanGap` as Find gaps (now exported), giving at most 3 questions, each with a recommended option.
+    - **No call when nothing went wrong.** When every decision was followed and the monitor blocked nothing, it returns `[]` without a model call, so judges' clicks are not billed for nothing.
+    - **Answers.** An answer goes through the existing `proposeRule` (with `decideRule`), so only lasting answers become proposed rules, and the stored spec is never edited.
+    - **Tried with the real model** (via the Claude Code CLI): for an export ticket with one violated decision, one unsure decision and one monitor block, it asked about each of the three, recommending the safest option each time. With all decisions followed and no block, it returned none.
+    - **Lessons.** Lessons themselves are not stored per issue. Only the rules made from them are, so feedback sees a monitor block only when the upload created a new rule.
 

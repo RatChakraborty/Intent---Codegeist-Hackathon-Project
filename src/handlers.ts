@@ -9,6 +9,7 @@ import { decideRule, MAX_RULE_LENGTH, newRule, reviewRule, usableRules } from '.
 import { matchesSpec, parseCheckReport } from './core/results';
 import { isLessonsBody, lessonRules, parseLessons } from './core/lessons';
 import { baselineRules } from './core/baseline';
+import { feedbackQuestions as coreFeedback } from './core/feedback';
 import type { Answer, CheckReport, Gap, IntentSpec, ProjectContext, Rule, Ticket } from './core/types';
 
 /** An error whose message is safe and useful to show to the person. */
@@ -101,6 +102,23 @@ export async function saveSpec(req: Req): Promise<IntentSpec> {
   const spec = buildSpec(ticket, answers, rules, new Date().toISOString());
   await store.setSpec(spec);
   return spec;
+}
+
+/** Review after a check: up to three questions whose answers can become rules (ADDENDUM-2 3.3). */
+export async function feedbackQuestions(req: Req): Promise<{ questions: Gap[] }> {
+  const key = issueKeyOf(req);
+  accountIdOf(req);
+  const ticket = await readTicket(key);
+  const [spec, report, rules] = await Promise.all([
+    store.getSpec(key),
+    store.getReport(key),
+    store.listRules(ticket.project),
+  ]);
+  if (!spec || !report || !matchesSpec(report, spec)) {
+    throw new UserError('There is no current check result for this issue to review.');
+  }
+  const monitorRules = rules.filter((r) => r.source === 'monitor' && r.sourceIssue === key);
+  return { questions: await coreFeedback(spec, report, monitorRules, askForJson) };
 }
 
 // ---------- Rules proposed from the panel or an agent ----------

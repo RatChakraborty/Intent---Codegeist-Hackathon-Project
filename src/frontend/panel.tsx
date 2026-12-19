@@ -81,6 +81,8 @@ const App = () => {
   const [drafts, setDrafts] = useState<Record<number, Draft>>({});
   const [ruleText, setRuleText] = useState('');
   const [notice, setNotice] = useState('');
+  const [feedback, setFeedback] = useState<Gap[] | null>(null);
+  const [fbDrafts, setFbDrafts] = useState<Record<number, Draft>>({});
 
   const run = async (fn: () => Promise<void>) => {
     setBusy(true);
@@ -126,6 +128,16 @@ const App = () => {
       setState((s) => ({ ...s, spec, stale: !!s.report && s.report.specCreatedAt !== spec.createdAt }));
       setGaps(null);
     });
+
+  const onReview = () =>
+    run(async () => {
+      const r = await call<{ questions: Gap[] }>('feedbackQuestions');
+      setFeedback(r.questions);
+      setFbDrafts({});
+    });
+
+  const setFbDraft = (i: number, change: Partial<Draft>) =>
+    setFbDrafts((d) => ({ ...d, [i]: { ...(d[i] ?? { choice: '', typed: '' }), ...change } }));
 
   const proposeRule = (text: string) =>
     run(async () => {
@@ -231,6 +243,57 @@ const App = () => {
       ) : null}
 
       {state.spec ? <SpecView spec={state.spec} report={state.report} stale={state.stale} /> : null}
+
+      {state.spec && state.report && !state.stale ? (
+        <Stack space="space.100">
+          <Inline space="space.100" alignBlock="center">
+            <Button onClick={onReview} isDisabled={busy}>
+              Review
+            </Button>
+            <Text size="small">Questions about what went wrong, so the next ticket avoids it.</Text>
+          </Inline>
+          {feedback !== null && feedback.length === 0 ? (
+            <SectionMessage appearance="success">
+              <Text>Every decision was followed and nothing was blocked. Nothing to review.</Text>
+            </SectionMessage>
+          ) : null}
+          {(feedback ?? []).map((q, i) => (
+            <Box key={`fb-${i}-${q.question}`}>
+              <Stack space="space.050">
+                <Heading size="xsmall">{q.question}</Heading>
+                {q.why ? <Text size="small">{q.why}</Text> : null}
+                <RadioGroup
+                  name={`fb-${i}`}
+                  isDisabled={busy}
+                  value={fbDrafts[i]?.choice ?? ''}
+                  options={q.options.map((o, j) => ({
+                    name: `fb-${i}`,
+                    value: o,
+                    label: j === q.recommended ? `${o} (Recommended)` : o,
+                  }))}
+                  onChange={(e: any) => setFbDraft(i, { choice: e?.target?.value ?? '' })}
+                />
+                <Textfield
+                  name={`fb-${i}-other`}
+                  placeholder="A different answer"
+                  isDisabled={busy}
+                  value={fbDrafts[i]?.typed ?? ''}
+                  onChange={(e: any) => setFbDraft(i, { typed: e?.target?.value ?? '' })}
+                />
+                {answerOf(fbDrafts[i]) ? (
+                  <Button
+                    appearance="subtle"
+                    isDisabled={busy}
+                    onClick={() => proposeRule(`${q.question.replace(/[?\s]+$/, '')}: ${answerOf(fbDrafts[i])}`)}
+                  >
+                    Propose as rule
+                  </Button>
+                ) : null}
+              </Stack>
+            </Box>
+          ))}
+        </Stack>
+      ) : null}
 
       {notice ? (
         <SectionMessage appearance="information">

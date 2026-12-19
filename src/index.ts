@@ -23,6 +23,7 @@ define('proposeRule', h.proposeRule);
 define('listRules', h.listRules);
 define('updateRule', h.updateRule);
 define('loadBaseline', h.loadBaseline);
+define('feedbackQuestions', h.feedbackQuestions);
 define('getContext', h.getContext);
 define('setContext', h.setContext);
 

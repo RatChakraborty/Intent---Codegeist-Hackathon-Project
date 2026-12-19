@@ -7,7 +7,7 @@ const MAX_OPTIONS = 3;
 
 const norm = (s: string) => s.toLowerCase().replace(/\s+/g, '');
 
-function cleanGap(raw: unknown): Gap | null {
+export function cleanGap(raw: unknown): Gap | null {
   if (!raw || typeof raw !== 'object') return null;
   const g = raw as Record<string, unknown>;
   if (typeof g.question !== 'string' || g.question.trim() === '') return null;

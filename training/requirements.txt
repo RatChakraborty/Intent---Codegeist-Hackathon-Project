@@ -1,0 +1,9 @@
+# data pipelines and evaluation (any machine)
+pyarrow>=15
+huggingface_hub>=0.24
+pytest>=8
+# training (GPU machine or the Kaggle notebook installs these itself)
+# unsloth
+# transformers>=5
+# peft
+# accelerate

@@ -34,7 +34,10 @@ async function call<T>(name: string, payload?: Record<string, unknown>): Promise
 }
 
 const who = (id: string | undefined, me: string | undefined) =>
-  !id ? 'unknown' : id === me ? 'you' : id === 'agent' ? 'an agent' : 'a teammate';
+  !id ? 'unknown' : id === me ? 'you' : id === 'agent' ? 'an agent'
+    : id === 'intent-monitor' ? 'the Intent monitor' : 'a teammate';
+
+const SOURCE_LABEL: Record<string, string> = { monitor: 'monitor', baseline: 'security baseline', agent: 'agent', person: 'person' };
 
 const ContextSection = ({ me }: { me?: string }) => {
   const [context, setContext] = useState<ProjectContext | null>(null);
@@ -144,8 +147,12 @@ const RuleItem = ({
         )}
         <Inline space="space.100" alignBlock="center" shouldWrap>
           <Lozenge appearance={rule.scope === 'project' ? 'inprogress' : 'new'}>{rule.scope}</Lozenge>
+          {rule.source === 'monitor' || rule.source === 'baseline' ? (
+            <Lozenge appearance="removed">{SOURCE_LABEL[rule.source]}</Lozenge>
+          ) : null}
           <Text size="small">
-            From {rule.sourceIssue}, proposed by {who(rule.owner, me)}.
+            From {rule.sourceIssue}, proposed by {who(rule.owner, me)}
+            {rule.source === 'monitor' && rule.category ? ` after it blocked a ${rule.category} change` : ''}.
             {rule.reviewedBy
               ? ` ${rule.status === 'approved' ? 'Approved' : 'Disabled'} by ${who(rule.reviewedBy, me)}${
                   rule.reviewedBy === rule.owner ? ', who is also its author' : ''

@@ -6,6 +6,10 @@ export type Rule = {
   scope: 'personal' | 'project'; owner: string;
   status: 'proposed' | 'approved' | 'disabled';
   sourceIssue: string; createdAt: string; reviewedBy?: string;
+  /** Where the rule came from. Missing on rules made before ADDENDUM-2: treat as 'person' or 'agent' by owner. */
+  source?: 'person' | 'agent' | 'monitor' | 'baseline';
+  /** Monitor category of the denial that produced the rule, such as tls-disabled. */
+  category?: string;
 };
 export type Decision = { id: string; text: string; source: string };
 export type IntentSpec = { issueKey: string; createdAt: string; spec: string; decisions: Decision[] };

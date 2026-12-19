@@ -28,5 +28,14 @@ define('setContext', h.setContext);
 export const handler = resolver.getDefinitions();
 export const getSpecAction = h.getSpecAction;
 export const proposeRuleAction = h.proposeRuleAction;
-export const checkResultsTrigger = h.checkResultsTrigger;
+/**
+ * The web trigger uses a static response (manifest outputs) so the app stays eligible for Runs on
+ * Atlassian: the handler still runs and stores data, and the status picks one of the fixed outputs.
+ */
+const STATIC_OUTPUTS = new Set([200, 400, 401, 404, 405, 409]);
+export const checkResultsTrigger = async (request: any) => {
+  const res = await h.checkResultsTrigger(request);
+  const status = STATIC_OUTPUTS.has(res.statusCode) ? res.statusCode : 400;
+  return { ...res, statusCode: status, outputKey: `status-${status}` };
+};
 export const saveContextAction = h.saveContextAction;

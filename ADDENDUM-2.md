@@ -146,7 +146,7 @@ Each deny appends one line to `.intent/lessons.jsonl`:
 
 **Local, immediate.** A `SessionStart` hook (an extension of today's `--record-base`) returns up to 10 recent distinct lessons as additional context, under the heading "Lessons from earlier Intent checks in this repository". The Monitor also receives them in its user message.
 
-**Team-wide.** At Stop, `check.py` uploads lessons not yet sent to the web trigger, with the body `{"kind":"lessons","issueKey":…,"lessons":[{category, reason, lesson}]}`. The trigger keeps today's status table (section 5.4 of `SPEC.md`), with one addition: a body with `kind: "lessons"` creates `proposed` rules with `source: "monitor"`. It de-duplicates by normalized text against existing rules, accepts at most 10 lessons per request, and returns `200 {"ok":true,"proposed":n}`.
+**Team-wide.** At Stop, `check.py` uploads lessons not yet sent to the web trigger, with the body `{"kind":"lessons","issueKey":…,"lessons":[{category, reason, lesson}]}`. The trigger keeps today's status table (section 5.4 of `SPEC.md`), with one addition: a body with `kind: "lessons"` creates `proposed` rules with `source: "monitor"`. It de-duplicates by normalized text against existing rules, accepts at most 10 lessons per request, and returns `200 {"ok":true}`. The trigger uses a **static** response (fixed outputs per status, `DECISIONS.md` 30), so the body cannot carry a count.
 
 As before, model output never creates anything other than a `proposed` rule. A person approves rules on the rules page, which now shows each rule's source.
 

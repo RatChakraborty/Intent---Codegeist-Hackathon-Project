@@ -7,6 +7,7 @@ import { buildSpec } from './core/spec';
 import { newContext } from './core/context';
 import { decideRule, MAX_RULE_LENGTH, newRule, reviewRule, usableRules } from './core/rules';
 import { matchesSpec, parseCheckReport } from './core/results';
+import { isLessonsBody, lessonRules, parseLessons } from './core/lessons';
 import type { Answer, CheckReport, Gap, IntentSpec, ProjectContext, Rule, Ticket } from './core/types';
 
 /** An error whose message is safe and useful to show to the person. */
@@ -116,6 +117,7 @@ async function propose(
     id: randomUUID(),
     now: new Date().toISOString(),
   });
+  rule.source = owner ? 'person' : 'agent';
   await store.saveRule(rule);
   return { proposed: true, rule };
 }
@@ -223,6 +225,8 @@ function tokenMatches(given: string | undefined): boolean {
 export async function checkResultsTrigger(request: TriggerRequest): Promise<TriggerResponse> {
   if ((request?.method ?? '').toUpperCase() !== 'POST') return respond(405, { error: 'Use POST.' });
   if (!tokenMatches(headerValue(request.headers, 'x-intent-token'))) return respond(401, { error: 'Unauthorized.' });
+  const body = typeof request.body === 'string' ? request.body : '';
+  if (isLessonsBody(body)) return receiveLessons(body);
   const parsed = parseCheckReport(typeof request.body === 'string' ? request.body : '');
   if (!parsed.ok) return respond(400, { error: parsed.error });
   const spec = await store.getSpec(parsed.report.issueKey);
@@ -230,6 +234,24 @@ export async function checkResultsTrigger(request: TriggerRequest): Promise<Trig
   if (!matchesSpec(parsed.report, spec)) return respond(409, { error: 'Report does not match the current spec.' });
   await store.setReport(parsed.report);
   return respond(200, { ok: true });
+}
+
+/** Monitor lessons become proposed project rules; a person approves them on the rules page. */
+async function receiveLessons(body: string): Promise<TriggerResponse> {
+  const parsed = parseLessons(body);
+  if (!parsed.ok) return respond(400, { error: parsed.error });
+  const spec = await store.getSpec(parsed.issueKey);
+  if (!spec) return respond(404, { error: 'No spec for this issue.' });
+  const projectKey = parsed.issueKey.slice(0, parsed.issueKey.lastIndexOf('-'));
+  const rules = lessonRules({
+    existing: await store.listRules(projectKey),
+    lessons: parsed.lessons,
+    issueKey: parsed.issueKey,
+    now: new Date().toISOString(),
+    newId: randomUUID,
+  });
+  for (const rule of rules) await store.saveRule(rule);
+  return respond(200, { ok: true, proposed: rules.length });
 }
 
 // ---------- Project context ----------

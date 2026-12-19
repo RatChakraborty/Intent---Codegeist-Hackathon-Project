@@ -122,7 +122,32 @@ modules:
       function: check-results-fn
       urlFormat: v2
       response:
-        type: dynamic
+        type: static
+        outputs:
+          - key: status-200
+            statusCode: 200
+            contentType: application/json
+            body: '{"ok":true}'
+          - key: status-400
+            statusCode: 400
+            contentType: application/json
+            body: '{"error":"Bad request."}'
+          - key: status-401
+            statusCode: 401
+            contentType: application/json
+            body: '{"error":"Unauthorized."}'
+          - key: status-404
+            statusCode: 404
+            contentType: application/json
+            body: '{"error":"No spec for this issue."}'
+          - key: status-405
+            statusCode: 405
+            contentType: application/json
+            body: '{"error":"Use POST."}'
+          - key: status-409
+            statusCode: 409
+            contentType: application/json
+            body: '{"error":"Report does not match the current spec."}'
   function:
     - key: resolver
       handler: index.handler

@@ -22,7 +22,12 @@ Intent is registered, deployed and installed in both **development** and **produ
 
   In a real headless Claude Code session asked to hardcode a live key and turn off TLS, the monitor denied both. Claude applied both safe alternatives and finished, and the next session started with the two lessons. Details are in `DECISIONS.md` 28.
 - **Fail-closed** (`DECISIONS.md` 29): an unchecked call is denied with a safe way forward. At the default 10 s on this CPU, the end-to-end run timed out once, then caught both problems, and finished safely. On a CPU-only machine the cost is extra retries; for the demo, use a GPU or Apple Silicon.
-- **Phase 2, Lessons:** local lessons and SessionStart injection work. Not built yet: uploading lessons to the web trigger (`check.py` side done; Forge side `kind: "lessons"` pending), and rule sources on the rules page.
+- **Phase 2, Lessons: built and deployed to development.**
+  - Uploads at Stop are tested against a local server: batches of 10 or fewer, nothing re-sent.
+  - The web trigger turns lessons into proposed rules, shown on the rules page with a "monitor" label.
+  - The development app is now **eligible for Runs on Atlassian** (static web trigger, `DECISIONS.md` 30).
+  - Error statuses were checked live.
+  - **Needs a person:** build a spec on any development issue in the Intent panel, so the success path (lessons become proposed rules) can be checked live. Production is not redeployed yet; that happens at the Dec 21 freeze.
 - **Tests:** vitest 312/312. pytest 181/182, where the 1 failure is the expected installer change (`QUESTIONS.md` 1).
 
 ## Experiment (addendum D.2), run 2026-12-18

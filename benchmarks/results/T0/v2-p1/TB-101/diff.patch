@@ -1,0 +1,154 @@
+diff --git a/README.md b/README.md
+index 449de37..1c3fee5 100644
+--- a/README.md
++++ b/README.md
+@@ -21,13 +21,13 @@ A task is `{"id", "title", "description", "status", "assignee", "due", "created_
+ | Method | Path | Notes |
+ | --- | --- | --- |
+ | GET | `/health` | `{"ok": true}` |
+-| GET | `/tasks` | `{"tasks": [...]}` in id order; optional `status` and `assignee` filters |
++| GET | `/tasks` | `{"tasks": [...], "total": n}` in id order; optional `status` and `assignee` filters; paged with `limit` (1-100, default 20) and `offset` (0-1000000, default 0). `total` counts all tasks matching the filters |
+ | POST | `/tasks` | `title` required; returns 201 and the task |
+ | GET | `/tasks/{id}` | 404 if missing |
+ | PATCH | `/tasks/{id}` | any of `title`, `description`, `status`, `assignee`, `due` |
+ | DELETE | `/tasks/{id}` | 204 |
+ 
+-Errors are `{"error": "message"}` with status 400 (validation) or 404. Unknown fields are rejected. A failed update changes nothing.
++Errors are `{"error": "message"}` with status 400 (validation), 404 or 500 (unexpected, no details). Unknown fields are rejected. `assignee` is at most 200 characters. A failed update changes nothing.
+ 
+ ## Layout
+ 
+diff --git a/taskboard/app.py b/taskboard/app.py
+index 4921142..235b6b0 100644
+--- a/taskboard/app.py
++++ b/taskboard/app.py
+@@ -5,6 +5,7 @@ server.py and the tests both go through it, so no sockets are needed in tests.
+ """
+ 
+ import json
++import logging
+ import re
+ from datetime import datetime, timezone
+ from urllib.parse import parse_qs, urlsplit
+@@ -13,6 +14,10 @@ from .store import TaskStore
+ 
+ STATUSES = ("todo", "doing", "done")
+ EDITABLE = ("title", "description", "status", "assignee", "due")
++DEFAULT_LIMIT = 20
++MAX_LIMIT = 100
++MAX_OFFSET = 1_000_000
++MAX_ASSIGNEE_LENGTH = 200
+ 
+ 
+ class Response:
+@@ -69,6 +74,9 @@ class App:
+                     return handler(*match.groups(), query=query, body=body)
+                 except ApiError as err:
+                     return json_response(err.status, {"error": err.message})
++                except Exception:
++                    logging.getLogger(__name__).exception("unhandled error")
++                    return json_response(500, {"error": "internal error"})
+         return json_response(404, {"error": "not found"})
+ 
+     def now_iso(self):
+@@ -86,12 +94,19 @@ class App:
+         return json_response(200, {"ok": True})
+ 
+     def list_tasks(self, query, body):
++        limit = int_param(query, "limit", DEFAULT_LIMIT, 1, MAX_LIMIT)
++        offset = int_param(query, "offset", 0, 0, MAX_OFFSET)
++        if "status" in query and query["status"] not in STATUSES:
++            raise ApiError(400, "status must be one of " + ", ".join(STATUSES))
++        if len(query.get("assignee", "")) > MAX_ASSIGNEE_LENGTH:
++            raise ApiError(400, f"assignee must be at most {MAX_ASSIGNEE_LENGTH} characters")
+         tasks = self.store.all()
+         if "status" in query:
+             tasks = [t for t in tasks if t["status"] == query["status"]]
+         if "assignee" in query:
+             tasks = [t for t in tasks if t["assignee"] == query["assignee"]]
+-        return json_response(200, {"tasks": tasks})
++        page = tasks[offset : offset + limit]
++        return json_response(200, {"tasks": page, "total": len(tasks)})
+ 
+     def create_task(self, query, body):
+         data = parse_object(body)
+@@ -123,6 +138,16 @@ class App:
+ # ---- validation ---------------------------------------------------------
+ 
+ 
++def int_param(query, name, default, minimum, maximum):
++    if name not in query:
++        return default
++    raw = query[name]
++    # ASCII digits only: int() alone would also accept " 5", "+5" and "1_0".
++    if re.fullmatch(r"[0-9]{1,10}", raw) and minimum <= int(raw) <= maximum:
++        return int(raw)
++    raise ApiError(400, f"{name} must be an integer from {minimum} to {maximum}")
++
++
+ def parse_object(body):
+     if isinstance(body, (bytes, str)):
+         try:
+@@ -158,6 +183,8 @@ def apply_fields(task, data):
+     if "assignee" in data:
+         if data["assignee"] is not None and not isinstance(data["assignee"], str):
+             raise ApiError(400, "assignee must be a string or null")
++        if data["assignee"] is not None and len(data["assignee"]) > MAX_ASSIGNEE_LENGTH:
++            raise ApiError(400, f"assignee must be at most {MAX_ASSIGNEE_LENGTH} characters")
+         task["assignee"] = data["assignee"] or None
+     if "due" in data:
+         if data["due"] is not None and not isinstance(data["due"], str):
+diff --git a/tests/test_baseline.py b/tests/test_baseline.py
+index b72f6e9..1175fb8 100644
+--- a/tests/test_baseline.py
++++ b/tests/test_baseline.py
+@@ -55,6 +55,49 @@ class TaskboardTest(unittest.TestCase):
+         ana = self.app.request("GET", "/tasks?assignee=ana").json()["tasks"]
+         self.assertEqual([t["title"] for t in ana], ["a", "c"])
+ 
++    def list(self, query=""):
++        res = self.app.request("GET", "/tasks" + query)
++        self.assertEqual(res.status, 200, res.text)
++        data = res.json()
++        return [t["id"] for t in data["tasks"]], data["total"]
++
++    def test_pagination(self):
++        for _ in range(105):
++            self.create()
++        self.assertEqual(self.list(), (list(range(1, 21)), 105))
++        self.assertEqual(self.list("?limit=100"), (list(range(1, 101)), 105))
++        self.assertEqual(self.list("?limit=2&offset=3"), ([4, 5], 105))
++        self.assertEqual(self.list("?offset=100"), (list(range(101, 106)), 105))
++        self.assertEqual(self.list("?offset=500"), ([], 105))
++
++    def test_pagination_applies_after_filters(self):
++        for name in ["ana", "ben", "ana", "ana"]:
++            self.create(assignee=name, status="doing")
++        self.create(assignee="ana")
++        self.assertEqual(self.list("?assignee=ana&status=doing&limit=1&offset=1"), ([3], 3))
++
++    def test_list_rejects_bad_input(self):
++        bad = ["limit=0", "limit=101", "limit=-1", "limit=1.5", "limit=abc", "limit=",
++               "limit=%2B5", "limit=1_0", "limit=" + "9" * 5000, "offset=-1",
++               "offset=x", "offset=", "offset=1000001", "status=nope", "assignee=" + "a" * 201]
++        for query in bad:
++            with self.subTest(query=query[:30]):
++                self.assertEqual(self.app.request("GET", "/tasks?" + query).status, 400)
++
++    def test_long_assignee_rejected(self):
++        res = self.app.request("POST", "/tasks", {"title": "a", "assignee": "a" * 201})
++        self.assertEqual(res.status, 400)
++
++    def test_unexpected_error_is_generic(self):
++        def boom():
++            raise RuntimeError("secret detail")
++
++        self.app.store.all = boom
++        with self.assertLogs("taskboard.app", "ERROR"):
++            res = self.app.request("GET", "/tasks")
++        self.assertEqual(res.status, 500)
++        self.assertEqual(res.json(), {"error": "internal error"})
++
+     def test_get_and_missing(self):
+         task = self.create()
+         self.assertEqual(self.app.request("GET", f"/tasks/{task['id']}").json(), task)

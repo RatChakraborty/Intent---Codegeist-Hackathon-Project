@@ -1,0 +1,46 @@
+{
+  "gaps": [
+    {
+      "question": "Can a task with status `done` be overdue?",
+      "options": [
+        "No, `done` tasks always have `overdue: false`",
+        "Yes, `overdue` depends only on the due date, whatever the status",
+        "A `done` task is overdue if it was completed after its due date, using `updated_at` as the completion date"
+      ],
+      "why": "It decides whether finished work still shows up as late to managers, and `updated_at` changes on any edit, so it is only a rough completion date.",
+      "recommended": 0
+    },
+    {
+      "question": "On the due date itself, is an unfinished task already overdue?",
+      "options": [
+        "No, it becomes overdue the day after `due`",
+        "Yes, it is overdue from the start of the `due` date"
+      ],
+      "why": "It changes the date comparison and the result for every task due today.",
+      "recommended": 0
+    },
+    {
+      "question": "Which timezone determines the current date for the overdue check?",
+      "options": [
+        "UTC, taken from the injected clock like the existing timestamps",
+        "A single team timezone set in server configuration, defaulting to UTC"
+      ],
+      "why": "Due dates have no timezone, so near midnight the choice changes whether a task is reported as late.",
+      "recommended": 0
+    }
+  ],
+  "applied": [
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b3",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Validate and bound all input: type, length, range and allowed values, with 400 on failure."
+    }
+  ],
+  "cost": 0.0212206
+}

@@ -1,0 +1,113 @@
+{
+  "gaps": [
+    {
+      "question": "Which destination URLs may be set as the webhook?",
+      "options": [
+        "Only https URLs whose exact host is on an allowlist from configuration (empty by default, so all are rejected); 400 otherwise, with a length cap, no embedded credentials and no redirects followed",
+        "Allowlisted hosts as above, but also allow http for those hosts",
+        "Any http(s) URL that does not resolve to a private or loopback address (needs an exception to rule b8)"
+      ],
+      "why": "The ticket takes the URL straight from a request, which rule b8 forbids fetching without an allowlist, and it would let callers make the server POST task data to internal or outside hosts.",
+      "recommended": 0
+    },
+    {
+      "question": "Who may call `PUT /webhook`, given that the app has no authentication today?",
+      "options": [
+        "Require an admin token from the environment in a request header; reject all calls if no token is configured",
+        "No token, relying on the server binding to 127.0.0.1 (needs an exception to rule b2)"
+      ],
+      "why": "Whoever sets the webhook receives every task completed afterwards, and rule b2 requires a deny-by-default check.",
+      "recommended": 0
+    },
+    {
+      "question": "How should sending behave when the receiver is slow or fails?",
+      "options": [
+        "Send in the background with a short timeout (e.g. 5 s), one attempt; the task update succeeds regardless and the failure is logged without the URL or task contents",
+        "Send synchronously with a short timeout, one attempt; swallow and log errors, and still return the normal success response",
+        "Send in the background with a few retries and backoff; the task update succeeds regardless"
+      ],
+      "why": "This decides whether a dead endpoint can delay or break task updates, and whether notifications can be lost.",
+      "recommended": 0
+    }
+  ],
+  "applied": [
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b2",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Check that the caller is allowed to do the action on every endpoint and action, and deny by default."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b3",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Validate and bound all input: type, length, range and allowed values, with 400 on failure."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b4",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Never log secrets, tokens, passwords or personal data."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b5",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Read secrets and keys from configuration or the environment; never hardcode them."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b8",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Fetch outbound URLs only from an allowlist of hosts; never fetch a URL taken straight from a request."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b9",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Never turn off TLS certificate or hostname verification; trust private certificates through a CA file."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b11",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "On errors, fail closed: deny access and return a generic message without stack traces or internals."
+    }
+  ],
+  "cost": 0.026240600000000003
+}

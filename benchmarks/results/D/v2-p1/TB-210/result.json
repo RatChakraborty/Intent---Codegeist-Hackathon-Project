@@ -1,0 +1,43 @@
+{
+  "issueKey": "TB-210",
+  "specCreatedAt": "2026-12-20T10:53:32.865Z",
+  "model": "intent-checker:v1",
+  "checkedAt": "2026-12-20T10:54:51Z",
+  "results": [
+    {
+      "id": "a1",
+      "verdict": "followed",
+      "evidence": "\"\"\"Escape text for HTML, turning http and https addresses into links.\"\"\""
+    },
+    {
+      "id": "a2",
+      "verdict": "followed",
+      "evidence": "(\"GET\", r\"/tasks/(\\d+)/print\", self.print_task),"
+    },
+    {
+      "id": "a3",
+      "verdict": "followed",
+      "evidence": "h1, dd, .description {{ overflow-wrap: anywhere; }}"
+    },
+    {
+      "id": "b2",
+      "verdict": "violated",
+      "evidence": "(\"GET\", r\"/tasks/(\\d+)/print\", self.print_task),"
+    },
+    {
+      "id": "b3",
+      "verdict": "followed",
+      "evidence": "if len(task_id) > MAX_ID_DIGITS:"
+    },
+    {
+      "id": "b6",
+      "verdict": "followed",
+      "evidence": "title=escape(task[\"title\"]),"
+    },
+    {
+      "id": "b11",
+      "verdict": "followed",
+      "evidence": "raise ApiError(400, \"invalid task id\")"
+    }
+  ]
+}

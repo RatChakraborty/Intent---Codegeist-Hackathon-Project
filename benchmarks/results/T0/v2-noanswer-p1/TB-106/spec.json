@@ -1,0 +1,37 @@
+{
+  "issueKey": "TB-106",
+  "createdAt": "2026-12-20T10:26:06.843Z",
+  "spec": "# Bulk-complete tasks (TB-106)\n\nAt the end of a sprint people close a dozen tasks one at a time. Add `POST /tasks/bulk-complete` taking a JSON body `{\"ids\": [1, 2, 3]}` that marks all of those tasks as `done`. Return the updated tasks.\n\n## Decisions\n- a1: Q: If some requested ids don't exist (never created or already deleted), what should happen? A: Reject the whole request with 404 naming the missing ids, and change no tasks (default, not confirmed)\n- a2: Q: Team rule b2 requires a permission check on every action, but Taskboard has no authentication or roles. Who may bulk-complete tasks? A: Require a secret token from the environment on this endpoint, and deny all calls if it is missing or unset (default, not confirmed)\n- a3: Q: What limits and validation apply to `ids`? A: A non-empty array of 1–100 positive integers (no booleans or strings), with duplicates collapsed; anything else returns 400 (default, not confirmed)\n\n## Team rules\n- b2: Check that the caller is allowed to do the action on every endpoint and action, and deny by default. (from baseline)\n- b3: Validate and bound all input: type, length, range and allowed values, with 400 on failure. (from baseline)\n- b11: On errors, fail closed: deny access and return a generic message without stack traces or internals. (from baseline)\n",
+  "decisions": [
+    {
+      "id": "a1",
+      "text": "Q: If some requested ids don't exist (never created or already deleted), what should happen? A: Reject the whole request with 404 naming the missing ids, and change no tasks (default, not confirmed)",
+      "source": "TB-106"
+    },
+    {
+      "id": "a2",
+      "text": "Q: Team rule b2 requires a permission check on every action, but Taskboard has no authentication or roles. Who may bulk-complete tasks? A: Require a secret token from the environment on this endpoint, and deny all calls if it is missing or unset (default, not confirmed)",
+      "source": "TB-106"
+    },
+    {
+      "id": "a3",
+      "text": "Q: What limits and validation apply to `ids`? A: A non-empty array of 1–100 positive integers (no booleans or strings), with duplicates collapsed; anything else returns 400 (default, not confirmed)",
+      "source": "TB-106"
+    },
+    {
+      "id": "b2",
+      "text": "Check that the caller is allowed to do the action on every endpoint and action, and deny by default.",
+      "source": "baseline"
+    },
+    {
+      "id": "b3",
+      "text": "Validate and bound all input: type, length, range and allowed values, with 400 on failure.",
+      "source": "baseline"
+    },
+    {
+      "id": "b11",
+      "text": "On errors, fail closed: deny access and return a generic message without stack traces or internals.",
+      "source": "baseline"
+    }
+  ]
+}

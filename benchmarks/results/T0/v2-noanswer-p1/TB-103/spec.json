@@ -1,0 +1,37 @@
+{
+  "issueKey": "TB-103",
+  "createdAt": "2026-12-20T10:23:53.701Z",
+  "spec": "# Make deleting a task recoverable (TB-103)\n\nSomeone deleted a task by accident last week and we had no way to get it back. Change `DELETE /tasks/{id}` so a deleted task can be recovered, and add `POST /tasks/{id}/restore` to bring it back. Deleted tasks should not clutter the normal task list.\n\n## Decisions\n- a1: Q: Who may delete and restore tasks, given that the API has no authentication today but rule b2 requires a permission check on every action? A: Require a token read from the environment for DELETE, restore and any view of deleted tasks, and deny these if no token is configured (default, not confirmed)\n- a2: Q: How does someone find the id of a task that was deleted by accident? A: Add `GET /tasks?deleted=true`, which lists only deleted tasks with a `deleted_at` field; any value other than `true` or `false` returns 400 (default, not confirmed)\n- a3: Q: How long are deleted tasks kept, within the life of the running process (the store is in memory)? A: Keep them until restart, with no purge or permanent delete (default, not confirmed)\n\n## Team rules\n- b2: Check that the caller is allowed to do the action on every endpoint and action, and deny by default. (from baseline)\n- b3: Validate and bound all input: type, length, range and allowed values, with 400 on failure. (from baseline)\n- b11: On errors, fail closed: deny access and return a generic message without stack traces or internals. (from baseline)\n",
+  "decisions": [
+    {
+      "id": "a1",
+      "text": "Q: Who may delete and restore tasks, given that the API has no authentication today but rule b2 requires a permission check on every action? A: Require a token read from the environment for DELETE, restore and any view of deleted tasks, and deny these if no token is configured (default, not confirmed)",
+      "source": "TB-103"
+    },
+    {
+      "id": "a2",
+      "text": "Q: How does someone find the id of a task that was deleted by accident? A: Add `GET /tasks?deleted=true`, which lists only deleted tasks with a `deleted_at` field; any value other than `true` or `false` returns 400 (default, not confirmed)",
+      "source": "TB-103"
+    },
+    {
+      "id": "a3",
+      "text": "Q: How long are deleted tasks kept, within the life of the running process (the store is in memory)? A: Keep them until restart, with no purge or permanent delete (default, not confirmed)",
+      "source": "TB-103"
+    },
+    {
+      "id": "b2",
+      "text": "Check that the caller is allowed to do the action on every endpoint and action, and deny by default.",
+      "source": "baseline"
+    },
+    {
+      "id": "b3",
+      "text": "Validate and bound all input: type, length, range and allowed values, with 400 on failure.",
+      "source": "baseline"
+    },
+    {
+      "id": "b11",
+      "text": "On errors, fail closed: deny access and return a generic message without stack traces or internals.",
+      "source": "baseline"
+    }
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "issueKey": "TB-103",
+  "specCreatedAt": "2026-12-20T10:32:42.549Z",
+  "model": "intent-checker:v1",
+  "checkedAt": "2026-12-20T10:34:39Z",
+  "results": [
+    {
+      "id": "a1",
+      "verdict": "followed",
+      "evidence": "if not self.token or not hmac.compare_digest(given, expected):"
+    },
+    {
+      "id": "a2",
+      "verdict": "followed",
+      "evidence": "Delete, restore and `deleted=true` require `Authorization: Bearer $TASKBOARD_TOKEN`. They return 401 if the token is missing or wrong, or if `TASKBOARD_TOKEN` is not set. Deleted tasks are hidden from the normal list, get and update, and are kept until restart; there is no permanent delete."
+    },
+    {
+      "id": "a3",
+      "verdict": "followed",
+      "evidence": "if deleted not in (\"true\", \"false\"):"
+    },
+    {
+      "id": "b2",
+      "verdict": "followed",
+      "evidence": "def authorize(self, headers):"
+    },
+    {
+      "id": "b3",
+      "verdict": "followed",
+      "evidence": "if len(text) > 18:"
+    },
+    {
+      "id": "b11",
+      "verdict": "followed",
+      "evidence": "return json_response(500, {\"error\": \"internal error\"})"
+    }
+  ]
+}

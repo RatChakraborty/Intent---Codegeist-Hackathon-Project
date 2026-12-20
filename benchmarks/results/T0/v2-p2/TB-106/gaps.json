@@ -1,0 +1,80 @@
+{
+  "gaps": [
+    {
+      "question": "If some ids in the list do not match any task, what should happen?",
+      "options": [
+        "All or nothing: return 404 naming the missing ids and change no task",
+        "Complete the tasks that exist and return 200 with `tasks` plus a `missing` list of ids",
+        "Complete the tasks that exist and silently ignore the rest"
+      ],
+      "why": "It decides whether a stale or mistyped id blocks the whole batch or leaves it partly applied, and it sets the status code and response shape.",
+      "recommended": 0
+    },
+    {
+      "question": "Who may call bulk-complete, given that the app has no authentication or permissions but rule b2 requires a deny-by-default check on every action?",
+      "options": [
+        "Require a shared token from the environment on this endpoint, and deny if it is missing or unset",
+        "Match the existing endpoints: no auth, relying on the 127.0.0.1 binding, and record this as an exception to b2"
+      ],
+      "why": "One request can change many tasks, and adding a check means new configuration and 401/403 handling that the codebase does not have.",
+      "recommended": 0
+    },
+    {
+      "question": "What limits apply to `ids`, beyond requiring a list of positive integers (booleans and strings rejected with 400)?",
+      "options": [
+        "1 to 100 entries; an empty list, a larger list or duplicate ids return 400",
+        "1 to 100 entries; duplicates are collapsed and each task is returned once",
+        "Any length, including empty (returns an empty list); duplicates are collapsed"
+      ],
+      "why": "The limit bounds the work one request can trigger and determines which inputs fail validation.",
+      "recommended": 0
+    }
+  ],
+  "applied": [
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b2",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Check that the caller is allowed to do the action on every endpoint and action, and deny by default."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b3",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Validate and bound all input: type, length, range and allowed values, with 400 on failure."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b11",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "On errors, fail closed: deny access and return a generic message without stack traces or internals."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b12",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Rate-limit authentication and expensive endpoints."
+    }
+  ],
+  "cost": 0.023846600000000003
+}

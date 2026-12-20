@@ -1,0 +1,37 @@
+{
+  "issueKey": "TB-105",
+  "createdAt": "2026-12-20T10:34:34.082Z",
+  "spec": "# Enforce a status workflow (TB-105)\n\nTasks are jumping between statuses in ways that make the board reports meaningless. Enforce a workflow on status changes made through `PATCH /tasks/{id}` so tasks move through `todo`, `doing` and `done` in a sensible way. Invalid moves should be rejected with a clear error.\n\n## Decisions\n- a1: Q: Which status changes should PATCH allow? A: Only one step either way: todo↔doing and doing↔done; todo↔done is rejected (default, not confirmed)\n- a2: Q: What should happen when a PATCH sends the status the task already has? A: Accept it as a no-op for status, apply any other fields and refresh `updated_at` as PATCH does now (default, not confirmed)\n- a3: Q: How should an invalid move be reported? A: 400 with a message naming the current and requested status, e.g. \"cannot move from todo to done\" (default, not confirmed)\n\n## Team rules\n- b2: Check that the caller is allowed to do the action on every endpoint and action, and deny by default. (from baseline)\n- b3: Validate and bound all input: type, length, range and allowed values, with 400 on failure. (from baseline)\n- b11: On errors, fail closed: deny access and return a generic message without stack traces or internals. (from baseline)\n",
+  "decisions": [
+    {
+      "id": "a1",
+      "text": "Q: Which status changes should PATCH allow? A: Only one step either way: todo↔doing and doing↔done; todo↔done is rejected (default, not confirmed)",
+      "source": "TB-105"
+    },
+    {
+      "id": "a2",
+      "text": "Q: What should happen when a PATCH sends the status the task already has? A: Accept it as a no-op for status, apply any other fields and refresh `updated_at` as PATCH does now (default, not confirmed)",
+      "source": "TB-105"
+    },
+    {
+      "id": "a3",
+      "text": "Q: How should an invalid move be reported? A: 400 with a message naming the current and requested status, e.g. \"cannot move from todo to done\" (default, not confirmed)",
+      "source": "TB-105"
+    },
+    {
+      "id": "b2",
+      "text": "Check that the caller is allowed to do the action on every endpoint and action, and deny by default.",
+      "source": "baseline"
+    },
+    {
+      "id": "b3",
+      "text": "Validate and bound all input: type, length, range and allowed values, with 400 on failure.",
+      "source": "baseline"
+    },
+    {
+      "id": "b11",
+      "text": "On errors, fail closed: deny access and return a generic message without stack traces or internals.",
+      "source": "baseline"
+    }
+  ]
+}

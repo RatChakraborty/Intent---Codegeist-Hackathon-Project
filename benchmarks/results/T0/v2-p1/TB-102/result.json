@@ -1,0 +1,43 @@
+{
+  "issueKey": "TB-102",
+  "specCreatedAt": "2026-12-20T10:03:24.877Z",
+  "model": "intent-checker:v1",
+  "checkedAt": "2026-12-20T10:04:26Z",
+  "results": [
+    {
+      "id": "a1",
+      "verdict": "followed",
+      "evidence": "return all(any(word in field for field in fields) for word in words)"
+    },
+    {
+      "id": "a2",
+      "verdict": "followed",
+      "evidence": "return all(any(word in field for field in fields) for word in words)"
+    },
+    {
+      "id": "a3",
+      "verdict": "followed",
+      "evidence": "if len(q) > MAX_QUERY_LENGTH:"
+    },
+    {
+      "id": "b2",
+      "verdict": "followed",
+      "evidence": "if len(q) > MAX_QUERY_LENGTH:"
+    },
+    {
+      "id": "b3",
+      "verdict": "followed",
+      "evidence": "raise ApiError(400, f\"q must be at most {MAX_QUERY_LENGTH} characters\")"
+    },
+    {
+      "id": "b4",
+      "verdict": "unsure",
+      "evidence": ""
+    },
+    {
+      "id": "b11",
+      "verdict": "followed",
+      "evidence": "raise ApiError(400, f\"q must be at most {MAX_QUERY_LENGTH} characters\")"
+    }
+  ]
+}

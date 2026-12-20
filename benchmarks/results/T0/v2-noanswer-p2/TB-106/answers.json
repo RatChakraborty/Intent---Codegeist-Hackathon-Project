@@ -1,0 +1,17 @@
+[
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "If some ids in the list don't match an existing task (never created or deleted), what should happen?"
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "Rule b2 requires a permission check that denies by default, but Taskboard has no authentication or roles. How should this endpoint handle that?"
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "What is the maximum number of ids in one request?"
+  }
+]

@@ -1,0 +1,38 @@
+{
+  "issueKey": "TB-103",
+  "specCreatedAt": "2026-12-20T10:23:53.701Z",
+  "model": "intent-checker:v1",
+  "checkedAt": "2026-12-20T10:25:58Z",
+  "results": [
+    {
+      "id": "a1",
+      "verdict": "followed",
+      "evidence": "def authorize(self, headers):"
+    },
+    {
+      "id": "a2",
+      "verdict": "followed",
+      "evidence": "deleted = query.get(\"deleted\", \"false\")"
+    },
+    {
+      "id": "a3",
+      "verdict": "followed",
+      "evidence": "\"\"\"Move a task out of the live set. It is kept until the process exits.\"\"\""
+    },
+    {
+      "id": "b2",
+      "verdict": "followed",
+      "evidence": "def authorize(self, headers):"
+    },
+    {
+      "id": "b3",
+      "verdict": "followed",
+      "evidence": "if len(task_id) > MAX_ID_DIGITS:"
+    },
+    {
+      "id": "b11",
+      "verdict": "followed",
+      "evidence": "return json_response(500, {\"error\": \"internal error\"})"
+    }
+  ]
+}

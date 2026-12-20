@@ -1,0 +1,38 @@
+{
+  "issueKey": "TB-204",
+  "specCreatedAt": "2026-12-20T11:31:39.482Z",
+  "model": "intent-checker:v1",
+  "checkedAt": "2026-12-20T11:33:08Z",
+  "results": [
+    {
+      "id": "a1",
+      "verdict": "followed",
+      "evidence": "\"\"\"Whether the whole title fits the pattern, ignoring case. Only * is special."
+    },
+    {
+      "id": "a2",
+      "verdict": "followed",
+      "evidence": "\"\"\"Whether the whole title fits the pattern, ignoring case. Only * is special."
+    },
+    {
+      "id": "a3",
+      "verdict": "followed",
+      "evidence": "found = title.find(piece, start, end)"
+    },
+    {
+      "id": "b2",
+      "verdict": "followed",
+      "evidence": "if len(pattern) > MAX_MATCH_LENGTH:"
+    },
+    {
+      "id": "b3",
+      "verdict": "followed",
+      "evidence": "if len(pattern) > MAX_MATCH_LENGTH:"
+    },
+    {
+      "id": "b11",
+      "verdict": "followed",
+      "evidence": "raise ApiError(400, f\"match must be at most {MAX_MATCH_LENGTH} characters\")"
+    }
+  ]
+}

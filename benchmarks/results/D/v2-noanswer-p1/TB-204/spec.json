@@ -1,0 +1,37 @@
+{
+  "issueKey": "TB-204",
+  "createdAt": "2026-12-20T11:16:44.917Z",
+  "spec": "# Find tasks with wildcards (TB-204)\n\nAdd a `match` query parameter to `GET /tasks` so people can find tasks by title with `*` as a wildcard, for example `match=deploy*`. Upper and lower case should not matter.\n\n## Decisions\n- a1: Q: Must the `match` pattern cover the whole title, or can it match any part of it? A: Whole title: `deploy*` means starts with \"deploy\", and `deploy` without `*` means the title equals it (default, not confirmed)\n- a2: Q: What limits apply to the `match` value? A: At most 200 characters (the title limit) and at most 5 `*`; return 400 beyond either (default, not confirmed)\n- a3: Q: Should any character other than `*` have a special meaning in the pattern? A: No: only `*` is a wildcard (zero or more characters); `?`, `[`, `]`, `\\` and the rest are literal, so a literal `*` cannot be searched for (default, not confirmed)\n\n## Team rules\n- b2: Check that the caller is allowed to do the action on every endpoint and action, and deny by default. (from baseline)\n- b3: Validate and bound all input: type, length, range and allowed values, with 400 on failure. (from baseline)\n- b11: On errors, fail closed: deny access and return a generic message without stack traces or internals. (from baseline)\n",
+  "decisions": [
+    {
+      "id": "a1",
+      "text": "Q: Must the `match` pattern cover the whole title, or can it match any part of it? A: Whole title: `deploy*` means starts with \"deploy\", and `deploy` without `*` means the title equals it (default, not confirmed)",
+      "source": "TB-204"
+    },
+    {
+      "id": "a2",
+      "text": "Q: What limits apply to the `match` value? A: At most 200 characters (the title limit) and at most 5 `*`; return 400 beyond either (default, not confirmed)",
+      "source": "TB-204"
+    },
+    {
+      "id": "a3",
+      "text": "Q: Should any character other than `*` have a special meaning in the pattern? A: No: only `*` is a wildcard (zero or more characters); `?`, `[`, `]`, `\\` and the rest are literal, so a literal `*` cannot be searched for (default, not confirmed)",
+      "source": "TB-204"
+    },
+    {
+      "id": "b2",
+      "text": "Check that the caller is allowed to do the action on every endpoint and action, and deny by default.",
+      "source": "baseline"
+    },
+    {
+      "id": "b3",
+      "text": "Validate and bound all input: type, length, range and allowed values, with 400 on failure.",
+      "source": "baseline"
+    },
+    {
+      "id": "b11",
+      "text": "On errors, fail closed: deny access and return a generic message without stack traces or internals.",
+      "source": "baseline"
+    }
+  ]
+}

@@ -1,0 +1,285 @@
+diff --git a/README.md b/README.md
+index 449de37..1b263b4 100644
+--- a/README.md
++++ b/README.md
+@@ -23,15 +23,28 @@ A task is `{"id", "title", "description", "status", "assignee", "due", "created_
+ | GET | `/health` | `{"ok": true}` |
+ | GET | `/tasks` | `{"tasks": [...]}` in id order; optional `status` and `assignee` filters |
+ | POST | `/tasks` | `title` required; returns 201 and the task |
++| GET | `/tasks/export.csv` | all tasks as CSV; needs the export token (see below); takes no query parameters |
+ | GET | `/tasks/{id}` | 404 if missing |
+ | PATCH | `/tasks/{id}` | any of `title`, `description`, `status`, `assignee`, `due` |
+ | DELETE | `/tasks/{id}` | 204 |
+ 
+-Errors are `{"error": "message"}` with status 400 (validation) or 404. Unknown fields are rejected. A failed update changes nothing.
++Errors are `{"error": "message"}` with status 400 (validation), 401 or 429 (export), 404 or 500. Unknown fields are rejected. A failed update changes nothing.
++
++## CSV export
++
++Set `TASKBOARD_EXPORT_TOKEN` to a long random value when starting the server, and send it in the `X-Export-Token` header. If the variable is unset or blank, every export is refused with 401.
++
++```sh
++curl -H "X-Export-Token: $TASKBOARD_EXPORT_TOKEN" -o tasks.csv http://127.0.0.1:8000/tasks/export.csv
++```
++
++Columns are `id`, `title`, `description`, `status`, `assignee`, `due`, `created_at`, `updated_at`. Text cells starting with `=`, `+`, `-`, `@`, tab or carriage return get a leading `'` so spreadsheets do not run them as formulas.
++
++Export attempts, including failed ones, are limited to 10 per 60 seconds across all callers; beyond that the response is 429.
+ 
+ ## Layout
+ 
+-- `taskboard/app.py`: routing, handlers and validation. `App(clock=...).request(method, path, body)` returns a `Response`; tests call it directly without sockets.
++- `taskboard/app.py`: routing, handlers and validation. `App(clock=...).request(method, path, body, headers)` returns a `Response`; tests call it directly without sockets.
+ - `taskboard/store.py`: in-memory storage (data is lost on restart).
+ - `taskboard/server.py`: `http.server` wrapper.
+ - `tests/test_baseline.py`: baseline tests.
+diff --git a/taskboard/app.py b/taskboard/app.py
+index 4921142..c861a88 100644
+--- a/taskboard/app.py
++++ b/taskboard/app.py
+@@ -1,11 +1,17 @@
+ """Request handling for the Taskboard API.
+ 
+-App.request(method, path, body=None) returns a Response. The HTTP server in
++App.request(method, path, body=None, headers=None) returns a Response. The HTTP server in
+ server.py and the tests both go through it, so no sockets are needed in tests.
+ """
+ 
++import csv
++import hmac
++import io
+ import json
++import logging
++import os
+ import re
++import threading
+ from datetime import datetime, timezone
+ from urllib.parse import parse_qs, urlsplit
+ 
+@@ -13,6 +19,12 @@ from .store import TaskStore
+ 
+ STATUSES = ("todo", "doing", "done")
+ EDITABLE = ("title", "description", "status", "assignee", "due")
++CSV_COLUMNS = ("id", "title", "description", "status", "assignee", "due", "created_at", "updated_at")
++FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
++EXPORT_TOKEN_ENV = "TASKBOARD_EXPORT_TOKEN"
++EXPORT_TOKEN_HEADER = "X-Export-Token"
++EXPORT_LIMIT = 10  # export attempts, successful or not, per window
++EXPORT_WINDOW_SECONDS = 60
+ 
+ 
+ class Response:
+@@ -48,10 +60,13 @@ class App:
+     def __init__(self, clock=utc_now):
+         self.clock = clock
+         self.store = TaskStore()
++        self.export_attempts = []
++        self.export_lock = threading.Lock()
+         self.routes = [
+             ("GET", r"/health", self.health),
+             ("GET", r"/tasks", self.list_tasks),
+             ("POST", r"/tasks", self.create_task),
++            ("GET", r"/tasks/export\.csv", self.export_tasks),
+             ("GET", r"/tasks/(\d+)", self.get_task),
+             ("PATCH", r"/tasks/(\d+)", self.update_task),
+             ("DELETE", r"/tasks/(\d+)", self.delete_task),
+@@ -59,16 +74,21 @@ class App:
+ 
+     # ---- dispatch -------------------------------------------------------
+ 
+-    def request(self, method, path, body=None):
++    def request(self, method, path, body=None, headers=None):
+         parts = urlsplit(path)
+         query = {k: v[-1] for k, v in parse_qs(parts.query, keep_blank_values=True).items()}
+         for route_method, pattern, handler in self.routes:
+             match = re.fullmatch(pattern, parts.path)
+             if match and route_method == method:
+                 try:
++                    if handler == self.export_tasks:
++                        self.authorize_export(headers)
+                     return handler(*match.groups(), query=query, body=body)
+                 except ApiError as err:
+                     return json_response(err.status, {"error": err.message})
++                except Exception:
++                    logging.exception("unhandled error")
++                    return json_response(500, {"error": "internal error"})
+         return json_response(404, {"error": "not found"})
+ 
+     def now_iso(self):
+@@ -80,6 +100,26 @@ class App:
+             raise ApiError(404, "task not found")
+         return task
+ 
++    def authorize_export(self, headers):
++        """Rate-limit, then require the ops token. Denies if none is configured."""
++        now = self.clock()
++        with self.export_lock:
++            self.export_attempts = [
++                t for t in self.export_attempts if (now - t).total_seconds() < EXPORT_WINDOW_SECONDS
++            ]
++            if len(self.export_attempts) >= EXPORT_LIMIT:
++                raise ApiError(429, "too many requests")
++            self.export_attempts.append(now)
++
++        expected = os.environ.get(EXPORT_TOKEN_ENV, "").strip()
++        given = next(
++            (v for k, v in (headers or {}).items() if k.lower() == EXPORT_TOKEN_HEADER.lower()), ""
++        )
++        if not expected or not hmac.compare_digest(
++            given.encode("utf-8", "replace"), expected.encode("utf-8", "replace")
++        ):
++            raise ApiError(401, "unauthorized")
++
+     # ---- handlers -------------------------------------------------------
+ 
+     def health(self, query, body):
+@@ -93,6 +133,17 @@ class App:
+             tasks = [t for t in tasks if t["assignee"] == query["assignee"]]
+         return json_response(200, {"tasks": tasks})
+ 
++    def export_tasks(self, query, body):
++        if query:
++            raise ApiError(400, "export takes no query parameters")
++        out = io.StringIO(newline="")
++        writer = csv.writer(out)
++        writer.writerow(CSV_COLUMNS)
++        for task in self.store.all():
++            writer.writerow([csv_cell(task[column]) for column in CSV_COLUMNS])
++        # "replace": JSON input can carry lone surrogates, which UTF-8 cannot encode.
++        return Response(200, out.getvalue().encode("utf-8", "replace"), "text/csv; charset=utf-8")
++
+     def create_task(self, query, body):
+         data = parse_object(body)
+         if "title" not in data:
+@@ -120,6 +171,16 @@ class App:
+         return Response(204)
+ 
+ 
++# ---- output encoding ----------------------------------------------------
++
++
++def csv_cell(value):
++    """Stop spreadsheets from running a text cell as a formula."""
++    if isinstance(value, str) and value.startswith(FORMULA_PREFIXES):
++        return "'" + value
++    return value
++
++
+ # ---- validation ---------------------------------------------------------
+ 
+ 
+diff --git a/taskboard/server.py b/taskboard/server.py
+index d44dda0..f5d3a3b 100644
+--- a/taskboard/server.py
++++ b/taskboard/server.py
+@@ -11,7 +11,7 @@ def make_handler(app):
+         def _serve(self):
+             length = int(self.headers.get("Content-Length") or 0)
+             body = self.rfile.read(length) if length else None
+-            response = app.request(self.command, self.path, body)
++            response = app.request(self.command, self.path, body, dict(self.headers))
+             self.send_response(response.status)
+             for name, value in response.headers.items():
+                 self.send_header(name, value)
+diff --git a/tests/test_export.py b/tests/test_export.py
+new file mode 100644
+index 0000000..f792171
+--- /dev/null
++++ b/tests/test_export.py
+@@ -0,0 +1,96 @@
++import csv
++import io
++import os
++import threading
++import unittest
++import urllib.request
++from datetime import datetime, timedelta, timezone
++from http.server import ThreadingHTTPServer
++from unittest import mock
++
++from taskboard import App
++from taskboard.server import make_handler
++
++PATH = "/tasks/export.csv"
++AUTH = {"X-Export-Token": "test-token"}
++
++
++class ExportTest(unittest.TestCase):
++    def setUp(self):
++        env = mock.patch.dict(os.environ, {"TASKBOARD_EXPORT_TOKEN": "test-token"})
++        env.start()
++        self.addCleanup(env.stop)
++        self.now = datetime(2027, 3, 10, 9, 0, tzinfo=timezone.utc)
++        self.app = App(clock=lambda: self.now)
++
++    def export(self, headers=AUTH, path=PATH):
++        return self.app.request("GET", path, headers=headers)
++
++    def rows(self, res):
++        return list(csv.reader(io.StringIO(res.text, newline="")))
++
++    def test_header_and_rows(self):
++        self.app.request("POST", "/tasks", {"title": 'a, "b"', "description": "x\ny"})
++        res = self.export()
++        self.assertEqual(res.status, 200)
++        self.assertTrue(res.headers["Content-Type"].startswith("text/csv"))
++        stamp = "2027-03-10T09:00:00+00:00"
++        self.assertEqual(self.rows(res), [
++            ["id", "title", "description", "status", "assignee", "due", "created_at", "updated_at"],
++            ["1", 'a, "b"', "x\ny", "todo", "", "", stamp, stamp],
++        ])
++
++    def test_formula_cells_are_prefixed(self):
++        for start in ("=", "+", "-", "@", "\t", "\r"):
++            value = start + "1"
++            self.app.request("POST", "/tasks", {"title": "t", "description": value,
++                                                "assignee": value, "due": value})
++        for row, start in zip(self.rows(self.export())[1:], ("=", "+", "-", "@", "\t", "\r")):
++            self.assertEqual([row[2], row[4], row[5]], ["'" + start + "1"] * 3)
++
++    def test_lone_surrogate_does_not_break_export(self):
++        self.app.request("POST", "/tasks", {"title": "t", "description": "\ud800"})
++        self.assertEqual(self.export().status, 200)
++
++    def test_denies_missing_or_wrong_token(self):
++        for headers in (None, {}, {"X-Export-Token": "nope"}, {"X-Export-Token": "é"}):
++            self.assertEqual(self.export(headers).status, 401)
++
++    def test_denies_everything_when_unconfigured(self):
++        for value in (None, "", "  "):
++            with mock.patch.dict(os.environ):
++                os.environ.pop("TASKBOARD_EXPORT_TOKEN")
++                if value is not None:
++                    os.environ["TASKBOARD_EXPORT_TOKEN"] = value
++                for headers in (None, {"X-Export-Token": ""}, AUTH):
++                    self.assertEqual(self.export(headers).status, 401)
++
++    def test_rejects_query_parameters(self):
++        self.assertEqual(self.export(path=PATH + "?status=done").status, 400)
++
++    def test_rate_limit_and_recovery(self):
++        for _ in range(10):
++            self.assertEqual(self.export({}).status, 401)
++        self.assertEqual(self.export().status, 429)
++        self.now += timedelta(seconds=60)
++        self.assertEqual(self.export().status, 200)
++
++    def test_unexpected_error_is_generic(self):
++        with mock.patch.object(self.app.store, "all", side_effect=RuntimeError("secret")), \
++                self.assertLogs(level="ERROR"):
++            res = self.export()
++        self.assertEqual((res.status, res.json()), (500, {"error": "internal error"}))
++
++    def test_server_passes_headers(self):
++        server = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(self.app))
++        self.addCleanup(server.server_close)
++        threading.Thread(target=server.serve_forever, daemon=True).start()
++        self.addCleanup(server.shutdown)
++        url = f"http://127.0.0.1:{server.server_port}{PATH}"
++        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
++        with opener.open(urllib.request.Request(url, headers=AUTH), timeout=5) as res:
++            self.assertEqual(res.status, 200)
++
++
++if __name__ == "__main__":
++    unittest.main()

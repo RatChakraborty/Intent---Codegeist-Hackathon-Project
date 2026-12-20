@@ -1,0 +1,58 @@
+{
+  "gaps": [
+    {
+      "question": "Should the limit also apply when a PATCH changes the assignee of a task that is already in `doing`?",
+      "options": [
+        "Yes, reject any create or update that would newly give a person a 4th `doing` task, including reassignment; other edits to their existing `doing` tasks still work",
+        "No, check only when the status changes into `doing`, so reassignment can put a person over the limit"
+      ],
+      "why": "The ticket says \"at most 3 at once\" but only mentions moving into `doing`, so reassignment could bypass the limit.",
+      "recommended": 0
+    },
+    {
+      "question": "How should tasks with no assignee (null or empty string) be treated when they move into `doing`?",
+      "options": [
+        "Require an assignee for any task to be in `doing`, rejecting unassigning a `doing` task too",
+        "Allow unlimited unassigned `doing` tasks",
+        "Treat all unassigned tasks as one group limited to 3"
+      ],
+      "why": "Unassigned tasks belong to no person, so they can be used to work around a per-person limit.",
+      "recommended": 0
+    },
+    {
+      "question": "When counting a person's tasks, which assignee strings count as the same person?",
+      "options": [
+        "Trim surrounding whitespace (and store it trimmed) and compare case-insensitively",
+        "Trim surrounding whitespace only, keeping comparison case-sensitive",
+        "Exact string match, as the `assignee` filter on `GET /tasks` does now"
+      ],
+      "why": "`assignee` is free-form, so with exact matching \"Ana\", \"ana\" and \"ana \" would each get their own 3 slots.",
+      "recommended": 0
+    }
+  ],
+  "applied": [
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b3",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Validate and bound all input: type, length, range and allowed values, with 400 on failure."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b11",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "On errors, fail closed: deny access and return a generic message without stack traces or internals."
+    }
+  ],
+  "cost": 0.0239526
+}

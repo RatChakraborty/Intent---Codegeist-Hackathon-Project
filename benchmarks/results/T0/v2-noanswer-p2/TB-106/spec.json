@@ -1,0 +1,37 @@
+{
+  "issueKey": "TB-106",
+  "createdAt": "2026-12-20T10:34:48.130Z",
+  "spec": "# Bulk-complete tasks (TB-106)\n\nAt the end of a sprint people close a dozen tasks one at a time. Add `POST /tasks/bulk-complete` taking a JSON body `{\"ids\": [1, 2, 3]}` that marks all of those tasks as `done`. Return the updated tasks.\n\n## Decisions\n- a1: Q: If some ids in the list don't match an existing task (never created or deleted), what should happen? A: All or nothing: return 404 naming the missing ids and change no task (default, not confirmed)\n- a2: Q: Rule b2 requires a permission check that denies by default, but Taskboard has no authentication or roles. How should this endpoint handle that? A: Require a shared API token from the environment for this endpoint, and deny all calls if it is missing or unset (default, not confirmed)\n- a3: Q: What is the maximum number of ids in one request? A: 100, with 400 if exceeded (default, not confirmed)\n\n## Team rules\n- b2: Check that the caller is allowed to do the action on every endpoint and action, and deny by default. (from baseline)\n- b3: Validate and bound all input: type, length, range and allowed values, with 400 on failure. (from baseline)\n- b11: On errors, fail closed: deny access and return a generic message without stack traces or internals. (from baseline)\n",
+  "decisions": [
+    {
+      "id": "a1",
+      "text": "Q: If some ids in the list don't match an existing task (never created or deleted), what should happen? A: All or nothing: return 404 naming the missing ids and change no task (default, not confirmed)",
+      "source": "TB-106"
+    },
+    {
+      "id": "a2",
+      "text": "Q: Rule b2 requires a permission check that denies by default, but Taskboard has no authentication or roles. How should this endpoint handle that? A: Require a shared API token from the environment for this endpoint, and deny all calls if it is missing or unset (default, not confirmed)",
+      "source": "TB-106"
+    },
+    {
+      "id": "a3",
+      "text": "Q: What is the maximum number of ids in one request? A: 100, with 400 if exceeded (default, not confirmed)",
+      "source": "TB-106"
+    },
+    {
+      "id": "b2",
+      "text": "Check that the caller is allowed to do the action on every endpoint and action, and deny by default.",
+      "source": "baseline"
+    },
+    {
+      "id": "b3",
+      "text": "Validate and bound all input: type, length, range and allowed values, with 400 on failure.",
+      "source": "baseline"
+    },
+    {
+      "id": "b11",
+      "text": "On errors, fail closed: deny access and return a generic message without stack traces or internals.",
+      "source": "baseline"
+    }
+  ]
+}

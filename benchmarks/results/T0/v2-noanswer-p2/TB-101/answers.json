@@ -1,0 +1,17 @@
+[
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "What should `GET /tasks` return when `limit` is not provided?"
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "What is the maximum `limit`, and what happens when a request exceeds it?"
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "How should invalid `limit` or `offset` values be handled (non-integer, negative, `limit=0`, empty, or repeated)?"
+  }
+]

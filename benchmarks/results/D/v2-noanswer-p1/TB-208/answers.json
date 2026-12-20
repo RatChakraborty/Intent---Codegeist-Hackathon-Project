@@ -1,0 +1,17 @@
+[
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "If some entries in an import are invalid, what happens to the rest?"
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "What is the maximum size of one import?"
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "Who may call `POST /tasks/import`, given that the app has no authentication or permissions?"
+  }
+]

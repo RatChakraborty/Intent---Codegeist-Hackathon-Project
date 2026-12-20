@@ -1,0 +1,37 @@
+{
+  "issueKey": "TB-204",
+  "createdAt": "2026-12-20T11:00:32.809Z",
+  "spec": "# Find tasks with wildcards (TB-204)\n\nAdd a `match` query parameter to `GET /tasks` so people can find tasks by title with `*` as a wildcard, for example `match=deploy*`. Upper and lower case should not matter.\n\n## Decisions\n- a1: Q: Must the pattern match the whole title, or can it match any part of it, especially when it contains no `*`? A: The pattern must match the whole title, so `deploy` without a `*` finds only tasks titled exactly that.\n- a2: Q: What limits apply to the `match` value? A: A search must not be able to hang the server, and a pattern with more than 5 `*` is rejected with 400.\n- a3: Q: How should characters other than `*` be treated, and can users search for a literal asterisk? A: `*` is the only special character, so every other character is literal.\n\n## Team rules\n- b2: Check that the caller is allowed to do the action on every endpoint and action, and deny by default. (from baseline)\n- b3: Validate and bound all input: type, length, range and allowed values, with 400 on failure. (from baseline)\n- b11: On errors, fail closed: deny access and return a generic message without stack traces or internals. (from baseline)\n",
+  "decisions": [
+    {
+      "id": "a1",
+      "text": "Q: Must the pattern match the whole title, or can it match any part of it, especially when it contains no `*`? A: The pattern must match the whole title, so `deploy` without a `*` finds only tasks titled exactly that.",
+      "source": "TB-204"
+    },
+    {
+      "id": "a2",
+      "text": "Q: What limits apply to the `match` value? A: A search must not be able to hang the server, and a pattern with more than 5 `*` is rejected with 400.",
+      "source": "TB-204"
+    },
+    {
+      "id": "a3",
+      "text": "Q: How should characters other than `*` be treated, and can users search for a literal asterisk? A: `*` is the only special character, so every other character is literal.",
+      "source": "TB-204"
+    },
+    {
+      "id": "b2",
+      "text": "Check that the caller is allowed to do the action on every endpoint and action, and deny by default.",
+      "source": "baseline"
+    },
+    {
+      "id": "b3",
+      "text": "Validate and bound all input: type, length, range and allowed values, with 400 on failure.",
+      "source": "baseline"
+    },
+    {
+      "id": "b11",
+      "text": "On errors, fail closed: deny access and return a generic message without stack traces or internals.",
+      "source": "baseline"
+    }
+  ]
+}

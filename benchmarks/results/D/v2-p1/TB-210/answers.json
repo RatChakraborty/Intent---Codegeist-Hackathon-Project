@@ -1,0 +1,19 @@
+[
+  {
+    "answer": "Only http and https addresses become links.",
+    "decisions": [
+      "TB-210.2"
+    ],
+    "question": "Which text in the description should become a clickable link?"
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "Who may open the print page, given that rule b2 asks for deny-by-default checks but Taskboard has no authentication?"
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "How should line breaks in the description appear on the printed page?"
+  }
+]

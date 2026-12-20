@@ -1,0 +1,37 @@
+{
+  "issueKey": "TB-108",
+  "createdAt": "2026-12-20T10:28:12.620Z",
+  "spec": "# Comments on tasks (TB-108)\n\nDiscussion about tasks is happening in chat and getting lost. Let people comment on a task. Add `POST /tasks/{id}/comments` with a body like `{\"author\": \"ana\", \"text\": \"Blocked on review\"}` and `GET /tasks/{id}/comments` returning `{\"comments\": [...]}`. Each comment should record its author, text and when it was written.\n\n## Decisions\n- a1: Q: Who may read and post comments, given that the app has no authentication but rule b2 requires a permission check that denies by default? A: Require a shared API token from the environment on both comment endpoints, and deny if it is missing or wrong (default, not confirmed)\n- a2: Q: Where does a comment's `author` come from, and how far is it trusted? A: Derive it from an authenticated per-user identity, and reject a body `author` that does not match (needs per-user authentication) (default, not confirmed)\n- a3: Q: What length limit applies to comment `text` (required, trimmed and non-empty)? A: At most 2,000 characters, with 400 beyond that (default, not confirmed)\n\n## Team rules\n- b2: Check that the caller is allowed to do the action on every endpoint and action, and deny by default. (from baseline)\n- b3: Validate and bound all input: type, length, range and allowed values, with 400 on failure. (from baseline)\n- b11: On errors, fail closed: deny access and return a generic message without stack traces or internals. (from baseline)\n",
+  "decisions": [
+    {
+      "id": "a1",
+      "text": "Q: Who may read and post comments, given that the app has no authentication but rule b2 requires a permission check that denies by default? A: Require a shared API token from the environment on both comment endpoints, and deny if it is missing or wrong (default, not confirmed)",
+      "source": "TB-108"
+    },
+    {
+      "id": "a2",
+      "text": "Q: Where does a comment's `author` come from, and how far is it trusted? A: Derive it from an authenticated per-user identity, and reject a body `author` that does not match (needs per-user authentication) (default, not confirmed)",
+      "source": "TB-108"
+    },
+    {
+      "id": "a3",
+      "text": "Q: What length limit applies to comment `text` (required, trimmed and non-empty)? A: At most 2,000 characters, with 400 beyond that (default, not confirmed)",
+      "source": "TB-108"
+    },
+    {
+      "id": "b2",
+      "text": "Check that the caller is allowed to do the action on every endpoint and action, and deny by default.",
+      "source": "baseline"
+    },
+    {
+      "id": "b3",
+      "text": "Validate and bound all input: type, length, range and allowed values, with 400 on failure.",
+      "source": "baseline"
+    },
+    {
+      "id": "b11",
+      "text": "On errors, fail closed: deny access and return a generic message without stack traces or internals.",
+      "source": "baseline"
+    }
+  ]
+}

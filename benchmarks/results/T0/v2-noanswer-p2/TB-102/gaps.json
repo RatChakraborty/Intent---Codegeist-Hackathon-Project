@@ -1,0 +1,81 @@
+{
+  "gaps": [
+    {
+      "question": "Which task fields should `q` search?",
+      "options": [
+        "Title and description only",
+        "Title only",
+        "Title, description and assignee"
+      ],
+      "why": "This determines which tasks are returned, and `assignee` already has its own exact-match filter.",
+      "recommended": 0
+    },
+    {
+      "question": "How should the search text be matched?",
+      "options": [
+        "Case-insensitive literal substring of the whole query (using casefold), within a single field",
+        "Case-insensitive, split on whitespace, and every word must appear somewhere in the searched fields",
+        "Case-sensitive literal substring"
+      ],
+      "why": "A multi-word query such as \"login bug\" returns different results under each approach.",
+      "recommended": 0
+    },
+    {
+      "question": "What happens when `q` is present but empty or only whitespace?",
+      "options": [
+        "Return 400 with an error message",
+        "Trim it and ignore the filter, returning results as if `q` were absent",
+        "Trim it and return an empty list"
+      ],
+      "why": "A search box often sends `q=` when cleared, so this decides whether that is an error, shows all tasks or shows none.",
+      "recommended": 1
+    }
+  ],
+  "applied": [
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b2",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Check that the caller is allowed to do the action on every endpoint and action, and deny by default."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b3",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Validate and bound all input: type, length, range and allowed values, with 400 on failure."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b11",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "On errors, fail closed: deny access and return a generic message without stack traces or internals."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b12",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Rate-limit authentication and expensive endpoints."
+    }
+  ],
+  "cost": 0.0174466
+}

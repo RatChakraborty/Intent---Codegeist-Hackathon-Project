@@ -1,0 +1,17 @@
+[
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "Should the limit also apply when a PATCH changes the assignee of a task that is already in `doing`?"
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "How should `doing` tasks with no assignee (null or empty) be handled?"
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "When are two `assignee` strings the same person for counting?"
+  }
+]

@@ -1,0 +1,43 @@
+{
+  "issueKey": "TB-209",
+  "specCreatedAt": "2026-12-20T11:23:41.349Z",
+  "model": "intent-checker:v1",
+  "checkedAt": "2026-12-20T11:25:45Z",
+  "results": [
+    {
+      "id": "a1",
+      "verdict": "followed",
+      "evidence": "Changing it needs `Authorization: Bearer <token>`, where the token matches the `TASKBOARD_ADMIN_TOKEN` environment variable. If the variable is not set, every change is rejected."
+    },
+    {
+      "id": "a2",
+      "verdict": "followed",
+      "evidence": "There is one template for the whole instance. Placeholders are task field names, such as `{title}` or `{due}`; write `{{` and `}}` for literal braces. A `null` value renders as empty text. A template is limited to 1000 characters and 20 placeholders."
+    },
+    {
+      "id": "a3",
+      "verdict": "followed",
+      "evidence": "if match[1] not in TASK_FIELDS:"
+    },
+    {
+      "id": "b2",
+      "verdict": "followed",
+      "evidence": "self.admin_handlers = {self.put_reminder_template}"
+    },
+    {
+      "id": "b3",
+      "verdict": "followed",
+      "evidence": "if len(template) > MAX_TEMPLATE_LENGTH:"
+    },
+    {
+      "id": "b6",
+      "verdict": "followed",
+      "evidence": "return \"\" if value is None else str(value)"
+    },
+    {
+      "id": "b11",
+      "verdict": "followed",
+      "evidence": "return json_response(500, {\"error\": \"internal error\"})"
+    }
+  ]
+}

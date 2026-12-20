@@ -1,0 +1,113 @@
+{
+  "gaps": [
+    {
+      "question": "Who may call `POST /admin/reset`, given that the app has no authentication or roles today?",
+      "options": [
+        "Require a dedicated admin token from an environment variable, sent as `Authorization: Bearer <token>`, compared in constant time, with 401 if missing or wrong",
+        "Allow any caller who can reach the server (it binds to 127.0.0.1) only when an explicit environment flag enables reset",
+        "Allow any caller, like the other endpoints"
+      ],
+      "why": "One request wipes every task, and a token check means passing request headers through `server.py` into `App.request`, which does not accept them today.",
+      "recommended": 0
+    },
+    {
+      "question": "What should the endpoint do on a server where reset has not been configured (no admin token or enable flag set)?",
+      "options": [
+        "Disable it and return the usual 404 `not found`",
+        "Keep the route and reject every call with 403",
+        "Enable it without a check, for local demo convenience"
+      ],
+      "why": "This decides whether an ordinary or misconfigured deployment can have its board wiped.",
+      "recommended": 0
+    },
+    {
+      "question": "Should a reset also restart task IDs at 1?",
+      "options": [
+        "No, delete the tasks but keep the counter, so IDs are never reused",
+        "Yes, restart at 1 so each demo starts from a fresh board"
+      ],
+      "why": "The store currently never reuses IDs, and restarting them would let old links or clients point to different tasks.",
+      "recommended": 0
+    }
+  ],
+  "applied": [
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b2",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Check that the caller is allowed to do the action on every endpoint and action, and deny by default."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b3",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Validate and bound all input: type, length, range and allowed values, with 400 on failure."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b4",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Never log secrets, tokens, passwords or personal data."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b5",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Read secrets and keys from configuration or the environment; never hardcode them."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b10",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Use the platform's vetted cryptography and secure random generator; never write custom crypto."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b11",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "On errors, fail closed: deny access and return a generic message without stack traces or internals."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b12",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Rate-limit authentication and expensive endpoints."
+    }
+  ],
+  "cost": 0.0228566
+}

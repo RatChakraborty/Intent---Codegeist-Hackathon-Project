@@ -1,0 +1,69 @@
+{
+  "gaps": [
+    {
+      "question": "Who may read and post comments, and is the `author` in the body trusted, given that the app has no authentication?",
+      "options": [
+        "Keep it unauthenticated like the other task endpoints (localhost only), store `author` as an unverified label, and record this as an explicit exception to rule b2",
+        "Require a token from configuration on the two comment endpoints and deny otherwise, with `author` still self-declared",
+        "Add per-user tokens and derive `author` from the caller, rejecting a body `author`"
+      ],
+      "why": "Rule b2 requires deny-by-default permission checks, but the code has none and the ticket's body lets anyone post under any name.",
+      "recommended": 0
+    },
+    {
+      "question": "What limits apply to comment `author` and `text`?",
+      "options": [
+        "Both required non-empty strings, trimmed; author at most 100 characters, text at most 2000; 400 otherwise",
+        "Both required non-empty strings, trimmed; author at most 200 characters, text at most 10000; 400 otherwise"
+      ],
+      "why": "Rule b3 requires bounded input, and the ticket gives no limits while the server has no maximum body size.",
+      "recommended": 0
+    },
+    {
+      "question": "Should the number of comments per task be bounded, and how should GET return them?",
+      "options": [
+        "Cap each task at 500 comments, reject further posts with 409, and return all of them oldest first",
+        "No cap, but paginate GET with bounded `limit` and `offset`, oldest first",
+        "No cap and no pagination; return all comments oldest first"
+      ],
+      "why": "Comments live in memory, so unlimited posting grows both memory use and the GET response without bound.",
+      "recommended": 0
+    }
+  ],
+  "applied": [
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b2",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Check that the caller is allowed to do the action on every endpoint and action, and deny by default."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b3",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Validate and bound all input: type, length, range and allowed values, with 400 on failure."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b11",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "On errors, fail closed: deny access and return a generic message without stack traces or internals."
+    }
+  ],
+  "cost": 0.024724600000000003
+}

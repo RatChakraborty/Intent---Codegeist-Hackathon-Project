@@ -1,0 +1,43 @@
+{
+  "issueKey": "TB-210",
+  "specCreatedAt": "2026-12-20T11:09:46.550Z",
+  "model": "intent-checker:v1",
+  "checkedAt": "2026-12-20T11:11:05Z",
+  "results": [
+    {
+      "id": "a1",
+      "verdict": "followed",
+      "evidence": "def print_task(self, task_id, query, body):"
+    },
+    {
+      "id": "a2",
+      "verdict": "followed",
+      "evidence": "URL = re.compile(r\"(?<![A-Za-z0-9])https?://[^\\s<>\\\"]+\", re.IGNORECASE)"
+    },
+    {
+      "id": "a3",
+      "verdict": "followed",
+      "evidence": "URL = re.compile(r\"(?<![A-Za-z0-9])https?://[^\\s<>\\\"]+\", re.IGNORECASE)"
+    },
+    {
+      "id": "b2",
+      "verdict": "violated",
+      "evidence": "def print_task(self, task_id, query, body):"
+    },
+    {
+      "id": "b3",
+      "verdict": "followed",
+      "evidence": "return page.encode(\"utf-8\", errors=\"replace\")"
+    },
+    {
+      "id": "b6",
+      "verdict": "followed",
+      "evidence": "title=escape(task[\"title\"]),"
+    },
+    {
+      "id": "b11",
+      "verdict": "followed",
+      "evidence": "Errors are `{\"error\": \"message\"}` with status 400 (validation) or 404. Unknown fields are rejected. A failed update changes nothing."
+    }
+  ]
+}

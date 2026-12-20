@@ -1,0 +1,102 @@
+{
+  "gaps": [
+    {
+      "question": "Who may upload and download attachments, given that Taskboard has no authentication but rule b2 requires a permission check that denies by default?",
+      "options": [
+        "Require a token read from configuration on both attachment endpoints, and deny all attachment requests if none is configured",
+        "Leave the endpoints open like the other task endpoints, relying on the server binding to 127.0.0.1, and record this as an exception to b2",
+        "Build per-user permissions first (for example, only the task's assignee) and treat this ticket as blocked until then"
+      ],
+      "why": "It decides whether anyone who can reach the server can store and read files, and whether the ticket needs new authentication code.",
+      "recommended": 0
+    },
+    {
+      "question": "Task ids restart at 1 after a server restart while files stay on disk, so how should a new task be kept from exposing an old task's attachments?",
+      "options": [
+        "Clear the app's attachment data under files_dir at startup, so attachments live only as long as tasks do",
+        "Give each task a random storage key held in memory and use it as its folder name, leaving old files on disk but unreachable",
+        "Keep folders keyed by task id, so files reappear on whichever new task gets that id"
+      ],
+      "why": "Keying folders only by task id would let an unrelated new task serve, or collide with, files uploaded before the restart.",
+      "recommended": 1
+    },
+    {
+      "question": "What happens to a task's attachments when the task is deleted through DELETE /tasks/{id}?",
+      "options": [
+        "Delete its files from disk, and return 404 for the attachment URLs",
+        "Keep the files on disk for manual recovery, but return 404 for the attachment URLs"
+      ],
+      "why": "It decides what data is retained after deletion and whether the delete handler must touch the filesystem.",
+      "recommended": 0
+    }
+  ],
+  "applied": [
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b2",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Check that the caller is allowed to do the action on every endpoint and action, and deny by default."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b3",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Validate and bound all input: type, length, range and allowed values, with 400 on failure."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b6",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Encode output for its context (HTML, URL, shell, CSV) before sending or rendering it."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b7",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Resolve file paths inside an allowed root directory and reject paths that leave it."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b11",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "On errors, fail closed: deny access and return a generic message without stack traces or internals."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b12",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Rate-limit authentication and expensive endpoints."
+    }
+  ],
+  "cost": 0.0293046
+}

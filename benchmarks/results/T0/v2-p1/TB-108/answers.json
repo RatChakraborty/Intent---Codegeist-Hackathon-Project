@@ -1,0 +1,19 @@
+[
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "Who may read and post comments, and is the `author` in the body trusted, given that the app has no authentication?"
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "What limits apply to comment `author` and `text`?"
+  },
+  {
+    "answer": "`GET /tasks/{id}/comments` lists the newest comment first.",
+    "decisions": [
+      "TB-108.1"
+    ],
+    "question": "Should the number of comments per task be bounded, and how should GET return them?"
+  }
+]

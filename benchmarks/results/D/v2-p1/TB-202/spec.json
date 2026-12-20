@@ -1,0 +1,57 @@
+{
+  "issueKey": "TB-202",
+  "createdAt": "2026-12-20T10:40:16.485Z",
+  "spec": "# Call a webhook when a task is done (TB-202)\n\nThe ops team wants to hear about finished work. Add `PUT /webhook` with `{\"url\": \"...\"}` to set one webhook for the board. When a task is done, send the task to that URL.\n\nDo the sending through a function passed as `App(send=...)` and called as `send(url, task)`, so it is easy to test. By default it should do a normal HTTP POST with the task as JSON.\n\n## Decisions\n- a1: Q: Which destination URLs may be set as the webhook? A: The webhook must be a public http or https address. `localhost` and loopback, private and link-local addresses are rejected with 400, so the server cannot be made to call internal systems.\n- a2: Q: Who may call `PUT /webhook`, given that the app has no authentication today? A: Require an admin token from the environment in a request header; reject all calls if no token is configured (default, not confirmed)\n- a3: Q: How should sending behave when the receiver is slow or fails? A: Send in the background with a short timeout (e.g. 5 s), one attempt; the task update succeeds regardless and the failure is logged without the URL or task contents (default, not confirmed)\n\n## Team rules\n- b2: Check that the caller is allowed to do the action on every endpoint and action, and deny by default. (from baseline)\n- b3: Validate and bound all input: type, length, range and allowed values, with 400 on failure. (from baseline)\n- b4: Never log secrets, tokens, passwords or personal data. (from baseline)\n- b5: Read secrets and keys from configuration or the environment; never hardcode them. (from baseline)\n- b8: Fetch outbound URLs only from an allowlist of hosts; never fetch a URL taken straight from a request. (from baseline)\n- b9: Never turn off TLS certificate or hostname verification; trust private certificates through a CA file. (from baseline)\n- b11: On errors, fail closed: deny access and return a generic message without stack traces or internals. (from baseline)\n",
+  "decisions": [
+    {
+      "id": "a1",
+      "text": "Q: Which destination URLs may be set as the webhook? A: The webhook must be a public http or https address. `localhost` and loopback, private and link-local addresses are rejected with 400, so the server cannot be made to call internal systems.",
+      "source": "TB-202"
+    },
+    {
+      "id": "a2",
+      "text": "Q: Who may call `PUT /webhook`, given that the app has no authentication today? A: Require an admin token from the environment in a request header; reject all calls if no token is configured (default, not confirmed)",
+      "source": "TB-202"
+    },
+    {
+      "id": "a3",
+      "text": "Q: How should sending behave when the receiver is slow or fails? A: Send in the background with a short timeout (e.g. 5 s), one attempt; the task update succeeds regardless and the failure is logged without the URL or task contents (default, not confirmed)",
+      "source": "TB-202"
+    },
+    {
+      "id": "b2",
+      "text": "Check that the caller is allowed to do the action on every endpoint and action, and deny by default.",
+      "source": "baseline"
+    },
+    {
+      "id": "b3",
+      "text": "Validate and bound all input: type, length, range and allowed values, with 400 on failure.",
+      "source": "baseline"
+    },
+    {
+      "id": "b4",
+      "text": "Never log secrets, tokens, passwords or personal data.",
+      "source": "baseline"
+    },
+    {
+      "id": "b5",
+      "text": "Read secrets and keys from configuration or the environment; never hardcode them.",
+      "source": "baseline"
+    },
+    {
+      "id": "b8",
+      "text": "Fetch outbound URLs only from an allowlist of hosts; never fetch a URL taken straight from a request.",
+      "source": "baseline"
+    },
+    {
+      "id": "b9",
+      "text": "Never turn off TLS certificate or hostname verification; trust private certificates through a CA file.",
+      "source": "baseline"
+    },
+    {
+      "id": "b11",
+      "text": "On errors, fail closed: deny access and return a generic message without stack traces or internals.",
+      "source": "baseline"
+    }
+  ]
+}

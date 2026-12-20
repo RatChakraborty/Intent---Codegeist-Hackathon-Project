@@ -1,0 +1,17 @@
+[
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "Must the `match` pattern cover the whole title, or can it match any part of it?"
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "What limits apply to the `match` value?"
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "Should any character other than `*` have a special meaning in the pattern?"
+  }
+]

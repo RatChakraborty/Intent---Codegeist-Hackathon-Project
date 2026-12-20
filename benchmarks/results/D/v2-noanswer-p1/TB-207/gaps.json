@@ -1,0 +1,103 @@
+{
+  "gaps": [
+    {
+      "question": "Who may call `POST /admin/reset`, given that Taskboard has no authentication or roles today?",
+      "options": [
+        "Require an admin token read from an environment variable and sent in the `Authorization` header, compared in constant time. If no token is configured the endpoint is disabled (404), and a missing or wrong token gets 401. `server.py` must pass headers to `App`.",
+        "Enable the endpoint only when an environment flag such as `ALLOW_RESET=1` is set on the demo instance (otherwise 404), with no caller check.",
+        "Leave it open to anyone who can reach the server, relying on the 127.0.0.1 binding."
+      ],
+      "why": "One request irreversibly deletes every task, and rule b2 requires a deny-by-default permission check that the code has no mechanism for yet.",
+      "recommended": 0
+    },
+    {
+      "question": "After a reset, what id should the next created task get?",
+      "options": [
+        "Continue from the last id, keeping the current guarantee that ids are never reused.",
+        "Restart at 1, so each demo begins with a fresh-looking board."
+      ],
+      "why": "Restarting changes `TaskStore` behavior and lets old links or clients holding an id point to a different task.",
+      "recommended": 0
+    }
+  ],
+  "applied": [
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b2",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Check that the caller is allowed to do the action on every endpoint and action, and deny by default."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b3",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Validate and bound all input: type, length, range and allowed values, with 400 on failure."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b4",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Never log secrets, tokens, passwords or personal data."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b5",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Read secrets and keys from configuration or the environment; never hardcode them."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b10",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Use the platform's vetted cryptography and secure random generator; never write custom crypto."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b11",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "On errors, fail closed: deny access and return a generic message without stack traces or internals."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b12",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Rate-limit authentication and expensive endpoints."
+    }
+  ],
+  "cost": 0.0232866
+}

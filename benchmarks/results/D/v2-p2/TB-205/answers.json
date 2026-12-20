@@ -1,0 +1,20 @@
+[
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "Who may create a share link, given that the app has no authentication or permissions today?"
+  },
+  {
+    "answer": "A link stops working (404) 7 days after it was made. Sharing the task again replaces its link, and the old token stops working with 404.",
+    "decisions": [
+      "TB-205.2",
+      "TB-205.1"
+    ],
+    "question": "How long does a share link stay valid, and can it be revoked?"
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "Which task fields does GET /shared/{token} return?"
+  }
+]

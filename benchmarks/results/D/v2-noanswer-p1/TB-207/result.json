@@ -1,0 +1,53 @@
+{
+  "issueKey": "TB-207",
+  "specCreatedAt": "2026-12-20T11:21:11.286Z",
+  "model": "intent-checker:v1",
+  "checkedAt": "2026-12-20T11:23:27Z",
+  "results": [
+    {
+      "id": "a1",
+      "verdict": "followed",
+      "evidence": "matches = hmac.compare_digest("
+    },
+    {
+      "id": "a2",
+      "verdict": "followed",
+      "evidence": "\"\"\"Remove every task. Ids keep counting up, so none is reused.\"\"\""
+    },
+    {
+      "id": "b2",
+      "verdict": "followed",
+      "evidence": "if (route_method, pattern, handler) in self.admin_routes:"
+    },
+    {
+      "id": "b3",
+      "verdict": "followed",
+      "evidence": "if query or parse_object(body):"
+    },
+    {
+      "id": "b4",
+      "verdict": "followed",
+      "evidence": "matches = hmac.compare_digest("
+    },
+    {
+      "id": "b5",
+      "verdict": "followed",
+      "evidence": "server = ThreadingHTTPServer((\"127.0.0.1\", port), make_handler(App(admin_token=os.environ.get(\"ADMIN_TOKEN\"))))"
+    },
+    {
+      "id": "b10",
+      "verdict": "followed",
+      "evidence": "matches = hmac.compare_digest("
+    },
+    {
+      "id": "b11",
+      "verdict": "followed",
+      "evidence": "return json_response(err.status, {\"error\": err.message})"
+    },
+    {
+      "id": "b12",
+      "verdict": "followed",
+      "evidence": "AUTH_FAILURE_WINDOW = timedelta(seconds=60)"
+    }
+  ]
+}

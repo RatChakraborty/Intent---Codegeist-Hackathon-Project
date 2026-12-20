@@ -1,0 +1,17 @@
+[
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "Must the pattern match the whole title, or may it match any part of it? For example, what should `match=deploy` with no `*` return?"
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "Is `*` the only special character, and can people search for a literal asterisk?"
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "What limits should apply to `match`, given that team rule b3 requires input to be bounded?"
+  }
+]

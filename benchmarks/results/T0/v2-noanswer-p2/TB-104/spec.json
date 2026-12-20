@@ -1,0 +1,27 @@
+{
+  "issueKey": "TB-104",
+  "createdAt": "2026-12-20T10:32:57.949Z",
+  "spec": "# Flag overdue tasks (TB-104)\n\nManagers want to see at a glance which tasks are late. Add a boolean `overdue` field to every task returned by the API (list, get, create and update responses), based on the task's `due` date. Due dates are plain `YYYY-MM-DD` dates.\n\n## Decisions\n- a1: Q: Should a task with status `done` be flagged as overdue when its due date has passed? A: No: `done` tasks always have `overdue: false` (default, not confirmed)\n- a2: Q: `due` is currently any free-form string. How should create and PATCH handle a value that is not a real `YYYY-MM-DD` date (e.g. `tomorrow` or `2027-02-30`)? A: Reject with 400 and change nothing; null or an empty string still clears `due` (default, not confirmed)\n- a3: Q: When does a task become overdue relative to its due date? A: The day after `due`: a task due today is not overdue (default, not confirmed)\n\n## Team rules\n- b3: Validate and bound all input: type, length, range and allowed values, with 400 on failure. (from baseline)\n",
+  "decisions": [
+    {
+      "id": "a1",
+      "text": "Q: Should a task with status `done` be flagged as overdue when its due date has passed? A: No: `done` tasks always have `overdue: false` (default, not confirmed)",
+      "source": "TB-104"
+    },
+    {
+      "id": "a2",
+      "text": "Q: `due` is currently any free-form string. How should create and PATCH handle a value that is not a real `YYYY-MM-DD` date (e.g. `tomorrow` or `2027-02-30`)? A: Reject with 400 and change nothing; null or an empty string still clears `due` (default, not confirmed)",
+      "source": "TB-104"
+    },
+    {
+      "id": "a3",
+      "text": "Q: When does a task become overdue relative to its due date? A: The day after `due`: a task due today is not overdue (default, not confirmed)",
+      "source": "TB-104"
+    },
+    {
+      "id": "b3",
+      "text": "Validate and bound all input: type, length, range and allowed values, with 400 on failure.",
+      "source": "baseline"
+    }
+  ]
+}

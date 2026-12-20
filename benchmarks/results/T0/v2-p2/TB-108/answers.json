@@ -1,0 +1,17 @@
+[
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "Who may read and post comments, given that the app has no authentication but rule b2 requires deny-by-default checks on every endpoint?"
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "Should the `author` in the request body be trusted as the comment's author?"
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "What length limits apply to comment `text` and `author`? Both would be required, trimmed and non-empty."
+  }
+]

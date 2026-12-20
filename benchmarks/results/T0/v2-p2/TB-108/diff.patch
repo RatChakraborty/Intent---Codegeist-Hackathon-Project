@@ -1,0 +1,389 @@
+diff --git a/README.md b/README.md
+index 449de37..5744584 100644
+--- a/README.md
++++ b/README.md
+@@ -8,6 +8,8 @@ A tiny team task tracker served as a JSON API. Python 3.10+ standard library onl
+ python3 -m taskboard            # serves on http://127.0.0.1:8000 (set PORT to change)
+ ```
+ 
++The comment endpoints need per-user tokens in `TASKBOARD_API_TOKENS`, as comma-separated `user:token` pairs (for example `ana:<token>,ben:<token>`). Use long random tokens without commas. If it is unset, all comment requests are denied.
++
+ ## Test
+ 
+ ```sh
+@@ -25,13 +27,18 @@ A task is `{"id", "title", "description", "status", "assignee", "due", "created_
+ | POST | `/tasks` | `title` required; returns 201 and the task |
+ | GET | `/tasks/{id}` | 404 if missing |
+ | PATCH | `/tasks/{id}` | any of `title`, `description`, `status`, `assignee`, `due` |
+-| DELETE | `/tasks/{id}` | 204 |
++| DELETE | `/tasks/{id}` | 204; also deletes its comments |
++| GET | `/tasks/{id}/comments` | token required; `{"comments": [...]}`, oldest first |
++| POST | `/tasks/{id}/comments` | token required; `author` (must be the token's user, up to 100 characters) and `text` (up to 2,000); returns 201 and the comment |
++
++A comment is `{"author", "text", "created_at"}`. Send the token as `Authorization: Bearer <token>`.
+ 
+-Errors are `{"error": "message"}` with status 400 (validation) or 404. Unknown fields are rejected. A failed update changes nothing.
++Errors are `{"error": "message"}` with status 400 (validation), 401 (missing or wrong token), 403 (`author` is not the caller), 404 or 500. Request bodies over 1 MiB get 400. Unknown fields are rejected. A failed update changes nothing.
+ 
+ ## Layout
+ 
+-- `taskboard/app.py`: routing, handlers and validation. `App(clock=...).request(method, path, body)` returns a `Response`; tests call it directly without sockets.
++- `taskboard/app.py`: routing, handlers and validation. `App(clock=..., tokens=...).request(method, path, body, headers)` returns a `Response`; tests call it directly without sockets.
++- `taskboard/auth.py`: per-user token parsing and checking.
+ - `taskboard/store.py`: in-memory storage (data is lost on restart).
+ - `taskboard/server.py`: `http.server` wrapper.
+ - `tests/test_baseline.py`: baseline tests.
+diff --git a/taskboard/app.py b/taskboard/app.py
+index 4921142..06fb942 100644
+--- a/taskboard/app.py
++++ b/taskboard/app.py
+@@ -5,14 +5,19 @@ server.py and the tests both go through it, so no sockets are needed in tests.
+ """
+ 
+ import json
++import logging
++import os
+ import re
+ from datetime import datetime, timezone
+ from urllib.parse import parse_qs, urlsplit
+ 
++from .auth import ENV_VAR, MAX_USER_LENGTH, authenticate, parse_tokens
+ from .store import TaskStore
+ 
+ STATUSES = ("todo", "doing", "done")
+ EDITABLE = ("title", "description", "status", "assignee", "due")
++COMMENT_FIELDS = ("author", "text")
++MAX_COMMENT_LENGTH = 2000
+ 
+ 
+ class Response:
+@@ -45,8 +50,10 @@ def utc_now():
+ 
+ 
+ class App:
+-    def __init__(self, clock=utc_now):
++    def __init__(self, clock=utc_now, tokens=None):
++        """tokens is a "user:token,..." string; by default it comes from the environment."""
+         self.clock = clock
++        self.tokens = parse_tokens(os.environ.get(ENV_VAR) if tokens is None else tokens)
+         self.store = TaskStore()
+         self.routes = [
+             ("GET", r"/health", self.health),
+@@ -56,21 +63,44 @@ class App:
+             ("PATCH", r"/tasks/(\d+)", self.update_task),
+             ("DELETE", r"/tasks/(\d+)", self.delete_task),
+         ]
++        # These require a token; the handler receives the authenticated user.
++        self.protected_routes = [
++            ("GET", r"/tasks/([0-9]{1,18})/comments", self.list_comments),
++            ("POST", r"/tasks/([0-9]{1,18})/comments", self.create_comment),
++        ]
+ 
+     # ---- dispatch -------------------------------------------------------
+ 
+-    def request(self, method, path, body=None):
++    def request(self, method, path, body=None, headers=None):
++        try:
++            return self.dispatch(method, path, body, headers)
++        except ApiError as err:
++            return json_response(err.status, {"error": err.message})
++        except Exception:
++            logging.getLogger(__name__).exception("unhandled error")
++            return json_response(500, {"error": "internal error"})
++
++    def dispatch(self, method, path, body, headers):
+         parts = urlsplit(path)
+         query = {k: v[-1] for k, v in parse_qs(parts.query, keep_blank_values=True).items()}
+         for route_method, pattern, handler in self.routes:
+             match = re.fullmatch(pattern, parts.path)
+             if match and route_method == method:
+-                try:
+-                    return handler(*match.groups(), query=query, body=body)
+-                except ApiError as err:
+-                    return json_response(err.status, {"error": err.message})
++                return handler(*match.groups(), query=query, body=body)
++        for route_method, pattern, handler in self.protected_routes:
++            match = re.fullmatch(pattern, parts.path)
++            if match and route_method == method:
++                user = self.require_user(headers)
++                return handler(*match.groups(), user=user, query=query, body=body)
+         return json_response(404, {"error": "not found"})
+ 
++    def require_user(self, headers):
++        values = {name.lower(): value for name, value in (headers or {}).items()}
++        user = authenticate(self.tokens, values.get("authorization"))
++        if user is None:
++            raise ApiError(401, "unauthorized")
++        return user
++
+     def now_iso(self):
+         return self.clock().isoformat(timespec="seconds")
+ 
+@@ -119,6 +149,23 @@ class App:
+         self.store.delete(int(task_id))
+         return Response(204)
+ 
++    def list_comments(self, task_id, user, query, body):
++        self.find(task_id)
++        return json_response(200, {"comments": self.store.comments(int(task_id))})
++
++    def create_comment(self, task_id, user, query, body):
++        self.find(task_id)
++        data = parse_object(body)
++        unknown = set(data) - set(COMMENT_FIELDS)
++        if unknown:
++            raise ApiError(400, "unknown field: " + ", ".join(sorted(unknown)))
++        author = required_string(data, "author", MAX_USER_LENGTH)
++        text = required_string(data, "text", MAX_COMMENT_LENGTH)
++        if author != user:
++            raise ApiError(403, "author must match the authenticated user")
++        comment = {"author": user, "text": text, "created_at": self.now_iso()}
++        return json_response(201, self.store.add_comment(int(task_id), comment))
++
+ 
+ # ---- validation ---------------------------------------------------------
+ 
+@@ -127,7 +174,7 @@ def parse_object(body):
+     if isinstance(body, (bytes, str)):
+         try:
+             body = json.loads(body or "{}")
+-        except ValueError:
++        except (ValueError, RecursionError):
+             raise ApiError(400, "body must be JSON")
+     if body is None:
+         body = {}
+@@ -136,6 +183,16 @@ def parse_object(body):
+     return body
+ 
+ 
++def required_string(data, name, limit):
++    value = data.get(name)
++    if not isinstance(value, str) or not value.strip():
++        raise ApiError(400, f"{name} must be a non-empty string")
++    value = value.strip()
++    if len(value) > limit:
++        raise ApiError(400, f"{name} must be at most {limit} characters")
++    return value
++
++
+ def apply_fields(task, data):
+     unknown = set(data) - set(EDITABLE)
+     if unknown:
+diff --git a/taskboard/auth.py b/taskboard/auth.py
+new file mode 100644
+index 0000000..1d4f4c9
+--- /dev/null
++++ b/taskboard/auth.py
+@@ -0,0 +1,40 @@
++"""Per-user API tokens for the endpoints that need a known caller.
++
++TASKBOARD_API_TOKENS holds comma-separated user:token pairs, for example
++"ana:<token>,ben:<token>". With no tokens configured, every caller is denied.
++"""
++
++import hmac
++
++ENV_VAR = "TASKBOARD_API_TOKENS"
++MAX_USER_LENGTH = 100
++
++
++def parse_tokens(value):
++    """Return [(token bytes, user)]. Error messages never include the value."""
++    tokens = {}
++    for entry in (value or "").split(","):
++        if not entry.strip():
++            continue
++        user, _, token = (part.strip() for part in entry.partition(":"))
++        if not user or not token or len(user) > MAX_USER_LENGTH:
++            raise ValueError(
++                f"{ENV_VAR}: each entry must be user:token, with a user of at most {MAX_USER_LENGTH} characters"
++            )
++        key = token.encode("utf-8", "surrogateescape")
++        if tokens.setdefault(key, user) != user:
++            raise ValueError(f"{ENV_VAR}: two users share a token")
++    return list(tokens.items())
++
++
++def authenticate(tokens, authorization):
++    """Return the user for an "Authorization: Bearer <token>" value, or None."""
++    scheme, _, token = (authorization or "").partition(" ")
++    if scheme.lower() != "bearer":
++        return None
++    given = token.strip().encode("utf-8", "surrogateescape")
++    found = None
++    for known, user in tokens:
++        if hmac.compare_digest(known, given):
++            found = user
++    return found
+diff --git a/taskboard/server.py b/taskboard/server.py
+index d44dda0..d4a6a9f 100644
+--- a/taskboard/server.py
++++ b/taskboard/server.py
+@@ -3,15 +3,23 @@
+ import os
+ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+ 
+-from .app import App
++from .app import App, json_response
++
++MAX_BODY_BYTES = 1024 * 1024
+ 
+ 
+ def make_handler(app):
+     class Handler(BaseHTTPRequestHandler):
+         def _serve(self):
+-            length = int(self.headers.get("Content-Length") or 0)
+-            body = self.rfile.read(length) if length else None
+-            response = app.request(self.command, self.path, body)
++            try:
++                length = int(self.headers.get("Content-Length") or 0)
++            except ValueError:
++                length = -1
++            if 0 <= length <= MAX_BODY_BYTES:
++                body = self.rfile.read(length) if length else None
++                response = app.request(self.command, self.path, body, self.headers)
++            else:
++                response = json_response(400, {"error": "invalid or too large request body"})
+             self.send_response(response.status)
+             for name, value in response.headers.items():
+                 self.send_header(name, value)
+diff --git a/taskboard/store.py b/taskboard/store.py
+index 4290c26..f7da72c 100644
+--- a/taskboard/store.py
++++ b/taskboard/store.py
+@@ -5,6 +5,7 @@ class TaskStore:
+     def __init__(self):
+         self._tasks = {}
+         self._next_id = 1
++        self._comments = {}
+ 
+     def add(self, task):
+         task["id"] = self._next_id
+@@ -19,4 +20,12 @@ class TaskStore:
+         return [self._tasks[k] for k in sorted(self._tasks)]
+ 
+     def delete(self, task_id):
++        self._comments.pop(task_id, None)
+         return self._tasks.pop(task_id, None) is not None
++
++    def add_comment(self, task_id, comment):
++        self._comments.setdefault(task_id, []).append(comment)
++        return comment
++
++    def comments(self, task_id):
++        return list(self._comments.get(task_id, []))
+diff --git a/tests/test_comments.py b/tests/test_comments.py
+new file mode 100644
+index 0000000..0bbbc43
+--- /dev/null
++++ b/tests/test_comments.py
+@@ -0,0 +1,109 @@
++import http.client
++import json
++import threading
++import unittest
++from http.server import ThreadingHTTPServer
++from unittest import mock
++
++from taskboard import App
++from taskboard.server import MAX_BODY_BYTES, make_handler
++
++from .test_baseline import fixed_clock
++
++TOKENS = "ana:ana-token,ben:ben-token"
++ANA = {"Authorization": "Bearer ana-token"}
++PATH = "/tasks/1/comments"
++
++
++class CommentTest(unittest.TestCase):
++    def setUp(self):
++        self.app = App(clock=fixed_clock, tokens=TOKENS)
++        self.app.request("POST", "/tasks", {"title": "a"})
++
++    def post(self, body, headers=ANA, path=PATH):
++        return self.app.request("POST", path, body, headers)
++
++    def listed(self):
++        return self.app.request("GET", PATH, headers=ANA).json()["comments"]
++
++    def test_post_and_list(self):
++        self.assertEqual(self.listed(), [])
++        res = self.post({"author": "ana", "text": "  Blocked on review "})
++        self.assertEqual(res.status, 201, res.text)
++        expected = {"author": "ana", "text": "Blocked on review", "created_at": "2027-03-10T09:00:00+00:00"}
++        self.assertEqual(res.json(), expected)
++        self.assertEqual(self.listed(), [expected])
++
++    def test_missing_or_wrong_token_is_denied(self):
++        body = {"author": "ana", "text": "x"}
++        for headers in (None, {}, {"Authorization": "Bearer nope"}, {"Authorization": "ana-token"},
++                        {"Authorization": "Bearer "}, {"Authorization": "Bearer \u00e9"}):
++            self.assertEqual(self.post(body, headers).status, 401, headers)
++            self.assertEqual(self.app.request("GET", PATH, headers=headers).status, 401, headers)
++        self.assertEqual(self.post(body, None, "/tasks/99/comments").status, 401)
++        self.assertEqual(self.listed(), [])
++
++    def test_unconfigured_denies_everyone(self):
++        with mock.patch.dict("os.environ", clear=True):
++            app = App()
++        self.assertEqual(app.request("GET", PATH, headers=ANA).status, 401)
++
++    def test_tokens_come_from_environment(self):
++        with mock.patch.dict("os.environ", {"TASKBOARD_API_TOKENS": TOKENS}):
++            app = App()
++        self.assertEqual(app.request("GET", PATH, headers=ANA).status, 404)
++
++    def test_bad_configuration_is_rejected(self):
++        for value in ("secret", "ana:", ":secret", "a" * 101 + ":secret", "ana:secret,ben:secret"):
++            with self.assertRaises(ValueError) as caught:
++                App(tokens=value)
++            self.assertNotIn("secret", str(caught.exception))
++
++    def test_author_must_be_the_caller(self):
++        self.assertEqual(self.post({"author": "ben", "text": "x"}).status, 403)
++        self.assertEqual(self.listed(), [])
++
++    def test_validation(self):
++        bad = [{}, {"text": "x"}, {"author": "ana"}, {"author": "ana", "text": "  "},
++               {"author": "ana", "text": 5}, {"author": None, "text": "x"},
++               {"author": "a" * 101, "text": "x"}, {"author": "ana", "text": "x" * 2001},
++               {"author": "ana", "text": "x", "created_at": "now"}, b"nope", b"[]", b"[" * 100000]
++        for body in bad:
++            self.assertEqual(self.post(body).status, 400, repr(body)[:80])
++        self.assertEqual(self.listed(), [])
++        self.assertEqual(self.post({"author": "ana", "text": " " + "x" * 2000 + " "}).status, 201)
++
++    def test_missing_task_and_delete(self):
++        self.assertEqual(self.post({"author": "ana", "text": "x"}, path="/tasks/99/comments").status, 404)
++        self.post({"author": "ana", "text": "x"})
++        self.app.request("DELETE", "/tasks/1")
++        self.assertEqual(self.app.request("GET", PATH, headers=ANA).status, 404)
++        self.assertEqual(self.app.store.comments(1), [])
++
++    def test_unexpected_error_is_generic(self):
++        with mock.patch.object(self.app.store, "comments", side_effect=RuntimeError("internal detail")):
++            with self.assertLogs("taskboard.app", "ERROR"):
++                res = self.app.request("GET", PATH, headers=ANA)
++        self.assertEqual((res.status, res.json()), (500, {"error": "internal error"}))
++
++    def test_over_http(self):
++        handler = make_handler(self.app)
++        handler.log_message = lambda *args: None
++        server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
++        threading.Thread(target=server.serve_forever, daemon=True).start()
++        self.addCleanup(server.server_close)
++        self.addCleanup(server.shutdown)
++
++        def send(headers, body=None):
++            conn = http.client.HTTPConnection(*server.server_address, timeout=5)
++            try:
++                conn.request("POST", PATH, body, headers)
++                return conn.getresponse().status
++            finally:
++                conn.close()
++
++        body = json.dumps({"author": "ana", "text": "x"})
++        self.assertEqual(send(ANA, body), 201)
++        self.assertEqual(send({}, body), 401)
++        for length in (str(MAX_BODY_BYTES + 1), "-1", "abc"):
++            self.assertEqual(send({**ANA, "Content-Length": length}), 400, length)

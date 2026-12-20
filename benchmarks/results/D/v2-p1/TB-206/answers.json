@@ -1,0 +1,19 @@
+[
+  {
+    "answer": "No response ever contains the full API key. Show only its last 4 characters.",
+    "decisions": [
+      "TB-206.2"
+    ],
+    "question": "`GET /settings/calendar` is meant to feed the settings screen. What should it return for `api_key`? The same applies to the `PUT` response."
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "Who may read and change the calendar settings, given that the app has no authentication or roles?"
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "Which `url` values should `PUT` accept, given that a later sync will send requests and the key to it?"
+  }
+]

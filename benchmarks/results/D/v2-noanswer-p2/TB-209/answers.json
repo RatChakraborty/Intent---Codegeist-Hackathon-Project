@@ -1,0 +1,17 @@
+[
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "Who may call `PUT /reminder-template` and `GET /tasks/{id}/reminder`, given that the app has no authentication today?"
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "The code has no concept of a team, so whose template does `PUT /reminder-template` set?"
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "What should PUT do with a placeholder that is not a task field, or with other brace syntax such as `{title.upper}`, `{due:>999}` or a lone `{`?"
+  }
+]

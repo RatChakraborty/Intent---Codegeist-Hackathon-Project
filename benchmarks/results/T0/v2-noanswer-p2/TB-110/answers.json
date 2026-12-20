@@ -1,0 +1,17 @@
+[
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "How should the limit treat a task in `doing` with no assignee (null, or an empty string that is normalized to null)?"
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "Should the limit also apply when a task already in `doing` is reassigned with `PATCH` to a person who already has 3 `doing` tasks?"
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "When counting, which `assignee` strings refer to the same person?"
+  }
+]

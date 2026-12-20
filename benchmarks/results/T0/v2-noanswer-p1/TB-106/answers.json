@@ -1,0 +1,17 @@
+[
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "If some requested ids don't exist (never created or already deleted), what should happen?"
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "Team rule b2 requires a permission check on every action, but Taskboard has no authentication or roles. Who may bulk-complete tasks?"
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "What limits and validation apply to `ids`?"
+  }
+]

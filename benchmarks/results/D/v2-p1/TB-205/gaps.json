@@ -1,0 +1,114 @@
+{
+  "gaps": [
+    {
+      "question": "Who may call POST /tasks/{id}/share, given that the app has no authentication today?",
+      "options": [
+        "Require a secret API key from the environment on the share endpoint, and deny all share requests if it is unset",
+        "Leave it open like the other task endpoints, relying on the server binding to 127.0.0.1",
+        "Build per-user authentication and permissions before adding sharing"
+      ],
+      "why": "Rule b2 requires a deny-by-default permission check, but the code has no notion of a caller, and anyone who can reach the API could create public links.",
+      "recommended": 0
+    },
+    {
+      "question": "How long does a share token stay valid, and can it be revoked?",
+      "options": [
+        "Expires after 7 days (using the app clock), plus an endpoint to revoke the task's tokens",
+        "Expires after 7 days, with no revocation endpoint",
+        "Never expires and lasts until the task is deleted or the server restarts"
+      ],
+      "why": "A link sent outside the team can be forwarded, so its lifetime decides how long the task stays exposed and whether a token store needs expiry and revocation.",
+      "recommended": 0
+    },
+    {
+      "question": "Which task fields does GET /shared/{token} show to the outside client?",
+      "options": [
+        "Only title, description, status and due",
+        "Everything except assignee (includes id and timestamps)",
+        "The full task, the same as GET /tasks/{id}"
+      ],
+      "why": "The full task includes the team member's name in assignee and internal ids, which the client may not need to see.",
+      "recommended": 0
+    }
+  ],
+  "applied": [
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b2",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Check that the caller is allowed to do the action on every endpoint and action, and deny by default."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b3",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Validate and bound all input: type, length, range and allowed values, with 400 on failure."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b4",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Never log secrets, tokens, passwords or personal data."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b5",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Read secrets and keys from configuration or the environment; never hardcode them."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b10",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Use the platform's vetted cryptography and secure random generator; never write custom crypto."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b11",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "On errors, fail closed: deny access and return a generic message without stack traces or internals."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b12",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Rate-limit authentication and expensive endpoints."
+    }
+  ],
+  "cost": 0.021514600000000002
+}

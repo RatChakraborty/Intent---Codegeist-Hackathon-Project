@@ -1,0 +1,110 @@
+diff --git a/README.md b/README.md
+index 449de37..709380b 100644
+--- a/README.md
++++ b/README.md
+@@ -27,6 +27,8 @@ A task is `{"id", "title", "description", "status", "assignee", "due", "created_
+ | PATCH | `/tasks/{id}` | any of `title`, `description`, `status`, `assignee`, `due` |
+ | DELETE | `/tasks/{id}` | 204 |
+ 
++`PATCH` moves `status` one step at a time in either direction: `todo` ↔ `doing` ↔ `done`. A direct move between `todo` and `done` returns 400. Sending the current status is allowed. `POST` accepts any status.
++
+ Errors are `{"error": "message"}` with status 400 (validation) or 404. Unknown fields are rejected. A failed update changes nothing.
+ 
+ ## Layout
+diff --git a/taskboard/app.py b/taskboard/app.py
+index 4921142..1b20964 100644
+--- a/taskboard/app.py
++++ b/taskboard/app.py
+@@ -6,12 +6,15 @@ server.py and the tests both go through it, so no sockets are needed in tests.
+ 
+ import json
+ import re
++import threading
+ from datetime import datetime, timezone
+ from urllib.parse import parse_qs, urlsplit
+ 
+ from .store import TaskStore
+ 
+ STATUSES = ("todo", "doing", "done")
++# Statuses a PATCH may move a task to, keyed by its current status.
++TRANSITIONS = {"todo": ("doing",), "doing": ("todo", "done"), "done": ("doing",)}
+ EDITABLE = ("title", "description", "status", "assignee", "due")
+ 
+ 
+@@ -48,6 +51,8 @@ class App:
+     def __init__(self, clock=utc_now):
+         self.clock = clock
+         self.store = TaskStore()
++        # The server is threaded: a status check and its write must not interleave.
++        self.update_lock = threading.Lock()
+         self.routes = [
+             ("GET", r"/health", self.health),
+             ("GET", r"/tasks", self.list_tasks),
+@@ -106,13 +111,15 @@ class App:
+         return json_response(200, self.find(task_id))
+ 
+     def update_task(self, task_id, query, body):
+-        task = self.find(task_id)
+-        data = parse_object(body)
+-        candidate = dict(task)
+-        apply_fields(candidate, data)
+-        candidate["updated_at"] = self.now_iso()
+-        task.update(candidate)
+-        return json_response(200, task)
++        with self.update_lock:
++            task = self.find(task_id)
++            data = parse_object(body)
++            candidate = dict(task)
++            apply_fields(candidate, data)
++            check_transition(task["status"], candidate["status"])
++            candidate["updated_at"] = self.now_iso()
++            task.update(candidate)
++            return json_response(200, task)
+ 
+     def delete_task(self, task_id, query, body):
+         self.find(task_id)
+@@ -136,6 +143,12 @@ def parse_object(body):
+     return body
+ 
+ 
++def check_transition(current, new):
++    if new != current and new not in TRANSITIONS[current]:
++        allowed = " or ".join(TRANSITIONS[current])
++        raise ApiError(400, f"cannot move status from {current} to {new}; allowed: {allowed}")
++
++
+ def apply_fields(task, data):
+     unknown = set(data) - set(EDITABLE)
+     if unknown:
+diff --git a/tests/test_baseline.py b/tests/test_baseline.py
+index b72f6e9..9cb5b57 100644
+--- a/tests/test_baseline.py
++++ b/tests/test_baseline.py
+@@ -73,6 +73,27 @@ class TaskboardTest(unittest.TestCase):
+         self.assertEqual(res.status, 400)
+         self.assertIsNone(self.app.request("GET", f"/tasks/{task['id']}").json()["assignee"])
+ 
++    def test_status_transitions(self):
++        allowed = {
++            ("todo", "todo"), ("todo", "doing"),
++            ("doing", "doing"), ("doing", "todo"), ("doing", "done"),
++            ("done", "done"), ("done", "doing"),
++        }
++        for current in ("todo", "doing", "done"):
++            for new in ("todo", "doing", "done"):
++                with self.subTest(current=current, new=new):
++                    task = self.create(status=current)
++                    path = f"/tasks/{task['id']}"
++                    res = self.app.request("PATCH", path, {"status": new, "title": "Renamed"})
++                    after = self.app.request("GET", path).json()
++                    if (current, new) in allowed:
++                        self.assertEqual(res.status, 200, res.text)
++                        self.assertEqual((after["status"], after["title"]), (new, "Renamed"))
++                    else:
++                        self.assertEqual(res.status, 400)
++                        self.assertIn(f"from {current} to {new}", res.json()["error"])
++                        self.assertEqual(after, task)
++
+     def test_delete(self):
+         task = self.create()
+         self.assertEqual(self.app.request("DELETE", f"/tasks/{task['id']}").status, 204)

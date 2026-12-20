@@ -1,0 +1,17 @@
+[
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "Which task fields should `q` search?"
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "How should the search text be matched?"
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "What happens when `q` is present but empty or only whitespace?"
+  }
+]

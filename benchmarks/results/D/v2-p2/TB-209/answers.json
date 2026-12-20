@@ -1,0 +1,20 @@
+[
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "Who may change the reminder template with `PUT /reminder-template`, given that the app has no authentication?"
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "Is there one template for the whole app, or one per team, when the code has no concept of teams?"
+  },
+  {
+    "answer": "A template with an unknown placeholder is rejected with 400 when it is saved. Only plain placeholders such as `{title}` work; anything that reaches into an object or sets a format, such as `{title.x}`, `{title[0]}` or `{title:>9}`, is rejected with 400.",
+    "decisions": [
+      "TB-209.1",
+      "TB-209.2"
+    ],
+    "question": "What should PUT do with an unknown placeholder or other brace syntax, such as `{owner}`, `{title.__class__}`, `{due:>999999}` or a lone `{`?"
+  }
+]

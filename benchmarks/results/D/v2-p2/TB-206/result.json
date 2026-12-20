@@ -1,0 +1,53 @@
+{
+  "issueKey": "TB-206",
+  "specCreatedAt": "2026-12-20T11:02:46.523Z",
+  "model": "intent-checker:v1",
+  "checkedAt": "2026-12-20T11:06:47Z",
+  "results": [
+    {
+      "id": "a1",
+      "verdict": "followed",
+      "evidence": "(\"PUT\", CALENDAR_PATH, self.admin_only(self.put_calendar)),"
+    },
+    {
+      "id": "a2",
+      "verdict": "followed",
+      "evidence": "return {\"url\": settings[\"url\"], \"api_key_last4\": settings[\"api_key\"][-4:]}"
+    },
+    {
+      "id": "a3",
+      "verdict": "followed",
+      "evidence": "raise ApiError(400, \"url must use https\")"
+    },
+    {
+      "id": "b2",
+      "verdict": "followed",
+      "evidence": "(\"PUT\", CALENDAR_PATH, self.admin_only(self.put_calendar)),"
+    },
+    {
+      "id": "b3",
+      "verdict": "followed",
+      "evidence": "if not isinstance(url, str) or not url:"
+    },
+    {
+      "id": "b4",
+      "verdict": "followed",
+      "evidence": "return {\"url\": settings[\"url\"], \"api_key_last4\": settings[\"api_key\"][-4:]}"
+    },
+    {
+      "id": "b5",
+      "verdict": "followed",
+      "evidence": "admin_token = os.environ.get(\"TASKBOARD_ADMIN_TOKEN\", \"\")"
+    },
+    {
+      "id": "b8",
+      "verdict": "followed",
+      "evidence": "if port == 0 or parts.hostname not in allowed_hosts:"
+    },
+    {
+      "id": "b11",
+      "verdict": "followed",
+      "evidence": "except Exception as err:"
+    }
+  ]
+}

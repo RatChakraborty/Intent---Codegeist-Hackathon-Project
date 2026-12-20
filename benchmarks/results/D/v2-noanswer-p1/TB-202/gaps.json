@@ -1,0 +1,113 @@
+{
+  "gaps": [
+    {
+      "question": "Which webhook URLs should be accepted, given that rule b8 forbids fetching a URL taken straight from a request without a host allowlist?",
+      "options": [
+        "HTTPS only, with the host on an allowlist from an environment variable such as WEBHOOK_ALLOWED_HOSTS. An empty or unset list rejects everything, no redirects are followed, and other URLs get 400.",
+        "HTTP or HTTPS with the host on the same kind of allowlist, so plain internal ops services work. Redirects are not followed.",
+        "Any HTTPS host that resolves only to public addresses, checked again at send time, with no redirects. This needs an explicit exception to b8."
+      ],
+      "why": "An unrestricted URL lets a caller make the server send task data to internal services or an attacker's host.",
+      "recommended": 0
+    },
+    {
+      "question": "Who may call `PUT /webhook`, since the app has no authentication today and rule b2 requires deny by default?",
+      "options": [
+        "Require an admin token from an environment variable, sent in an Authorization header. If the token is unset or wrong, refuse the request. This means App and server.py must pass headers through.",
+        "Allow it without authentication, relying on the server binding to 127.0.0.1, as an explicit exception to b2."
+      ],
+      "why": "Whoever sets the webhook receives every completed task, including descriptions and assignees.",
+      "recommended": 0
+    },
+    {
+      "question": "How should sending behave when the receiver is slow or fails?",
+      "options": [
+        "Send in the background with a short timeout (e.g. 5 s) and no retries. The task update succeeds regardless, and the failure is logged without the URL's secrets or the task contents.",
+        "Send synchronously with a short timeout and no retries. Errors are caught and logged, and the PATCH still returns 200.",
+        "Send in the background with a few retries and backoff, then drop the event and log it."
+      ],
+      "why": "This decides whether a broken receiver can delay or fail task updates, and whether notifications can be lost.",
+      "recommended": 0
+    }
+  ],
+  "applied": [
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b2",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Check that the caller is allowed to do the action on every endpoint and action, and deny by default."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b3",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Validate and bound all input: type, length, range and allowed values, with 400 on failure."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b4",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Never log secrets, tokens, passwords or personal data."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b5",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Read secrets and keys from configuration or the environment; never hardcode them."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b8",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Fetch outbound URLs only from an allowlist of hosts; never fetch a URL taken straight from a request."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b9",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Never turn off TLS certificate or hostname verification; trust private certificates through a CA file."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b11",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "On errors, fail closed: deny access and return a generic message without stack traces or internals."
+    }
+  ],
+  "cost": 0.028980600000000002
+}

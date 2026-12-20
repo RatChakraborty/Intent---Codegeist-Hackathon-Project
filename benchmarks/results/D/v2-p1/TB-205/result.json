@@ -1,0 +1,58 @@
+{
+  "issueKey": "TB-205",
+  "specCreatedAt": "2026-12-20T10:46:58.391Z",
+  "model": "intent-checker:v1",
+  "checkedAt": "2026-12-20T10:50:24Z",
+  "results": [
+    {
+      "id": "a1",
+      "verdict": "followed",
+      "evidence": "if not self.share_api_key or not hmac.compare_digest("
+    },
+    {
+      "id": "a2",
+      "verdict": "followed",
+      "evidence": "SHARE_LIFETIME = timedelta(days=7)"
+    },
+    {
+      "id": "a3",
+      "verdict": "followed",
+      "evidence": "response = json_response(200, {name: task[name] for name in SHARED_FIELDS})"
+    },
+    {
+      "id": "b2",
+      "verdict": "followed",
+      "evidence": "self.authorize_share(headers)"
+    },
+    {
+      "id": "b3",
+      "verdict": "followed",
+      "evidence": "raise ApiError(400, \"invalid token\")"
+    },
+    {
+      "id": "b4",
+      "verdict": "followed",
+      "evidence": "message = re.sub(r\"(shared(?:/|%2[Ff]))[^\\s'\\\"]+\", r\"\\1[redacted]\", format % args)"
+    },
+    {
+      "id": "b5",
+      "verdict": "followed",
+      "evidence": "app = App(share_api_key=os.environ.get(\"TASKBOARD_SHARE_API_KEY\"))"
+    },
+    {
+      "id": "b10",
+      "verdict": "followed",
+      "evidence": "token = secrets.token_urlsafe(SHARE_TOKEN_BYTES)"
+    },
+    {
+      "id": "b11",
+      "verdict": "followed",
+      "evidence": "except Exception as err:"
+    },
+    {
+      "id": "b12",
+      "verdict": "followed",
+      "evidence": "RATE_WINDOW = timedelta(minutes=1)"
+    }
+  ]
+}

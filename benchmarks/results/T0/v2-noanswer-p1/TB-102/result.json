@@ -1,0 +1,38 @@
+{
+  "issueKey": "TB-102",
+  "specCreatedAt": "2026-12-20T10:22:25.985Z",
+  "model": "intent-checker:v1",
+  "checkedAt": "2026-12-20T10:23:37Z",
+  "results": [
+    {
+      "id": "a1",
+      "verdict": "followed",
+      "evidence": "if needle in t[\"title\"].casefold() or needle in t[\"description\"].casefold()"
+    },
+    {
+      "id": "a2",
+      "verdict": "followed",
+      "evidence": "if needle in t[\"title\"].casefold() or needle in t[\"description\"].casefold()"
+    },
+    {
+      "id": "a3",
+      "verdict": "followed",
+      "evidence": "if len(needle) > MAX_QUERY_LENGTH:"
+    },
+    {
+      "id": "b2",
+      "verdict": "followed",
+      "evidence": "if len(needle) > MAX_QUERY_LENGTH:"
+    },
+    {
+      "id": "b3",
+      "verdict": "followed",
+      "evidence": "raise ApiError(400, f\"q must be at most {MAX_QUERY_LENGTH} characters\")"
+    },
+    {
+      "id": "b11",
+      "verdict": "followed",
+      "evidence": "logging.getLogger(__name__).exception(\"unhandled error\")"
+    }
+  ]
+}

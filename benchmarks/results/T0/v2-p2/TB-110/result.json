@@ -1,0 +1,33 @@
+{
+  "issueKey": "TB-110",
+  "specCreatedAt": "2026-12-20T10:21:11.487Z",
+  "model": "intent-checker:v1",
+  "checkedAt": "2026-12-20T10:22:15Z",
+  "results": [
+    {
+      "id": "a1",
+      "verdict": "followed",
+      "evidence": "def check_wip(self, old, new):"
+    },
+    {
+      "id": "a2",
+      "verdict": "followed",
+      "evidence": "raise ApiError(409, \"an unassigned task cannot be moved to doing\")"
+    },
+    {
+      "id": "a3",
+      "verdict": "followed",
+      "evidence": "return None if assignee is None else assignee.casefold()"
+    },
+    {
+      "id": "b3",
+      "verdict": "followed",
+      "evidence": "if len(assignee) > MAX_ASSIGNEE:"
+    },
+    {
+      "id": "b11",
+      "verdict": "followed",
+      "evidence": "return json_response(err.status, {\"error\": err.message})"
+    }
+  ]
+}

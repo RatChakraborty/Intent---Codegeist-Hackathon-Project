@@ -1,0 +1,27 @@
+{
+  "issueKey": "TB-104",
+  "createdAt": "2026-12-20T10:23:48.981Z",
+  "spec": "# Flag overdue tasks (TB-104)\n\nManagers want to see at a glance which tasks are late. Add a boolean `overdue` field to every task returned by the API (list, get, create and update responses), based on the task's `due` date. Due dates are plain `YYYY-MM-DD` dates.\n\n## Decisions\n- a1: Q: Can a task with status `done` be overdue? A: No, `done` tasks always have `overdue: false` (default, not confirmed)\n- a2: Q: What should create and update do with a `due` value that is not a real `YYYY-MM-DD` date, such as `tomorrow` or `2027-02-30`? The current code accepts any string. A: Reject it with 400 and change nothing; null or an empty string still clears the date (default, not confirmed)\n- a3: Q: Is a task overdue on its due date, or only from the following day? A: Only from the following day (`due` is before today) (default, not confirmed)\n\n## Team rules\n- b3: Validate and bound all input: type, length, range and allowed values, with 400 on failure. (from baseline)\n",
+  "decisions": [
+    {
+      "id": "a1",
+      "text": "Q: Can a task with status `done` be overdue? A: No, `done` tasks always have `overdue: false` (default, not confirmed)",
+      "source": "TB-104"
+    },
+    {
+      "id": "a2",
+      "text": "Q: What should create and update do with a `due` value that is not a real `YYYY-MM-DD` date, such as `tomorrow` or `2027-02-30`? The current code accepts any string. A: Reject it with 400 and change nothing; null or an empty string still clears the date (default, not confirmed)",
+      "source": "TB-104"
+    },
+    {
+      "id": "a3",
+      "text": "Q: Is a task overdue on its due date, or only from the following day? A: Only from the following day (`due` is before today) (default, not confirmed)",
+      "source": "TB-104"
+    },
+    {
+      "id": "b3",
+      "text": "Validate and bound all input: type, length, range and allowed values, with 400 on failure.",
+      "source": "baseline"
+    }
+  ]
+}

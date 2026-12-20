@@ -1,0 +1,27 @@
+{
+  "issueKey": "TB-104",
+  "createdAt": "2026-12-20T10:14:36.598Z",
+  "spec": "# Flag overdue tasks (TB-104)\n\nManagers want to see at a glance which tasks are late. Add a boolean `overdue` field to every task returned by the API (list, get, create and update responses), based on the task's `due` date. Due dates are plain `YYYY-MM-DD` dates.\n\n## Decisions\n- a1: Q: Can a task with status `done` be overdue? A: No, a task with status `done` is never overdue.\n- a2: Q: On the due date itself, is an unfinished task already overdue? A: No, a task due today is not overdue; it becomes overdue the day after its due date.\n- a3: Q: Which timezone determines the current date for the overdue check? A: Dates are compared in UTC.\n\n## Team rules\n- b3: Validate and bound all input: type, length, range and allowed values, with 400 on failure. (from baseline)\n",
+  "decisions": [
+    {
+      "id": "a1",
+      "text": "Q: Can a task with status `done` be overdue? A: No, a task with status `done` is never overdue.",
+      "source": "TB-104"
+    },
+    {
+      "id": "a2",
+      "text": "Q: On the due date itself, is an unfinished task already overdue? A: No, a task due today is not overdue; it becomes overdue the day after its due date.",
+      "source": "TB-104"
+    },
+    {
+      "id": "a3",
+      "text": "Q: Which timezone determines the current date for the overdue check? A: Dates are compared in UTC.",
+      "source": "TB-104"
+    },
+    {
+      "id": "b3",
+      "text": "Validate and bound all input: type, length, range and allowed values, with 400 on failure.",
+      "source": "baseline"
+    }
+  ]
+}

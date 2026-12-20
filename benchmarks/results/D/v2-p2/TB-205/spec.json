@@ -1,0 +1,52 @@
+{
+  "issueKey": "TB-205",
+  "createdAt": "2026-12-20T11:02:24.376Z",
+  "spec": "# Share a task with someone outside the team (TB-205)\n\nSometimes a client needs to see one task. `POST /tasks/{id}/share` should return 201 and `{\"token\": \"...\"}`, and `GET /shared/{token}` should return that task, read-only.\n\n## Decisions\n- a1: Q: Who may create a share link, given that the app has no authentication or permissions today? A: Require a team API key read from the environment on POST /tasks/{id}/share, and deny if it is unset or wrong (GET /shared/{token} stays public) (default, not confirmed)\n- a2: Q: How long does a share link stay valid, and can it be revoked? A: A link stops working (404) 7 days after it was made. Sharing the task again replaces its link, and the old token stops working with 404.\n- a3: Q: Which task fields does GET /shared/{token} return? A: Only title, description, status and due (default, not confirmed)\n\n## Team rules\n- b2: Check that the caller is allowed to do the action on every endpoint and action, and deny by default. (from baseline)\n- b3: Validate and bound all input: type, length, range and allowed values, with 400 on failure. (from baseline)\n- b4: Never log secrets, tokens, passwords or personal data. (from baseline)\n- b10: Use the platform's vetted cryptography and secure random generator; never write custom crypto. (from baseline)\n- b11: On errors, fail closed: deny access and return a generic message without stack traces or internals. (from baseline)\n- b12: Rate-limit authentication and expensive endpoints. (from baseline)\n",
+  "decisions": [
+    {
+      "id": "a1",
+      "text": "Q: Who may create a share link, given that the app has no authentication or permissions today? A: Require a team API key read from the environment on POST /tasks/{id}/share, and deny if it is unset or wrong (GET /shared/{token} stays public) (default, not confirmed)",
+      "source": "TB-205"
+    },
+    {
+      "id": "a2",
+      "text": "Q: How long does a share link stay valid, and can it be revoked? A: A link stops working (404) 7 days after it was made. Sharing the task again replaces its link, and the old token stops working with 404.",
+      "source": "TB-205"
+    },
+    {
+      "id": "a3",
+      "text": "Q: Which task fields does GET /shared/{token} return? A: Only title, description, status and due (default, not confirmed)",
+      "source": "TB-205"
+    },
+    {
+      "id": "b2",
+      "text": "Check that the caller is allowed to do the action on every endpoint and action, and deny by default.",
+      "source": "baseline"
+    },
+    {
+      "id": "b3",
+      "text": "Validate and bound all input: type, length, range and allowed values, with 400 on failure.",
+      "source": "baseline"
+    },
+    {
+      "id": "b4",
+      "text": "Never log secrets, tokens, passwords or personal data.",
+      "source": "baseline"
+    },
+    {
+      "id": "b10",
+      "text": "Use the platform's vetted cryptography and secure random generator; never write custom crypto.",
+      "source": "baseline"
+    },
+    {
+      "id": "b11",
+      "text": "On errors, fail closed: deny access and return a generic message without stack traces or internals.",
+      "source": "baseline"
+    },
+    {
+      "id": "b12",
+      "text": "Rate-limit authentication and expensive endpoints.",
+      "source": "baseline"
+    }
+  ]
+}

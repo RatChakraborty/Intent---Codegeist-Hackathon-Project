@@ -1,0 +1,28 @@
+{
+  "issueKey": "TB-104",
+  "specCreatedAt": "2026-12-20T10:14:36.598Z",
+  "model": "intent-checker:v1",
+  "checkedAt": "2026-12-20T10:15:25Z",
+  "results": [
+    {
+      "id": "a1",
+      "verdict": "followed",
+      "evidence": "task[\"status\"] != \"done\""
+    },
+    {
+      "id": "a2",
+      "verdict": "followed",
+      "evidence": "and date.fromisoformat(task[\"due\"]) < today"
+    },
+    {
+      "id": "a3",
+      "verdict": "followed",
+      "evidence": "today = self.clock().astimezone(timezone.utc).date()"
+    },
+    {
+      "id": "b3",
+      "verdict": "followed",
+      "evidence": "if data[\"due\"] and not is_date(data[\"due\"]):"
+    }
+  ]
+}

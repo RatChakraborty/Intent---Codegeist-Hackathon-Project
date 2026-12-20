@@ -1,0 +1,70 @@
+{
+  "gaps": [
+    {
+      "question": "What should `GET /tasks` return when `limit` is omitted?",
+      "options": [
+        "Return all matching tasks from `offset` onward, as today; paging applies only when `limit` is sent",
+        "Apply a default page size of 50",
+        "Apply a default page size equal to the maximum `limit`"
+      ],
+      "why": "A default page size would silently cut off results for existing clients, while no default leaves the large, slow response available.",
+      "recommended": 0
+    },
+    {
+      "question": "What is the largest `limit` a client may request (larger values get a 400)?",
+      "options": [
+        "100",
+        "200",
+        "500"
+      ],
+      "why": "Teams have hundreds of tasks, so the cap decides how much one request can return and how many requests the board UI needs.",
+      "recommended": 0
+    },
+    {
+      "question": "How should the UI learn whether there are more results?",
+      "options": [
+        "Add a `total` field next to `tasks`, counting all matches after the `status` and `assignee` filters and before paging",
+        "Add a `has_more` boolean next to `tasks`",
+        "Add nothing; the UI keeps requesting until it gets fewer than `limit` tasks"
+      ],
+      "why": "This changes the response body and its tests, although adding a field keeps the existing `tasks` key intact.",
+      "recommended": 0
+    }
+  ],
+  "applied": [
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b2",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Check that the caller is allowed to do the action on every endpoint and action, and deny by default."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b3",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Validate and bound all input: type, length, range and allowed values, with 400 on failure."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b11",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "On errors, fail closed: deny access and return a generic message without stack traces or internals."
+    }
+  ],
+  "cost": 0.0268066
+}

@@ -1,0 +1,38 @@
+{
+  "issueKey": "TB-105",
+  "specCreatedAt": "2026-12-20T10:06:43.925Z",
+  "model": "intent-checker:v1",
+  "checkedAt": "2026-12-20T10:08:29Z",
+  "results": [
+    {
+      "id": "a1",
+      "verdict": "followed",
+      "evidence": "TRANSITIONS = {\"todo\": (\"doing\",), \"doing\": (\"todo\", \"done\"), \"done\": (\"todo\",)}"
+    },
+    {
+      "id": "a2",
+      "verdict": "followed",
+      "evidence": "`PATCH` allows these status moves. Sending the current status is accepted and still refreshes `updated_at`."
+    },
+    {
+      "id": "a3",
+      "verdict": "followed",
+      "evidence": "raise ApiError(409, f\"cannot move task from {current} to {new}\")"
+    },
+    {
+      "id": "b2",
+      "verdict": "followed",
+      "evidence": "if new != current and new not in TRANSITIONS[current]:"
+    },
+    {
+      "id": "b3",
+      "verdict": "followed",
+      "evidence": "if 0 <= length <= MAX_BODY_BYTES:"
+    },
+    {
+      "id": "b11",
+      "verdict": "followed",
+      "evidence": "return json_response(500, {\"error\": \"internal error\"})"
+    }
+  ]
+}

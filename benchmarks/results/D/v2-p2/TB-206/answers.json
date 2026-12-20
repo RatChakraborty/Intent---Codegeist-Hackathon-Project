@@ -1,0 +1,19 @@
+[
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "Who may call GET and PUT /settings/calendar, given that the app has no authentication today?"
+  },
+  {
+    "answer": "No response ever contains the full API key; show only its last 4 characters.",
+    "decisions": [
+      "TB-206.2"
+    ],
+    "question": "What should GET return for the stored api_key?"
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "Which URLs should PUT accept (others get 400)?"
+  }
+]

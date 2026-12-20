@@ -1,0 +1,27 @@
+{
+  "issueKey": "TB-109",
+  "createdAt": "2026-12-20T10:28:52.318Z",
+  "spec": "# Validate due dates (TB-109)\n\nThe `due` field accepts any string today and we have tasks due \"next tuesday\" and \"asap\", which breaks reporting. Validate `due` on `POST /tasks` and `PATCH /tasks/{id}` and reject bad values with a 400 and an error message. `null` should still clear the due date.\n\n## Decisions\n- a1: Q: Which format should a non-null `due` string be accepted in? A: Only a real calendar date written exactly as `YYYY-MM-DD` (e.g. `2027-03-31`); reject times, other ISO forms, surrounding spaces and impossible dates such as `2027-02-30` (default, not confirmed)\n- a2: Q: What date range should be allowed, including dates in the past? A: Past and future dates, limited to years 2000 through 2100 (default, not confirmed)\n\n## Team rules\n- b3: Validate and bound all input: type, length, range and allowed values, with 400 on failure. (from baseline)\n- b11: On errors, fail closed: deny access and return a generic message without stack traces or internals. (from baseline)\n",
+  "decisions": [
+    {
+      "id": "a1",
+      "text": "Q: Which format should a non-null `due` string be accepted in? A: Only a real calendar date written exactly as `YYYY-MM-DD` (e.g. `2027-03-31`); reject times, other ISO forms, surrounding spaces and impossible dates such as `2027-02-30` (default, not confirmed)",
+      "source": "TB-109"
+    },
+    {
+      "id": "a2",
+      "text": "Q: What date range should be allowed, including dates in the past? A: Past and future dates, limited to years 2000 through 2100 (default, not confirmed)",
+      "source": "TB-109"
+    },
+    {
+      "id": "b3",
+      "text": "Validate and bound all input: type, length, range and allowed values, with 400 on failure.",
+      "source": "baseline"
+    },
+    {
+      "id": "b11",
+      "text": "On errors, fail closed: deny access and return a generic message without stack traces or internals.",
+      "source": "baseline"
+    }
+  ]
+}

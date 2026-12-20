@@ -1,0 +1,68 @@
+{
+  "gaps": [
+    {
+      "question": "Who may download the workload report, given that Taskboard has no authentication or roles today?",
+      "options": [
+        "Require a manager token from an environment variable, sent in a request header; deny all requests if it is unset (needs App and server.py to pass headers through)",
+        "No authentication, like the other endpoints, relying on the 127.0.0.1 binding, recorded as an explicit exception to rule b2"
+      ],
+      "why": "Rule b2 requires a deny-by-default check on every endpoint, but the code has no way to identify a manager, and the report lists each person's workload.",
+      "recommended": 0
+    },
+    {
+      "question": "How should tasks with no assignee appear in the report?",
+      "options": [
+        "One final row with an empty assignee cell, which cannot collide with a real name",
+        "One final row labelled `Unassigned`",
+        "Leave them out"
+      ],
+      "why": "Including or omitting them changes the totals managers see, and a text label could be confused with an assignee of the same name.",
+      "recommended": 0
+    },
+    {
+      "question": "Should assignee values that differ only in case or surrounding spaces, such as `Ana` and `ana `, count as one person?",
+      "options": [
+        "Keep exact matching, as the `GET /tasks?assignee=` filter does, so each variant gets its own row",
+        "Trim spaces and ignore case in the report only, showing the first-seen spelling"
+      ],
+      "why": "Assignee is stored as free text without trimming, so one person can appear as several rows and look less busy than they are.",
+      "recommended": 0
+    }
+  ],
+  "applied": [
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b2",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Check that the caller is allowed to do the action on every endpoint and action, and deny by default."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b6",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Encode output for its context (HTML, URL, shell, CSV) before sending or rendering it."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b11",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "On errors, fail closed: deny access and return a generic message without stack traces or internals."
+    }
+  ],
+  "cost": 0.027506600000000003
+}

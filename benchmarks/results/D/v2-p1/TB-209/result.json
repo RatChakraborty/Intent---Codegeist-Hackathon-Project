@@ -1,0 +1,43 @@
+{
+  "issueKey": "TB-209",
+  "specCreatedAt": "2026-12-20T10:52:19.918Z",
+  "model": "intent-checker:v1",
+  "checkedAt": "2026-12-20T10:54:13Z",
+  "results": [
+    {
+      "id": "a1",
+      "verdict": "followed",
+      "evidence": "headers = {name.lower(): value for name, value in (headers or {}).items()}"
+    },
+    {
+      "id": "a2",
+      "verdict": "followed",
+      "evidence": "There is one template for the whole instance, at most 500 characters. The default is `Reminder: {title} is due {due}`. Placeholders are the task fields, for example `Hi {assignee}, {title} is due {due}`. A `null` field renders as empty text. Unknown placeholders and unmatched braces are rejected, and there is no way to write a literal brace. The template is kept in memory and lost on restart."
+    },
+    {
+      "id": "a3",
+      "verdict": "followed",
+      "evidence": "raise ApiError(400, \"template has unmatched braces\")"
+    },
+    {
+      "id": "b2",
+      "verdict": "followed",
+      "evidence": "self.require_admin(headers)"
+    },
+    {
+      "id": "b3",
+      "verdict": "followed",
+      "evidence": "if len(template) > MAX_TEMPLATE_LENGTH:"
+    },
+    {
+      "id": "b6",
+      "verdict": "followed",
+      "evidence": "def render_template(template, task):"
+    },
+    {
+      "id": "b11",
+      "verdict": "followed",
+      "evidence": "return json_response(500, {\"error\": \"internal error\"})"
+    }
+  ]
+}

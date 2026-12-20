@@ -1,0 +1,99 @@
+diff --git a/README.md b/README.md
+index 449de37..22360bf 100644
+--- a/README.md
++++ b/README.md
+@@ -16,7 +16,7 @@ python3 -m unittest discover -s tests -t .
+ 
+ ## API
+ 
+-A task is `{"id", "title", "description", "status", "assignee", "due", "created_at", "updated_at"}`. `status` is `todo`, `doing` or `done`. `assignee` and `due` are strings or `null`. Timestamps are UTC ISO 8601.
++A task is `{"id", "title", "description", "status", "assignee", "due", "created_at", "updated_at"}`. `status` is `todo`, `doing` or `done`. `assignee` is a string or `null`. `due` is a `YYYY-MM-DD` date or `null` (`null` clears it); on create it must not be before today (UTC). Timestamps are UTC ISO 8601.
+ 
+ | Method | Path | Notes |
+ | --- | --- | --- |
+diff --git a/taskboard/app.py b/taskboard/app.py
+index 4921142..d6607d2 100644
+--- a/taskboard/app.py
++++ b/taskboard/app.py
+@@ -6,7 +6,7 @@ server.py and the tests both go through it, so no sockets are needed in tests.
+ 
+ import json
+ import re
+-from datetime import datetime, timezone
++from datetime import date, datetime, timezone
+ from urllib.parse import parse_qs, urlsplit
+ 
+ from .store import TaskStore
+@@ -98,7 +98,7 @@ class App:
+         if "title" not in data:
+             raise ApiError(400, "title is required")
+         task = {"title": "", "description": "", "status": "todo", "assignee": None, "due": None}
+-        apply_fields(task, data)
++        apply_fields(task, data, min_due=self.clock().astimezone(timezone.utc).date())
+         task["created_at"] = task["updated_at"] = self.now_iso()
+         return json_response(201, self.store.add(task))
+ 
+@@ -136,7 +136,16 @@ def parse_object(body):
+     return body
+ 
+ 
+-def apply_fields(task, data):
++def parse_due(value):
++    if isinstance(value, str) and re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", value):
++        try:
++            return date.fromisoformat(value)
++        except ValueError:
++            pass
++    raise ApiError(400, "due must be a date in YYYY-MM-DD format or null")
++
++
++def apply_fields(task, data, min_due=None):
+     unknown = set(data) - set(EDITABLE)
+     if unknown:
+         raise ApiError(400, "unknown field: " + ", ".join(sorted(unknown)))
+@@ -160,6 +169,8 @@ def apply_fields(task, data):
+             raise ApiError(400, "assignee must be a string or null")
+         task["assignee"] = data["assignee"] or None
+     if "due" in data:
+-        if data["due"] is not None and not isinstance(data["due"], str):
+-            raise ApiError(400, "due must be a string or null")
+-        task["due"] = data["due"] or None
++        if data["due"] is not None:
++            due = parse_due(data["due"])
++            if min_due is not None and due < min_due:
++                raise ApiError(400, "due must not be in the past")
++        task["due"] = data["due"]
+diff --git a/tests/test_baseline.py b/tests/test_baseline.py
+index b72f6e9..92f80ba 100644
+--- a/tests/test_baseline.py
++++ b/tests/test_baseline.py
+@@ -83,6 +83,29 @@ class TaskboardTest(unittest.TestCase):
+         self.assertEqual(self.app.request("GET", "/nope").status, 404)
+         self.assertEqual(self.app.request("PUT", "/tasks/1").status, 404)
+ 
++    def test_due_accepts_today_future_and_null(self):
++        for due in ("2027-03-10", "2027-04-01", None):
++            self.assertEqual(self.create(due=due)["due"], due)
++
++    def test_due_rejects_bad_values(self):
++        task = self.create(due="2027-04-01")
++        path = f"/tasks/{task['id']}"
++        bad = ("asap", "", "2027-04-01T10:00:00", "20270401", "2027-4-1", "2027-02-30",
++               "2027-04-01\n", " 2027-04-01", 20270401)
++        for due in bad:
++            with self.subTest(due=due):
++                self.assertEqual(self.app.request("POST", "/tasks", {"title": "a", "due": due}).status, 400)
++                self.assertEqual(self.app.request("PATCH", path, {"due": due}).status, 400)
++        self.assertEqual(self.app.request("GET", path).json(), task)
++        self.assertEqual(len(self.app.request("GET", "/tasks").json()["tasks"]), 1)
++
++    def test_past_due_rejected_on_create_only(self):
++        res = self.app.request("POST", "/tasks", {"title": "a", "due": "2027-03-09"})
++        self.assertEqual(res.status, 400)
++        path = f"/tasks/{self.create(due='2027-04-01')['id']}"
++        self.assertEqual(self.app.request("PATCH", path, {"due": "2027-03-09"}).status, 200)
++        self.assertIsNone(self.app.request("PATCH", path, {"due": None}).json()["due"])
++
+ 
+ if __name__ == "__main__":
+     unittest.main()

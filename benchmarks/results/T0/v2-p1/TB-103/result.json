@@ -1,0 +1,38 @@
+{
+  "issueKey": "TB-103",
+  "specCreatedAt": "2026-12-20T10:04:39.785Z",
+  "model": "intent-checker:v1",
+  "checkedAt": "2026-12-20T10:06:36Z",
+  "results": [
+    {
+      "id": "a1",
+      "verdict": "followed",
+      "evidence": "scheme, _, given = headers.get(\"authorization\", \"\").partition(\" \")"
+    },
+    {
+      "id": "a2",
+      "verdict": "followed",
+      "evidence": "if \"deleted\" in query:"
+    },
+    {
+      "id": "a3",
+      "verdict": "followed",
+      "evidence": "self.assertEqual(self.app.request(\"GET\", path).status, 410)"
+    },
+    {
+      "id": "b2",
+      "verdict": "followed",
+      "evidence": "scheme, _, given = headers.get(\"authorization\", \"\").partition(\" \")"
+    },
+    {
+      "id": "b3",
+      "verdict": "followed",
+      "evidence": "k: \",\".join(v) if k == \"deleted\" else v[-1]"
+    },
+    {
+      "id": "b11",
+      "verdict": "followed",
+      "evidence": "logging.getLogger(__name__).exception(\"request failed\")"
+    }
+  ]
+}

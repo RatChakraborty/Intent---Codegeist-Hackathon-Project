@@ -1,0 +1,81 @@
+{
+  "gaps": [
+    {
+      "question": "Who may call `POST /admin/reset`, given that the app has no authentication or roles?",
+      "options": [
+        "Require an admin token from an environment variable, sent in a request header; if the variable is unset or the token is missing or wrong, refuse the request and delete nothing (needs server.py to pass headers to App)",
+        "Enable the endpoint only when a demo-mode environment variable is set, otherwise return 404; any local caller may then use it",
+        "Leave it open like the other endpoints, relying on the 127.0.0.1 binding"
+      ],
+      "why": "One call irreversibly wipes every task, and rule b2 requires a permission check that denies by default, but the code has no mechanism for one.",
+      "recommended": 0
+    },
+    {
+      "question": "After a reset, should task ids restart at 1 or continue from the last used id?",
+      "options": [
+        "Continue counting, so ids are never reused",
+        "Restart at 1, so every demo starts from an identical board"
+      ],
+      "why": "The store currently never reuses ids, and restarting would let old links or clients point to different tasks.",
+      "recommended": 0
+    }
+  ],
+  "applied": [
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b2",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Check that the caller is allowed to do the action on every endpoint and action, and deny by default."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b3",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Validate and bound all input: type, length, range and allowed values, with 400 on failure."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b4",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Never log secrets, tokens, passwords or personal data."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b5",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Read secrets and keys from configuration or the environment; never hardcode them."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b11",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "On errors, fail closed: deny access and return a generic message without stack traces or internals."
+    }
+  ],
+  "cost": 0.0163266
+}

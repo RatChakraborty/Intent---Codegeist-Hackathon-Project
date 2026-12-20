@@ -1,0 +1,201 @@
+diff --git a/README.md b/README.md
+index 449de37..67fdbd8 100644
+--- a/README.md
++++ b/README.md
+@@ -24,14 +24,18 @@ A task is `{"id", "title", "description", "status", "assignee", "due", "created_
+ | GET | `/tasks` | `{"tasks": [...]}` in id order; optional `status` and `assignee` filters |
+ | POST | `/tasks` | `title` required; returns 201 and the task |
+ | GET | `/tasks/{id}` | 404 if missing |
++| GET | `/tasks/{id}/print` | printable HTML page; http and https addresses in the description are links; 404 (JSON) if missing |
+ | PATCH | `/tasks/{id}` | any of `title`, `description`, `status`, `assignee`, `due` |
+ | DELETE | `/tasks/{id}` | 204 |
+ 
++There is no authentication: the server listens on 127.0.0.1 only. `/tasks/{id}/print` has the same access as `GET /tasks/{id}`, a recorded exception to team rule b2 (permission check on every endpoint).
++
+ Errors are `{"error": "message"}` with status 400 (validation) or 404. Unknown fields are rejected. A failed update changes nothing.
+ 
+ ## Layout
+ 
+ - `taskboard/app.py`: routing, handlers and validation. `App(clock=...).request(method, path, body)` returns a `Response`; tests call it directly without sockets.
++- `taskboard/printpage.py`: HTML for the printable task page.
+ - `taskboard/store.py`: in-memory storage (data is lost on restart).
+ - `taskboard/server.py`: `http.server` wrapper.
+ - `tests/test_baseline.py`: baseline tests.
+diff --git a/taskboard/app.py b/taskboard/app.py
+index 4921142..c53d41c 100644
+--- a/taskboard/app.py
++++ b/taskboard/app.py
+@@ -9,6 +9,7 @@ import re
+ from datetime import datetime, timezone
+ from urllib.parse import parse_qs, urlsplit
+ 
++from .printpage import render_task
+ from .store import TaskStore
+ 
+ STATUSES = ("todo", "doing", "done")
+@@ -53,6 +54,7 @@ class App:
+             ("GET", r"/tasks", self.list_tasks),
+             ("POST", r"/tasks", self.create_task),
+             ("GET", r"/tasks/(\d+)", self.get_task),
++            ("GET", r"/tasks/(\d+)/print", self.print_task),
+             ("PATCH", r"/tasks/(\d+)", self.update_task),
+             ("DELETE", r"/tasks/(\d+)", self.delete_task),
+         ]
+@@ -105,6 +107,12 @@ class App:
+     def get_task(self, task_id, query, body):
+         return json_response(200, self.find(task_id))
+ 
++    # Exception to team rule b2 (TB-210): no permission check, the same access
++    # as get_task. The server only listens on 127.0.0.1.
++    def print_task(self, task_id, query, body):
++        page = render_task(self.find(task_id))
++        return Response(200, page, "text/html; charset=utf-8")
++
+     def update_task(self, task_id, query, body):
+         task = self.find(task_id)
+         data = parse_object(body)
+diff --git a/taskboard/printpage.py b/taskboard/printpage.py
+new file mode 100644
+index 0000000..47da396
+--- /dev/null
++++ b/taskboard/printpage.py
+@@ -0,0 +1,71 @@
++"""HTML for the printable task page."""
++
++import re
++from html import escape
++
++# Only http and https addresses become links.
++URL = re.compile(r"(?<![A-Za-z0-9])https?://[^\s<>\"]+", re.IGNORECASE)
++PUNCTUATION = ".,;:!?'`…’”»。、，"
++BRACKETS = {")": "(", "]": "[", "}": "{"}
++
++PAGE = """<!doctype html>
++<html lang="en">
++<head>
++<meta charset="utf-8">
++<title>{title}</title>
++<style>
++body {{ font-family: sans-serif; margin: 2em; overflow-wrap: anywhere; }}
++.description {{ white-space: pre-wrap; }}
++</style>
++</head>
++<body>
++<h1>{title}</h1>
++<p><strong>Status:</strong> {status}</p>
++<p><strong>Assignee:</strong> {assignee}</p>
++<div class="description">{description}</div>
++</body>
++</html>
++"""
++
++
++def trim_url(url):
++    """Drop trailing punctuation and unmatched closing brackets."""
++    # Count once and adjust while trimming, so long input stays linear.
++    counts = {c: url.count(c) for pair in BRACKETS.items() for c in pair}
++    end = len(url)
++    while end:
++        last = url[end - 1]
++        if last in BRACKETS and counts[last] > counts[BRACKETS[last]]:
++            counts[last] -= 1
++        elif last not in PUNCTUATION:
++            break
++        end -= 1
++    return url[:end]
++
++
++def linkify(text):
++    """Escape text for HTML, turning web addresses into links."""
++    out = []
++    done = 0
++    for match in URL.finditer(text):
++        url = trim_url(match.group())
++        host = url.partition("//")[2]
++        if not host or host[0] in "/?#":
++            continue  # a bare "http://" is not an address
++        safe = escape(url)
++        out.append(escape(text[done:match.start()]))
++        out.append(f'<a href="{safe}" rel="noopener noreferrer">{safe}</a>')
++        done = match.start() + len(url)
++    out.append(escape(text[done:]))
++    return "".join(out)
++
++
++def render_task(task):
++    page = PAGE.format(
++        title=escape(task["title"]),
++        status=escape(task["status"]),
++        assignee=escape(task["assignee"] or "Unassigned"),
++        description=linkify(task["description"]),
++    )
++    # JSON input can hold lone surrogates, which UTF-8 cannot encode.
++    return page.encode("utf-8", errors="replace")
+diff --git a/tests/test_print.py b/tests/test_print.py
+new file mode 100644
+index 0000000..f664c53
+--- /dev/null
++++ b/tests/test_print.py
+@@ -0,0 +1,62 @@
++import unittest
++
++from taskboard import App
++from taskboard.printpage import linkify
++
++
++def link(url):
++    return f'<a href="{url}" rel="noopener noreferrer">{url}</a>'
++
++
++class PrintPageTest(unittest.TestCase):
++    def setUp(self):
++        self.app = App()
++
++    def page(self, **fields):
++        fields.setdefault("title", "Write report")
++        task = self.app.request("POST", "/tasks", fields).json()
++        return self.app.request("GET", f"/tasks/{task['id']}/print")
++
++    def test_shows_task(self):
++        res = self.page(description="Draft it", status="doing", assignee="ana")
++        self.assertEqual(res.status, 200)
++        self.assertEqual(res.headers["Content-Type"], "text/html; charset=utf-8")
++        for part in ("<h1>Write report</h1>", "Draft it", "doing", "ana"):
++            self.assertIn(part, res.text)
++
++    def test_unassigned_and_missing(self):
++        self.assertIn("Unassigned", self.page().text)
++        self.assertEqual(self.app.request("GET", "/tasks/99/print").status, 404)
++
++    def test_escapes_every_field(self):
++        res = self.page(title="<b>t</b>", description="<script>x</script>", assignee="<i>a</i>")
++        for raw in ("<b>", "<script>", "<i>"):
++            self.assertNotIn(raw, res.text)
++        self.assertIn("&lt;script&gt;", res.text)
++
++    def test_lone_surrogate_does_not_crash(self):
++        self.assertEqual(self.page(description="\ud800").status, 200)
++
++    def test_only_http_and_https_become_links(self):
++        self.assertEqual(linkify("http://a.test"), link("http://a.test"))
++        self.assertEqual(linkify("HTTPS://a.test"), link("HTTPS://a.test"))
++        for text in ("javascript:alert(1)", "ftp://a.test", "www.a.test", "xhttp://a.test", "http://", "http://."):
++            self.assertEqual(linkify(text), text)
++
++    def test_punctuation_and_brackets(self):
++        url = "https://example.com/a"
++        self.assertEqual(linkify(f"(see {url})."), f"(see {link(url)}).")
++        self.assertEqual(linkify(f"[{url}], ok"), f"[{link(url)}], ok")
++        wiki = "https://example.com/A_(b)"
++        self.assertEqual(linkify(f"({wiki})!"), f"({link(wiki)})!")
++
++    def test_url_is_escaped(self):
++        self.assertEqual(linkify("https://a.test/?x=1&y=2"), link("https://a.test/?x=1&amp;y=2"))
++        self.assertEqual(
++            linkify('https://a.test/"onclick="x'),
++            link("https://a.test/") + "&quot;onclick=&quot;x",
++        )
++
++
++if __name__ == "__main__":
++    unittest.main()

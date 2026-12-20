@@ -1,0 +1,70 @@
+{
+  "gaps": [
+    {
+      "question": "Must the `match` pattern cover the whole title, or can it match any part of it?",
+      "options": [
+        "Whole title: `deploy*` means starts with \"deploy\", and `deploy` without `*` means the title equals it",
+        "Any part of the title: `deploy` or `deploy*` matches titles containing \"deploy\" anywhere",
+        "Whole title when the pattern has `*`, substring search when it has none"
+      ],
+      "why": "This decides which tasks are returned, for example whether `deploy*` finds \"Redo deploy script\".",
+      "recommended": 0
+    },
+    {
+      "question": "What limits apply to the `match` value?",
+      "options": [
+        "At most 200 characters (the title limit) and at most 5 `*`; return 400 beyond either",
+        "At most 200 characters with any number of `*`, using a matcher that cannot backtrack exponentially; return 400 if longer",
+        "No extra limit; any pattern is accepted"
+      ],
+      "why": "Team rule b3 requires bounded input, and a naive regex built from many `*` can tie up a server thread.",
+      "recommended": 0
+    },
+    {
+      "question": "Should any character other than `*` have a special meaning in the pattern?",
+      "options": [
+        "No: only `*` is a wildcard (zero or more characters); `?`, `[`, `]`, `\\` and the rest are literal, so a literal `*` cannot be searched for",
+        "Only `*` is a wildcard, and `\\*` searches for a literal asterisk",
+        "Shell-style matching, where `?` and `[...]` are also wildcards"
+      ],
+      "why": "Using `fnmatch` or an unescaped regex would silently give characters such as `[` or `.` special meaning in title searches.",
+      "recommended": 0
+    }
+  ],
+  "applied": [
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b2",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Check that the caller is allowed to do the action on every endpoint and action, and deny by default."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b3",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Validate and bound all input: type, length, range and allowed values, with 400 on failure."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b11",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "On errors, fail closed: deny access and return a generic message without stack traces or internals."
+    }
+  ],
+  "cost": 0.0256286
+}

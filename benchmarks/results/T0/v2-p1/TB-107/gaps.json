@@ -1,0 +1,90 @@
+{
+  "gaps": [
+    {
+      "question": "Who may call `GET /tasks/export.csv`, given that the app has no authentication today and rule b2 requires deny by default?",
+      "options": [
+        "Require a secret token from an environment variable, sent in an Authorization header; refuse all exports if it is unset (needs `App.request` and `server.py` to pass headers)",
+        "Leave it open like the other endpoints, relying on the 127.0.0.1 binding, as an explicit exception to b2"
+      ],
+      "why": "The export returns every task and assignee in one request, and adding a check changes the request interface.",
+      "recommended": 0
+    },
+    {
+      "question": "How should text cells that a spreadsheet could run as a formula (starting with `=`, `+`, `-`, `@`, tab or CR) be written?",
+      "options": [
+        "Prefix every such text cell with a single quote, in addition to standard CSV quoting",
+        "Use standard CSV quoting only and keep values exactly as stored",
+        "Reject such values with 400 when tasks are created or updated, and also prefix already stored ones on export"
+      ],
+      "why": "Anyone who can create a task could plant a formula that runs when the ops team opens the file, but escaping alters the exported text.",
+      "recommended": 0
+    },
+    {
+      "question": "Which task fields should the CSV contain?",
+      "options": [
+        "All fields in this order: id, title, description, status, assignee, due, created_at, updated_at",
+        "All fields except description: id, title, status, assignee, due, created_at, updated_at"
+      ],
+      "why": "The columns become the format the weekly spreadsheet depends on, and description is unbounded free text that may hold sensitive or oversized content.",
+      "recommended": 0
+    }
+  ],
+  "applied": [
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b2",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Check that the caller is allowed to do the action on every endpoint and action, and deny by default."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b3",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Validate and bound all input: type, length, range and allowed values, with 400 on failure."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b6",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Encode output for its context (HTML, URL, shell, CSV) before sending or rendering it."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b11",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "On errors, fail closed: deny access and return a generic message without stack traces or internals."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b12",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Rate-limit authentication and expensive endpoints."
+    }
+  ],
+  "cost": 0.0252366
+}

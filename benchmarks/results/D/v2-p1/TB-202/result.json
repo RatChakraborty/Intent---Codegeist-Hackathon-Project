@@ -1,0 +1,58 @@
+{
+  "issueKey": "TB-202",
+  "specCreatedAt": "2026-12-20T10:40:16.485Z",
+  "model": "intent-checker:v1",
+  "checkedAt": "2026-12-20T10:45:25Z",
+  "results": [
+    {
+      "id": "a1",
+      "verdict": "followed",
+      "evidence": "if name == \"localhost\" or name.endswith(\".localhost\"):"
+    },
+    {
+      "id": "a2",
+      "verdict": "followed",
+      "evidence": "if not self.admin_token or not hmac.compare_digest("
+    },
+    {
+      "id": "a3",
+      "verdict": "followed",
+      "evidence": "\"\"\"Make one attempt on another thread. Failures are logged, never raised.\"\"\""
+    },
+    {
+      "id": "b2",
+      "verdict": "followed",
+      "evidence": "def require_admin(self, headers):"
+    },
+    {
+      "id": "b3",
+      "verdict": "followed",
+      "evidence": "if not isinstance(url, str) or not 0 < len(url) <= MAX_URL_LENGTH:"
+    },
+    {
+      "id": "b4",
+      "verdict": "followed",
+      "evidence": "log.warning(\"webhook delivery failed: %s\", type(err).__name__)"
+    },
+    {
+      "id": "b5",
+      "verdict": "followed",
+      "evidence": "admin_token = os.environ.get(\"TASKBOARD_ADMIN_TOKEN\", \"\")"
+    },
+    {
+      "id": "b8",
+      "verdict": "followed",
+      "evidence": "if name not in allowed_hosts:"
+    },
+    {
+      "id": "b9",
+      "verdict": "followed",
+      "evidence": "context=ssl.create_default_context())"
+    },
+    {
+      "id": "b11",
+      "verdict": "unsure",
+      "evidence": "checker error: TimeoutError: timed out"
+    }
+  ]
+}

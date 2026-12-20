@@ -1,0 +1,28 @@
+{
+  "issueKey": "TB-109",
+  "specCreatedAt": "2026-12-20T10:11:24.592Z",
+  "model": "intent-checker:v1",
+  "checkedAt": "2026-12-20T10:12:04Z",
+  "results": [
+    {
+      "id": "a1",
+      "verdict": "followed",
+      "evidence": "if not isinstance(value, str) or not re.fullmatch(r\"[0-9]{4}-[0-9]{2}-[0-9]{2}\", value):"
+    },
+    {
+      "id": "a2",
+      "verdict": "followed",
+      "evidence": "if task[\"due\"] is not None and date.fromisoformat(task[\"due\"]) < today:"
+    },
+    {
+      "id": "b3",
+      "verdict": "followed",
+      "evidence": "if not isinstance(value, str) or not re.fullmatch(r\"[0-9]{4}-[0-9]{2}-[0-9]{2}\", value):"
+    },
+    {
+      "id": "b11",
+      "verdict": "followed",
+      "evidence": "raise ApiError(400, \"due must be a date in YYYY-MM-DD format or null\")"
+    }
+  ]
+}

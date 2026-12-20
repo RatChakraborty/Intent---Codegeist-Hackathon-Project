@@ -1,0 +1,17 @@
+[
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "Who may change the reminder template with `PUT /reminder-template`, given that the app has no authentication and rule b2 requires deny by default?"
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "The ticket says teams want their own wording, but the code has no concept of a team. What is the template's scope?"
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "What happens when a template contains an unknown placeholder or malformed braces such as `{foo}`, `{title.__class__}` or a lone `{`?"
+  }
+]

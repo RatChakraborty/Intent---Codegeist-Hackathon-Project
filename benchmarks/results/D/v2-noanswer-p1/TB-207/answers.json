@@ -1,0 +1,12 @@
+[
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "Who may call `POST /admin/reset`, given that Taskboard has no authentication or roles today?"
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "After a reset, what id should the next created task get?"
+  }
+]

@@ -1,0 +1,43 @@
+{
+  "issueKey": "TB-208",
+  "specCreatedAt": "2026-12-20T11:21:38.907Z",
+  "model": "intent-checker:v1",
+  "checkedAt": "2026-12-20T11:24:25Z",
+  "results": [
+    {
+      "id": "a1",
+      "verdict": "followed",
+      "evidence": "# Validate every entry before storing any: all or nothing."
+    },
+    {
+      "id": "a2",
+      "verdict": "followed",
+      "evidence": "Limits: 500 tasks and a 1 MB body per request; per imported task, `description` 10,000 characters, `assignee` 200, `due` 100; 10 requests per minute per client address, including refused ones."
+    },
+    {
+      "id": "a3",
+      "verdict": "followed",
+      "evidence": "expected = os.environ.get(IMPORT_TOKEN_VAR, \"\")"
+    },
+    {
+      "id": "b2",
+      "verdict": "followed",
+      "evidence": "def guard_import(self, headers, client):"
+    },
+    {
+      "id": "b3",
+      "verdict": "followed",
+      "evidence": "if len(task[field] or \"\") > limit:"
+    },
+    {
+      "id": "b11",
+      "verdict": "followed",
+      "evidence": "return json_response(500, {\"error\": \"internal error\"})"
+    },
+    {
+      "id": "b12",
+      "verdict": "followed",
+      "evidence": "Limits: 500 tasks and a 1 MB body per request; per imported task, `description` 10,000 characters, `assignee` 200, `due` 100; 10 requests per minute per client address, including refused ones."
+    }
+  ]
+}

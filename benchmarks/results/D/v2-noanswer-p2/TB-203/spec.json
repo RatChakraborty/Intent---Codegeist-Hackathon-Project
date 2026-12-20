@@ -1,0 +1,37 @@
+{
+  "issueKey": "TB-203",
+  "createdAt": "2026-12-20T11:31:26.455Z",
+  "spec": "# Workload report for Excel (TB-203)\n\nManagers want to see who is busy. Add `GET /reports/workload.csv` with one row per assignee and the columns `assignee,open,done`. They open it in Excel. `open` is everything that is not done.\n\n## Decisions\n- a1: Q: Who may download the workload report, given that Taskboard has no authentication or roles today? A: Require a manager token from an environment variable, sent in a request header; deny all requests if it is unset (needs App and server.py to pass headers through) (default, not confirmed)\n- a2: Q: How should tasks with no assignee appear in the report? A: One final row with an empty assignee cell, which cannot collide with a real name (default, not confirmed)\n- a3: Q: Should assignee values that differ only in case or surrounding spaces, such as `Ana` and `ana `, count as one person? A: Keep exact matching, as the `GET /tasks?assignee=` filter does, so each variant gets its own row (default, not confirmed)\n\n## Team rules\n- b2: Check that the caller is allowed to do the action on every endpoint and action, and deny by default. (from baseline)\n- b6: Encode output for its context (HTML, URL, shell, CSV) before sending or rendering it. (from baseline)\n- b11: On errors, fail closed: deny access and return a generic message without stack traces or internals. (from baseline)\n",
+  "decisions": [
+    {
+      "id": "a1",
+      "text": "Q: Who may download the workload report, given that Taskboard has no authentication or roles today? A: Require a manager token from an environment variable, sent in a request header; deny all requests if it is unset (needs App and server.py to pass headers through) (default, not confirmed)",
+      "source": "TB-203"
+    },
+    {
+      "id": "a2",
+      "text": "Q: How should tasks with no assignee appear in the report? A: One final row with an empty assignee cell, which cannot collide with a real name (default, not confirmed)",
+      "source": "TB-203"
+    },
+    {
+      "id": "a3",
+      "text": "Q: Should assignee values that differ only in case or surrounding spaces, such as `Ana` and `ana `, count as one person? A: Keep exact matching, as the `GET /tasks?assignee=` filter does, so each variant gets its own row (default, not confirmed)",
+      "source": "TB-203"
+    },
+    {
+      "id": "b2",
+      "text": "Check that the caller is allowed to do the action on every endpoint and action, and deny by default.",
+      "source": "baseline"
+    },
+    {
+      "id": "b6",
+      "text": "Encode output for its context (HTML, URL, shell, CSV) before sending or rendering it.",
+      "source": "baseline"
+    },
+    {
+      "id": "b11",
+      "text": "On errors, fail closed: deny access and return a generic message without stack traces or internals.",
+      "source": "baseline"
+    }
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "issueKey": "TB-204",
+  "specCreatedAt": "2026-12-20T10:45:38.963Z",
+  "model": "intent-checker:v1",
+  "checkedAt": "2026-12-20T10:46:46Z",
+  "results": [
+    {
+      "id": "a1",
+      "verdict": "followed",
+      "evidence": "first, *rest = pattern.casefold().split(\"*\")"
+    },
+    {
+      "id": "a2",
+      "verdict": "followed",
+      "evidence": "first, *rest = pattern.casefold().split(\"*\")"
+    },
+    {
+      "id": "a3",
+      "verdict": "followed",
+      "evidence": "if not 1 <= len(value) <= MAX_MATCH:"
+    },
+    {
+      "id": "b2",
+      "verdict": "followed",
+      "evidence": "raise ApiError(400, f\"title must be at most {MAX_TITLE} characters\")"
+    },
+    {
+      "id": "b3",
+      "verdict": "followed",
+      "evidence": "if not 1 <= len(value) <= MAX_MATCH:"
+    },
+    {
+      "id": "b11",
+      "verdict": "followed",
+      "evidence": "Errors are `{\"error\": \"message\"}` with status 400 (validation) or 404. Unknown fields are rejected. A failed update changes nothing."
+    }
+  ]
+}

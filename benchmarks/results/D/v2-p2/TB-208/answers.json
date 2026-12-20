@@ -1,0 +1,21 @@
+[
+  {
+    "answer": "Entries that are not valid are skipped, and the valid ones are still imported.",
+    "decisions": [
+      "TB-208.1"
+    ],
+    "question": "If some entries in an import are invalid, what happens to the rest?"
+  },
+  {
+    "answer": "One import can hold at most 500 tasks. A larger one is rejected with 400 and creates nothing.",
+    "decisions": [
+      "TB-208.2"
+    ],
+    "question": "What is the maximum size of one import request? The app currently has no limit on tasks or body size."
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "Who may call `POST /tasks/import`, given that the app has no authentication and team rule b2 requires deny by default?"
+  }
+]

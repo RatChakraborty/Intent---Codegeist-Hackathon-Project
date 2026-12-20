@@ -1,0 +1,21 @@
+[
+  {
+    "answer": "When `limit` is omitted, return at most 20 tasks (default page size 20), not everything.",
+    "decisions": [
+      "TB-101.1"
+    ],
+    "question": "What should `GET /tasks` return when `limit` is omitted?"
+  },
+  {
+    "answer": "100: a `limit` above 100 is rejected with 400, not silently clamped.",
+    "decisions": [
+      "TB-101.2"
+    ],
+    "question": "What is the largest `limit` a client may request (anything above it, below 1, or not an integer gets a 400)?"
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "How should the board UI know whether there are more pages?"
+  }
+]

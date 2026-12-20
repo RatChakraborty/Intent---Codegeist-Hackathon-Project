@@ -1,0 +1,17 @@
+[
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "Who may read and post comments, and can the client-supplied `author` be trusted, given that the app has no authentication?"
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "What limits apply to comment `author` and `text`?"
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "Should the number of comments per task and the size of the GET response be bounded?"
+  }
+]

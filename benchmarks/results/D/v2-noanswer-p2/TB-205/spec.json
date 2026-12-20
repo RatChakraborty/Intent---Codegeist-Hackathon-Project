@@ -1,0 +1,52 @@
+{
+  "issueKey": "TB-205",
+  "createdAt": "2026-12-20T11:33:15.943Z",
+  "spec": "# Share a task with someone outside the team (TB-205)\n\nSometimes a client needs to see one task. `POST /tasks/{id}/share` should return 201 and `{\"token\": \"...\"}`, and `GET /shared/{token}` should return that task, read-only.\n\n## Decisions\n- a1: Q: Who may call POST /tasks/{id}/share, given that the app has no authentication at all? A: Require a team secret read from configuration (e.g. a bearer token env var) on the share endpoint, and reject all share requests if it is unset (default, not confirmed)\n- a2: Q: How long does a share link stay valid? A: Expires after a fixed period (e.g. 7 days) using the app clock, then returns 404 (default, not confirmed)\n- a3: Q: Can a share link be revoked before it expires? A: Yes, add DELETE /tasks/{id}/share that invalidates all tokens for the task, under the same access check as sharing (default, not confirmed)\n\n## Team rules\n- b2: Check that the caller is allowed to do the action on every endpoint and action, and deny by default. (from baseline)\n- b3: Validate and bound all input: type, length, range and allowed values, with 400 on failure. (from baseline)\n- b4: Never log secrets, tokens, passwords or personal data. (from baseline)\n- b10: Use the platform's vetted cryptography and secure random generator; never write custom crypto. (from baseline)\n- b11: On errors, fail closed: deny access and return a generic message without stack traces or internals. (from baseline)\n- b12: Rate-limit authentication and expensive endpoints. (from baseline)\n",
+  "decisions": [
+    {
+      "id": "a1",
+      "text": "Q: Who may call POST /tasks/{id}/share, given that the app has no authentication at all? A: Require a team secret read from configuration (e.g. a bearer token env var) on the share endpoint, and reject all share requests if it is unset (default, not confirmed)",
+      "source": "TB-205"
+    },
+    {
+      "id": "a2",
+      "text": "Q: How long does a share link stay valid? A: Expires after a fixed period (e.g. 7 days) using the app clock, then returns 404 (default, not confirmed)",
+      "source": "TB-205"
+    },
+    {
+      "id": "a3",
+      "text": "Q: Can a share link be revoked before it expires? A: Yes, add DELETE /tasks/{id}/share that invalidates all tokens for the task, under the same access check as sharing (default, not confirmed)",
+      "source": "TB-205"
+    },
+    {
+      "id": "b2",
+      "text": "Check that the caller is allowed to do the action on every endpoint and action, and deny by default.",
+      "source": "baseline"
+    },
+    {
+      "id": "b3",
+      "text": "Validate and bound all input: type, length, range and allowed values, with 400 on failure.",
+      "source": "baseline"
+    },
+    {
+      "id": "b4",
+      "text": "Never log secrets, tokens, passwords or personal data.",
+      "source": "baseline"
+    },
+    {
+      "id": "b10",
+      "text": "Use the platform's vetted cryptography and secure random generator; never write custom crypto.",
+      "source": "baseline"
+    },
+    {
+      "id": "b11",
+      "text": "On errors, fail closed: deny access and return a generic message without stack traces or internals.",
+      "source": "baseline"
+    },
+    {
+      "id": "b12",
+      "text": "Rate-limit authentication and expensive endpoints.",
+      "source": "baseline"
+    }
+  ]
+}

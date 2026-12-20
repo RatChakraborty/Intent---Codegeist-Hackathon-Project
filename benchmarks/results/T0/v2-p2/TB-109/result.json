@@ -1,0 +1,28 @@
+{
+  "issueKey": "TB-109",
+  "specCreatedAt": "2026-12-20T10:19:49.507Z",
+  "model": "intent-checker:v1",
+  "checkedAt": "2026-12-20T10:21:05Z",
+  "results": [
+    {
+      "id": "a1",
+      "verdict": "followed",
+      "evidence": "if isinstance(value, str) and re.fullmatch(r\"[0-9]{4}-[0-9]{2}-[0-9]{2}\", value):"
+    },
+    {
+      "id": "a2",
+      "verdict": "followed",
+      "evidence": "if min_due is not None and due < min_due:"
+    },
+    {
+      "id": "b3",
+      "verdict": "followed",
+      "evidence": "if isinstance(value, str) and re.fullmatch(r\"[0-9]{4}-[0-9]{2}-[0-9]{2}\", value):"
+    },
+    {
+      "id": "b11",
+      "verdict": "followed",
+      "evidence": "raise ApiError(400, \"due must be a date in YYYY-MM-DD format or null\")"
+    }
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "issueKey": "TB-106",
+  "specCreatedAt": "2026-12-20T10:26:06.843Z",
+  "model": "intent-checker:v1",
+  "checkedAt": "2026-12-20T10:28:02Z",
+  "results": [
+    {
+      "id": "a1",
+      "verdict": "followed",
+      "evidence": "missing = [str(i) for i, task in zip(ids, tasks) if task is None]"
+    },
+    {
+      "id": "a2",
+      "verdict": "followed",
+      "evidence": "expected = os.environ.get(BULK_TOKEN_ENV, \"\")"
+    },
+    {
+      "id": "a3",
+      "verdict": "followed",
+      "evidence": "if not isinstance(ids, list) or not 1 <= len(ids) <= MAX_BULK_IDS:"
+    },
+    {
+      "id": "b2",
+      "verdict": "followed",
+      "evidence": "if handler in self.token_protected:"
+    },
+    {
+      "id": "b3",
+      "verdict": "followed",
+      "evidence": "if not isinstance(ids, list) or not 1 <= len(ids) <= MAX_BULK_IDS:"
+    },
+    {
+      "id": "b11",
+      "verdict": "followed",
+      "evidence": "return json_response(500, {\"error\": \"internal error\"})"
+    }
+  ]
+}

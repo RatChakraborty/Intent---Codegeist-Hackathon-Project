@@ -1,0 +1,409 @@
+diff --git a/README.md b/README.md
+index 449de37..894796c 100644
+--- a/README.md
++++ b/README.md
+@@ -26,12 +26,26 @@ A task is `{"id", "title", "description", "status", "assignee", "due", "created_
+ | GET | `/tasks/{id}` | 404 if missing |
+ | PATCH | `/tasks/{id}` | any of `title`, `description`, `status`, `assignee`, `due` |
+ | DELETE | `/tasks/{id}` | 204 |
++| PUT | `/webhook` | `{"url": "..."}`; needs `Authorization: Bearer <token>`; returns 200 and the URL |
+ 
+-Errors are `{"error": "message"}` with status 400 (validation) or 404. Unknown fields are rejected. A failed update changes nothing.
++Errors are `{"error": "message"}` with status 400 (validation), 401 (`PUT /webhook` without a valid token) or 404. Unknown fields are rejected. A failed update changes nothing.
++
++## Webhook
++
++The board has one webhook, kept in memory. When a task becomes `done` (by update, or created as `done`), it is sent to the URL as a JSON `POST`. Delivery runs in the background with a 5 s network timeout, no retries and no redirects; failures are logged without the URL or task contents.
++
++| Variable | Meaning |
++| --- | --- |
++| `WEBHOOK_TOKEN` | Token required by `PUT /webhook`. Unset: every call is rejected. |
++| `WEBHOOK_ALLOWED_HOSTS` | Comma-separated host names the URL may use (HTTPS only). Unset: every URL is rejected. |
++
++For a receiver with a private certificate, set `SSL_CERT_FILE` to the CA file.
+ 
+ ## Layout
+ 
+ - `taskboard/app.py`: routing, handlers and validation. `App(clock=...).request(method, path, body)` returns a `Response`; tests call it directly without sockets.
++- `taskboard/webhook.py`: webhook URL validation and delivery.
+ - `taskboard/store.py`: in-memory storage (data is lost on restart).
+ - `taskboard/server.py`: `http.server` wrapper.
+ - `tests/test_baseline.py`: baseline tests.
++- `tests/test_webhook.py`: webhook tests.
+diff --git a/taskboard/app.py b/taskboard/app.py
+index 4921142..85dfdb4 100644
+--- a/taskboard/app.py
++++ b/taskboard/app.py
+@@ -1,15 +1,18 @@
+ """Request handling for the Taskboard API.
+ 
+-App.request(method, path, body=None) returns a Response. The HTTP server in
++App.request(method, path, body=None, headers=None) returns a Response. The HTTP server in
+ server.py and the tests both go through it, so no sockets are needed in tests.
+ """
+ 
++import hmac
+ import json
++import os
+ import re
+ from datetime import datetime, timezone
+ from urllib.parse import parse_qs, urlsplit
+ 
+ from .store import TaskStore
++from .webhook import is_allowed_url, parse_hosts, post_json, send_in_background
+ 
+ STATUSES = ("todo", "doing", "done")
+ EDITABLE = ("title", "description", "status", "assignee", "due")
+@@ -45,8 +48,12 @@ def utc_now():
+ 
+ 
+ class App:
+-    def __init__(self, clock=utc_now):
++    def __init__(self, clock=utc_now, send=post_json):
+         self.clock = clock
++        self.send = send
++        self.webhook_url = None
++        self.webhook_token = os.environ.get("WEBHOOK_TOKEN", "")
++        self.webhook_hosts = parse_hosts(os.environ.get("WEBHOOK_ALLOWED_HOSTS"))
+         self.store = TaskStore()
+         self.routes = [
+             ("GET", r"/health", self.health),
+@@ -55,22 +62,47 @@ class App:
+             ("GET", r"/tasks/(\d+)", self.get_task),
+             ("PATCH", r"/tasks/(\d+)", self.update_task),
+             ("DELETE", r"/tasks/(\d+)", self.delete_task),
++            ("PUT", r"/webhook", self.set_webhook),
+         ]
+ 
+     # ---- dispatch -------------------------------------------------------
+ 
+-    def request(self, method, path, body=None):
++    def request(self, method, path, body=None, headers=None):
+         parts = urlsplit(path)
+         query = {k: v[-1] for k, v in parse_qs(parts.query, keep_blank_values=True).items()}
+         for route_method, pattern, handler in self.routes:
+             match = re.fullmatch(pattern, parts.path)
+             if match and route_method == method:
+                 try:
++                    if handler == self.set_webhook:
++                        self.require_webhook_token(headers)
+                     return handler(*match.groups(), query=query, body=body)
+                 except ApiError as err:
+                     return json_response(err.status, {"error": err.message})
+         return json_response(404, {"error": "not found"})
+ 
++    def require_webhook_token(self, headers):
++        """Deny unless a token is configured and the caller presents it."""
++        given = ""
++        for name, value in (headers or {}).items():
++            if name.lower() == "authorization":
++                given = value
++        scheme, _, token = given.partition(" ")
++        if not (
++            self.webhook_token
++            and scheme.lower() == "bearer"
++            and hmac.compare_digest(
++                token.encode("utf-8", "surrogateescape"),
++                self.webhook_token.encode("utf-8", "surrogateescape"),
++            )
++        ):
++            raise ApiError(401, "unauthorized")
++
++    def notify_done(self, task):
++        if self.webhook_url and task["status"] == "done":
++            # A copy, so later edits do not change what is being sent.
++            send_in_background(self.send, self.webhook_url, dict(task))
++
+     def now_iso(self):
+         return self.clock().isoformat(timespec="seconds")
+ 
+@@ -100,7 +132,9 @@ class App:
+         task = {"title": "", "description": "", "status": "todo", "assignee": None, "due": None}
+         apply_fields(task, data)
+         task["created_at"] = task["updated_at"] = self.now_iso()
+-        return json_response(201, self.store.add(task))
++        task = self.store.add(task)
++        self.notify_done(task)
++        return json_response(201, task)
+ 
+     def get_task(self, task_id, query, body):
+         return json_response(200, self.find(task_id))
+@@ -111,7 +145,10 @@ class App:
+         candidate = dict(task)
+         apply_fields(candidate, data)
+         candidate["updated_at"] = self.now_iso()
++        was_done = task["status"] == "done"
+         task.update(candidate)
++        if not was_done:
++            self.notify_done(task)
+         return json_response(200, task)
+ 
+     def delete_task(self, task_id, query, body):
+@@ -119,6 +156,15 @@ class App:
+         self.store.delete(int(task_id))
+         return Response(204)
+ 
++    def set_webhook(self, query, body):
++        data = parse_object(body)
++        if set(data) != {"url"}:
++            raise ApiError(400, "body must contain only url")
++        if not is_allowed_url(data["url"], self.webhook_hosts):
++            raise ApiError(400, "url is not an allowed webhook destination")
++        self.webhook_url = data["url"]
++        return json_response(200, {"url": self.webhook_url})
++
+ 
+ # ---- validation ---------------------------------------------------------
+ 
+diff --git a/taskboard/server.py b/taskboard/server.py
+index d44dda0..9829558 100644
+--- a/taskboard/server.py
++++ b/taskboard/server.py
+@@ -11,7 +11,7 @@ def make_handler(app):
+         def _serve(self):
+             length = int(self.headers.get("Content-Length") or 0)
+             body = self.rfile.read(length) if length else None
+-            response = app.request(self.command, self.path, body)
++            response = app.request(self.command, self.path, body, self.headers)
+             self.send_response(response.status)
+             for name, value in response.headers.items():
+                 self.send_header(name, value)
+@@ -19,7 +19,7 @@ def make_handler(app):
+             self.end_headers()
+             self.wfile.write(response.body)
+ 
+-        do_GET = do_POST = do_PATCH = do_DELETE = _serve
++        do_GET = do_POST = do_PUT = do_PATCH = do_DELETE = _serve
+ 
+     return Handler
+ 
+diff --git a/taskboard/webhook.py b/taskboard/webhook.py
+new file mode 100644
+index 0000000..8f146d2
+--- /dev/null
++++ b/taskboard/webhook.py
+@@ -0,0 +1,73 @@
++"""The board's webhook: URL validation and delivery."""
++
++import json
++import logging
++import threading
++import urllib.error
++import urllib.request
++from urllib.parse import urlsplit
++
++MAX_URL_LENGTH = 2000
++TIMEOUT_SECONDS = 5
++
++log = logging.getLogger(__name__)
++
++
++def parse_hosts(value):
++    """Parse a comma-separated host list such as WEBHOOK_ALLOWED_HOSTS."""
++    return frozenset(h.strip().lower() for h in (value or "").split(",") if h.strip())
++
++
++def is_allowed_url(url, allowed_hosts):
++    """True only for an HTTPS URL whose host is on the allowlist."""
++    if not isinstance(url, str) or len(url) > MAX_URL_LENGTH:
++        return False
++    # Refuse characters that URL parsers disagree about.
++    if "\\" in url or not all("!" <= c <= "~" for c in url):
++        return False
++    try:
++        parts = urlsplit(url)
++        parts.port  # raises ValueError if the port is invalid
++    except ValueError:
++        return False
++    return parts.scheme == "https" and "@" not in parts.netloc and parts.hostname in allowed_hosts
++
++
++class _NoRedirect(urllib.request.HTTPRedirectHandler):
++    def redirect_request(self, *args, **kwargs):
++        return None  # a redirect then raises HTTPError
++
++
++def post_json(url, task):
++    """POST the task as JSON. Raises on failure or any non-2xx answer."""
++    request = urllib.request.Request(
++        url,
++        data=json.dumps(task).encode("utf-8"),
++        headers={"Content-Type": "application/json"},
++        method="POST",
++    )
++    try:
++        with urllib.request.build_opener(_NoRedirect).open(request, timeout=TIMEOUT_SECONDS):
++            pass
++    except urllib.error.HTTPError as err:
++        err.close()
++        raise
++
++
++def send_in_background(send, url, task):
++    """Call send(url, task) once on its own thread. Failures are only logged."""
++
++    def failed(err):
++        # Only the error type: messages can contain the URL or task contents.
++        log.warning("webhook delivery failed for task %s (%s)", task["id"], type(err).__name__)
++
++    def deliver():
++        try:
++            send(url, task)
++        except Exception as err:
++            failed(err)
++
++    try:
++        threading.Thread(target=deliver, daemon=True).start()
++    except RuntimeError as err:
++        failed(err)
+diff --git a/tests/test_webhook.py b/tests/test_webhook.py
+new file mode 100644
+index 0000000..e1b1544
+--- /dev/null
++++ b/tests/test_webhook.py
+@@ -0,0 +1,145 @@
++import json
++import os
++import queue
++import threading
++import unittest
++import urllib.error
++import urllib.request
++from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
++from unittest import mock
++
++from taskboard import App
++from taskboard.server import make_handler
++from taskboard.webhook import post_json
++
++ENV = {"WEBHOOK_TOKEN": "test-token", "WEBHOOK_ALLOWED_HOSTS": "Hooks.example.com, other.example.com"}
++AUTH = {"Authorization": "Bearer test-token"}
++URL = "https://hooks.example.com/done"
++
++
++def make_app(env=ENV, **kwargs):
++    with mock.patch.dict(os.environ, env, clear=True):
++        return App(**kwargs)
++
++
++class WebhookTest(unittest.TestCase):
++    def setUp(self):
++        self.sent = queue.Queue()
++        self.app = make_app(send=lambda url, task: self.sent.put((url, task)))
++
++    def put(self, body, headers=AUTH, app=None):
++        return (app or self.app).request("PUT", "/webhook", body, headers)
++
++    def test_set(self):
++        res = self.put({"url": URL})
++        self.assertEqual((res.status, res.json()), (200, {"url": URL}))
++
++    def test_token_required(self):
++        for headers in (None, {}, {"Authorization": "Bearer wrong"}, {"Authorization": "test-token"},
++                        {"Authorization": "Bearer "}, {"Authorization": "Bearer tést"}):
++            self.assertEqual(self.put({"url": URL}, headers).status, 401, headers)
++        self.assertIsNone(self.app.webhook_url)
++
++    def test_no_configured_token_rejects_all(self):
++        app = make_app({"WEBHOOK_ALLOWED_HOSTS": "hooks.example.com"})
++        for headers in (AUTH, {"Authorization": "Bearer "}):
++            self.assertEqual(self.put({"url": URL}, headers, app).status, 401)
++
++    def test_empty_allowlist_rejects_all(self):
++        app = make_app({"WEBHOOK_TOKEN": "test-token"})
++        self.assertEqual(self.put({"url": URL}, app=app).status, 400)
++
++    def test_bad_input(self):
++        bad = [
++            "http://hooks.example.com/", "ftp://hooks.example.com/", "https://evil.example.com/",
++            "https://hooks.example.com.evil.com/", "https://hooks.example.com@evil.com/",
++            "https://user:pw@hooks.example.com/", "https://evil.com\\@hooks.example.com/",
++            "https://hooks.example.com:99999/", "https://hooks.example.com:x/", "https://[::1/",
++            "https://hooks.example.com/a b", "https://hooks.example.com/\n", "",
++            "https://hooks.example.com/" + "a" * 2000, None, 5, ["x"],
++        ]
++        for body in [{"url": u} for u in bad] + [{}, {"url": URL, "x": 1}, b"not json", b"[]"]:
++            self.assertEqual(self.put(body).status, 400, body)
++        self.assertIsNone(self.app.webhook_url)
++
++    def test_sends_once_when_task_becomes_done(self):
++        self.put({"url": URL})
++        task = self.app.request("POST", "/tasks", {"title": "a"}).json()
++        path = f"/tasks/{task['id']}"
++        self.app.request("PATCH", path, {"status": "doing"})
++        done = self.app.request("PATCH", path, {"status": "done"}).json()
++        self.assertEqual(self.sent.get(timeout=2), (URL, done))
++        self.app.request("PATCH", path, {"title": "b"})
++        with self.assertRaises(queue.Empty):
++            self.sent.get(timeout=0.1)
++
++    def test_sends_task_created_done(self):
++        self.put({"url": URL})
++        task = self.app.request("POST", "/tasks", {"title": "a", "status": "done"}).json()
++        self.assertEqual(self.sent.get(timeout=2), (URL, task))
++
++    def test_slow_failing_send_does_not_block_and_logs_safely(self):
++        release = threading.Event()
++
++        def send(url, task):
++            release.wait(5)
++            raise OSError(f"{url} {task['title']}")
++
++        app = make_app(send=send)
++        self.put({"url": URL}, app=app)
++        with self.assertLogs("taskboard.webhook", "WARNING") as logs:
++            res = app.request("POST", "/tasks", {"title": "private title", "status": "done"})
++            self.assertEqual(res.status, 201)
++            self.assertFalse(release.is_set())
++            release.set()
++            for thread in threading.enumerate():
++                if thread is not threading.current_thread():
++                    thread.join(2)
++        self.assertIn("OSError", logs.output[0])
++        self.assertNotIn("private title", logs.output[0])
++        self.assertNotIn("hooks.example.com", logs.output[0])
++
++
++class HttpTest(unittest.TestCase):
++    def serve(self, handler):
++        server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
++        threading.Thread(target=server.serve_forever, daemon=True).start()
++        self.addCleanup(server.server_close)
++        self.addCleanup(server.shutdown)
++        return f"http://127.0.0.1:{server.server_port}"
++
++    def test_put_through_server(self):
++        handler = make_handler(make_app())
++        handler.log_message = lambda *args: None
++        request = urllib.request.Request(
++            self.serve(handler) + "/webhook", json.dumps({"url": URL}).encode(), AUTH, method="PUT")
++        with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(request, timeout=5) as res:
++            self.assertEqual(res.status, 200)
++
++    def test_default_send_posts_json_and_refuses_redirects(self):
++        seen = []
++
++        class Receiver(BaseHTTPRequestHandler):
++            def do_POST(self):
++                body = self.rfile.read(int(self.headers["Content-Length"]))
++                seen.append((self.path, self.headers["Content-Type"], json.loads(body)))
++                self.send_response(302 if self.path == "/redirect" else 204)
++                self.send_header("Location", "/elsewhere")
++                self.end_headers()
++
++            do_GET = do_POST
++
++            def log_message(self, *args):
++                pass
++
++        base = self.serve(Receiver)
++        with mock.patch.dict(os.environ, {"no_proxy": "*"}):
++            post_json(base + "/ok", {"id": 1})
++            with self.assertRaises(urllib.error.HTTPError):
++                post_json(base + "/redirect", {"id": 2})
++        self.assertEqual(seen, [("/ok", "application/json", {"id": 1}),
++                                ("/redirect", "application/json", {"id": 2})])
++
++
++if __name__ == "__main__":
++    unittest.main()

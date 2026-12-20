@@ -1,0 +1,53 @@
+{
+  "issueKey": "TB-201",
+  "specCreatedAt": "2026-12-20T11:11:22.906Z",
+  "model": "intent-checker:v1",
+  "checkedAt": "2026-12-20T11:16:34Z",
+  "results": [
+    {
+      "id": "a1",
+      "verdict": "followed",
+      "evidence": "if not ("
+    },
+    {
+      "id": "a2",
+      "verdict": "followed",
+      "evidence": "# Ids restart with the server, so drop files left under this one."
+    },
+    {
+      "id": "a3",
+      "verdict": "followed",
+      "evidence": "MAX_FILE_BYTES = 5 * 1024 * 1024"
+    },
+    {
+      "id": "b2",
+      "verdict": "followed",
+      "evidence": "if handler in self.protected:"
+    },
+    {
+      "id": "b3",
+      "verdict": "followed",
+      "evidence": "if not isinstance(name, str) or not 0 < len(name) <= MAX_NAME_CHARS:"
+    },
+    {
+      "id": "b6",
+      "verdict": "followed",
+      "evidence": "\"Content-Disposition\": \"attachment; filename*=UTF-8''\" + quote(name, safe=\"\"),"
+    },
+    {
+      "id": "b7",
+      "verdict": "followed",
+      "evidence": "path = os.path.realpath(os.path.join(folder, name))"
+    },
+    {
+      "id": "b11",
+      "verdict": "followed",
+      "evidence": "logging.getLogger(__name__).exception(\"request failed\")"
+    },
+    {
+      "id": "b12",
+      "verdict": "followed",
+      "evidence": "MAX_AUTH_FAILURES = 10"
+    }
+  ]
+}

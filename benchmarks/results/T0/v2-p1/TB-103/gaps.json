@@ -1,0 +1,70 @@
+{
+  "gaps": [
+    {
+      "question": "Rule b2 requires permission checks that deny by default, but the app has no authentication or roles. Who may delete and restore tasks in this ticket?",
+      "options": [
+        "Keep this ticket unauthenticated like the other endpoints, record a b2 exception and handle auth in a separate ticket",
+        "Require a configured token from the environment for delete, restore and any deleted-task listing, denying if it is missing or unset",
+        "Add authentication with per-user rules, such as only the assignee or an admin may delete or restore"
+      ],
+      "why": "It decides whether this stays a small storage change or adds an authentication layer, and without one anyone who can reach the API can restore any task.",
+      "recommended": 1
+    },
+    {
+      "question": "How should a user find a deleted task's id in order to restore it?",
+      "options": [
+        "No listing; restore only works if the caller already knows the id",
+        "Add an opt-in filter on the list, `GET /tasks?deleted=true`, that returns only deleted tasks and rejects other values with 400",
+        "Allow `GET /tasks/{id}` to return a deleted task with a `deleted_at` field, but add no listing"
+      ],
+      "why": "After an accidental delete the user may not know the id, so restore alone may not be enough to recover it.",
+      "recommended": 1
+    },
+    {
+      "question": "How should `GET`, `PATCH` and `DELETE /tasks/{id}` treat a deleted task?",
+      "options": [
+        "All return 404, as for a missing task, until it is restored",
+        "`GET` returns it marked with `deleted_at`, while `PATCH` and a repeat `DELETE` return 404",
+        "`GET` and `PATCH` return 404, while a repeat `DELETE` returns 204 and changes nothing"
+      ],
+      "why": "The ticket only says deleted tasks should stay out of the normal list, not whether they can still be read or edited by id.",
+      "recommended": 0
+    }
+  ],
+  "applied": [
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b2",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Check that the caller is allowed to do the action on every endpoint and action, and deny by default."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b3",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Validate and bound all input: type, length, range and allowed values, with 400 on failure."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b11",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "On errors, fail closed: deny access and return a generic message without stack traces or internals."
+    }
+  ],
+  "cost": 0.024776600000000003
+}

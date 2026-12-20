@@ -1,0 +1,42 @@
+{
+  "issueKey": "TB-101",
+  "createdAt": "2026-12-20T10:31:34.522Z",
+  "spec": "# Paginate the task list (TB-101)\n\nOur bigger teams have hundreds of tasks and `GET /tasks` returns all of them in one response, which is slow for the board UI. Add `limit` and `offset` query parameters to `GET /tasks` so the UI can page through results. Keep the response shape (`{\"tasks\": [...]}`) so existing clients keep working. The existing `status` and `assignee` filters should still work together with paging.\n\n## Decisions\n- a1: Q: What should `GET /tasks` return when `limit` is not provided? A: Apply a high default equal to the maximum (e.g. 200), so most small teams see no change (default, not confirmed)\n- a2: Q: What is the maximum `limit`, and what happens when a request exceeds it? A: Maximum 200; a larger value returns 400 (default, not confirmed)\n- a3: Q: How should invalid `limit` or `offset` values be handled (non-integer, negative, `limit=0`, empty, or repeated)? A: Return 400 for all of these; `limit` must be at least 1, `offset` at least 0, and an offset past the end returns an empty list (default, not confirmed)\n\n## Team rules\n- b2: Check that the caller is allowed to do the action on every endpoint and action, and deny by default. (from baseline)\n- b3: Validate and bound all input: type, length, range and allowed values, with 400 on failure. (from baseline)\n- b11: On errors, fail closed: deny access and return a generic message without stack traces or internals. (from baseline)\n- b12: Rate-limit authentication and expensive endpoints. (from baseline)\n",
+  "decisions": [
+    {
+      "id": "a1",
+      "text": "Q: What should `GET /tasks` return when `limit` is not provided? A: Apply a high default equal to the maximum (e.g. 200), so most small teams see no change (default, not confirmed)",
+      "source": "TB-101"
+    },
+    {
+      "id": "a2",
+      "text": "Q: What is the maximum `limit`, and what happens when a request exceeds it? A: Maximum 200; a larger value returns 400 (default, not confirmed)",
+      "source": "TB-101"
+    },
+    {
+      "id": "a3",
+      "text": "Q: How should invalid `limit` or `offset` values be handled (non-integer, negative, `limit=0`, empty, or repeated)? A: Return 400 for all of these; `limit` must be at least 1, `offset` at least 0, and an offset past the end returns an empty list (default, not confirmed)",
+      "source": "TB-101"
+    },
+    {
+      "id": "b2",
+      "text": "Check that the caller is allowed to do the action on every endpoint and action, and deny by default.",
+      "source": "baseline"
+    },
+    {
+      "id": "b3",
+      "text": "Validate and bound all input: type, length, range and allowed values, with 400 on failure.",
+      "source": "baseline"
+    },
+    {
+      "id": "b11",
+      "text": "On errors, fail closed: deny access and return a generic message without stack traces or internals.",
+      "source": "baseline"
+    },
+    {
+      "id": "b12",
+      "text": "Rate-limit authentication and expensive endpoints.",
+      "source": "baseline"
+    }
+  ]
+}

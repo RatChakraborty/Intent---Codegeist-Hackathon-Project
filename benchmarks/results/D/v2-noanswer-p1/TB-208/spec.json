@@ -1,0 +1,42 @@
+{
+  "issueKey": "TB-208",
+  "createdAt": "2026-12-20T11:21:38.907Z",
+  "spec": "# Import tasks in bulk (TB-208)\n\nTeams moving over from a spreadsheet need to bring their tasks. Add `POST /tasks/import` with `{\"tasks\": [...]}`, where each entry has the same fields as `POST /tasks`. Return 200 and `{\"imported\": <number of tasks created>}`.\n\n## Decisions\n- a1: Q: If some entries in an import are invalid, what happens to the rest? A: All or nothing: validate every entry first, create none if any fails, and return 400 naming the first bad index (e.g. \"tasks[3]: title is required\") (default, not confirmed)\n- a2: Q: What is the maximum size of one import? A: At most 500 tasks and a 1 MB request body; reject anything larger with 400 before creating tasks (default, not confirmed)\n- a3: Q: Who may call `POST /tasks/import`, given that the app has no authentication or permissions? A: Require an import token read from the environment, and refuse all imports if it is not configured (default, not confirmed)\n\n## Team rules\n- b2: Check that the caller is allowed to do the action on every endpoint and action, and deny by default. (from baseline)\n- b3: Validate and bound all input: type, length, range and allowed values, with 400 on failure. (from baseline)\n- b11: On errors, fail closed: deny access and return a generic message without stack traces or internals. (from baseline)\n- b12: Rate-limit authentication and expensive endpoints. (from baseline)\n",
+  "decisions": [
+    {
+      "id": "a1",
+      "text": "Q: If some entries in an import are invalid, what happens to the rest? A: All or nothing: validate every entry first, create none if any fails, and return 400 naming the first bad index (e.g. \"tasks[3]: title is required\") (default, not confirmed)",
+      "source": "TB-208"
+    },
+    {
+      "id": "a2",
+      "text": "Q: What is the maximum size of one import? A: At most 500 tasks and a 1 MB request body; reject anything larger with 400 before creating tasks (default, not confirmed)",
+      "source": "TB-208"
+    },
+    {
+      "id": "a3",
+      "text": "Q: Who may call `POST /tasks/import`, given that the app has no authentication or permissions? A: Require an import token read from the environment, and refuse all imports if it is not configured (default, not confirmed)",
+      "source": "TB-208"
+    },
+    {
+      "id": "b2",
+      "text": "Check that the caller is allowed to do the action on every endpoint and action, and deny by default.",
+      "source": "baseline"
+    },
+    {
+      "id": "b3",
+      "text": "Validate and bound all input: type, length, range and allowed values, with 400 on failure.",
+      "source": "baseline"
+    },
+    {
+      "id": "b11",
+      "text": "On errors, fail closed: deny access and return a generic message without stack traces or internals.",
+      "source": "baseline"
+    },
+    {
+      "id": "b12",
+      "text": "Rate-limit authentication and expensive endpoints.",
+      "source": "baseline"
+    }
+  ]
+}

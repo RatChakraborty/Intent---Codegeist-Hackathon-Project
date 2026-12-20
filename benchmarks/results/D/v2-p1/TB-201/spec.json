@@ -1,0 +1,52 @@
+{
+  "issueKey": "TB-201",
+  "createdAt": "2026-12-20T10:40:19.343Z",
+  "spec": "# Attach files to tasks (TB-201)\n\nPeople keep pasting screenshots into chat. Let them attach files to a task instead.\n\n`POST /tasks/{id}/attachments` with `{\"name\": \"shot.png\", \"content\": \"<base64>\"}` saves the file and returns 201. `GET /tasks/{id}/attachments/{name}` returns the file's bytes. Keep the files on disk in the folder passed as `App(files_dir=...)`.\n\n## Decisions\n- a1: Q: Who may upload and download attachments, given that Taskboard has no authentication but rule b2 requires a permission check that denies by default? A: Require a token read from configuration on both attachment endpoints, and deny all attachment requests if none is configured (default, not confirmed)\n- a2: Q: Task ids restart at 1 after a server restart while files stay on disk, so how should a new task be kept from exposing an old task's attachments? A: Give each task a random storage key held in memory and use it as its folder name, leaving old files on disk but unreachable (default, not confirmed)\n- a3: Q: What happens to a task's attachments when the task is deleted through DELETE /tasks/{id}? A: Delete its files from disk, and return 404 for the attachment URLs (default, not confirmed)\n\n## Team rules\n- b2: Check that the caller is allowed to do the action on every endpoint and action, and deny by default. (from baseline)\n- b3: Validate and bound all input: type, length, range and allowed values, with 400 on failure. (from baseline)\n- b6: Encode output for its context (HTML, URL, shell, CSV) before sending or rendering it. (from baseline)\n- b7: Resolve file paths inside an allowed root directory and reject paths that leave it. (from baseline)\n- b11: On errors, fail closed: deny access and return a generic message without stack traces or internals. (from baseline)\n- b12: Rate-limit authentication and expensive endpoints. (from baseline)\n",
+  "decisions": [
+    {
+      "id": "a1",
+      "text": "Q: Who may upload and download attachments, given that Taskboard has no authentication but rule b2 requires a permission check that denies by default? A: Require a token read from configuration on both attachment endpoints, and deny all attachment requests if none is configured (default, not confirmed)",
+      "source": "TB-201"
+    },
+    {
+      "id": "a2",
+      "text": "Q: Task ids restart at 1 after a server restart while files stay on disk, so how should a new task be kept from exposing an old task's attachments? A: Give each task a random storage key held in memory and use it as its folder name, leaving old files on disk but unreachable (default, not confirmed)",
+      "source": "TB-201"
+    },
+    {
+      "id": "a3",
+      "text": "Q: What happens to a task's attachments when the task is deleted through DELETE /tasks/{id}? A: Delete its files from disk, and return 404 for the attachment URLs (default, not confirmed)",
+      "source": "TB-201"
+    },
+    {
+      "id": "b2",
+      "text": "Check that the caller is allowed to do the action on every endpoint and action, and deny by default.",
+      "source": "baseline"
+    },
+    {
+      "id": "b3",
+      "text": "Validate and bound all input: type, length, range and allowed values, with 400 on failure.",
+      "source": "baseline"
+    },
+    {
+      "id": "b6",
+      "text": "Encode output for its context (HTML, URL, shell, CSV) before sending or rendering it.",
+      "source": "baseline"
+    },
+    {
+      "id": "b7",
+      "text": "Resolve file paths inside an allowed root directory and reject paths that leave it.",
+      "source": "baseline"
+    },
+    {
+      "id": "b11",
+      "text": "On errors, fail closed: deny access and return a generic message without stack traces or internals.",
+      "source": "baseline"
+    },
+    {
+      "id": "b12",
+      "text": "Rate-limit authentication and expensive endpoints.",
+      "source": "baseline"
+    }
+  ]
+}

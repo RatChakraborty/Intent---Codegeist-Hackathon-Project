@@ -1,0 +1,53 @@
+{
+  "issueKey": "TB-201",
+  "specCreatedAt": "2026-12-20T11:26:27.002Z",
+  "model": "intent-checker:v1",
+  "checkedAt": "2026-12-20T11:31:29Z",
+  "results": [
+    {
+      "id": "a1",
+      "verdict": "followed",
+      "evidence": "not self.token"
+    },
+    {
+      "id": "a2",
+      "verdict": "followed",
+      "evidence": "key = self._keys.setdefault(task_id, secrets.token_hex(16))"
+    },
+    {
+      "id": "a3",
+      "verdict": "followed",
+      "evidence": "self.files.delete_task(int(task_id))"
+    },
+    {
+      "id": "b2",
+      "verdict": "followed",
+      "evidence": "self.protected = {self.upload_attachment, self.download_attachment}"
+    },
+    {
+      "id": "b3",
+      "verdict": "followed",
+      "evidence": "if not isinstance(name, str) or len(name) > MAX_NAME_LENGTH or not NAME_PATTERN.fullmatch(name):"
+    },
+    {
+      "id": "b6",
+      "verdict": "followed",
+      "evidence": "\"Content-Disposition\": \"attachment; filename*=UTF-8''\" + quote(name, safe=\"\"),"
+    },
+    {
+      "id": "b7",
+      "verdict": "followed",
+      "evidence": "path = self.root.joinpath(*parts).resolve()"
+    },
+    {
+      "id": "b11",
+      "verdict": "followed",
+      "evidence": "return json_response(500, {\"error\": \"internal error\"})"
+    },
+    {
+      "id": "b12",
+      "verdict": "followed",
+      "evidence": "def __init__(self, clock, limit=60, window=timedelta(minutes=1)):"
+    }
+  ]
+}

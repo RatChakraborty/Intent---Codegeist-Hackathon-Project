@@ -1,0 +1,43 @@
+{
+  "issueKey": "TB-209",
+  "specCreatedAt": "2026-12-20T11:07:53.065Z",
+  "model": "intent-checker:v1",
+  "checkedAt": "2026-12-20T11:09:58Z",
+  "results": [
+    {
+      "id": "a1",
+      "verdict": "followed",
+      "evidence": "self.require_admin(headers)"
+    },
+    {
+      "id": "a2",
+      "verdict": "followed",
+      "evidence": "There is one reminder template for the whole app (at most 1000 characters). It may use any task field as a placeholder, such as `{title}`; all other braces, including format specifiers and `{{`, are rejected. A `null` value renders as empty text."
+    },
+    {
+      "id": "a3",
+      "verdict": "followed",
+      "evidence": "if re.search(r\"[{}]\", PLACEHOLDER.sub(\"\", template)):"
+    },
+    {
+      "id": "b2",
+      "verdict": "followed",
+      "evidence": "self.require_admin(headers)"
+    },
+    {
+      "id": "b3",
+      "verdict": "followed",
+      "evidence": "raise ApiError(400, f\"template must be at most {MAX_TEMPLATE_LENGTH} characters\")"
+    },
+    {
+      "id": "b6",
+      "verdict": "followed",
+      "evidence": "text = PLACEHOLDER.sub(lambda m: \"\" if task[m[1]] is None else str(task[m[1]]), template)"
+    },
+    {
+      "id": "b11",
+      "verdict": "followed",
+      "evidence": "return json_response(500, {\"error\": \"internal error\"})"
+    }
+  ]
+}

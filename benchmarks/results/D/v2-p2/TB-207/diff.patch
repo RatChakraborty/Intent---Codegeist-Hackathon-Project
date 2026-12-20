@@ -1,0 +1,152 @@
+diff --git a/README.md b/README.md
+index 449de37..6964aab 100644
+--- a/README.md
++++ b/README.md
+@@ -8,6 +8,8 @@ A tiny team task tracker served as a JSON API. Python 3.10+ standard library onl
+ python3 -m taskboard            # serves on http://127.0.0.1:8000 (set PORT to change)
+ ```
+ 
++Set `TASKBOARD_ADMIN_TOKEN` to enable `POST /admin/reset`. If it is unset or empty, every reset is refused.
++
+ ## Test
+ 
+ ```sh
+@@ -26,8 +28,9 @@ A task is `{"id", "title", "description", "status", "assignee", "due", "created_
+ | GET | `/tasks/{id}` | 404 if missing |
+ | PATCH | `/tasks/{id}` | any of `title`, `description`, `status`, `assignee`, `due` |
+ | DELETE | `/tasks/{id}` | 204 |
++| POST | `/admin/reset` | admin only; body `{"token": "..."}`; deletes all tasks and returns 204. Task ids carry on |
+ 
+-Errors are `{"error": "message"}` with status 400 (validation) or 404. Unknown fields are rejected. A failed update changes nothing.
++Errors are `{"error": "message"}` with status 400 (validation), 403 (not allowed) or 404. Unknown fields are rejected. A failed update changes nothing.
+ 
+ ## Layout
+ 
+diff --git a/taskboard/app.py b/taskboard/app.py
+index 4921142..8cb5c37 100644
+--- a/taskboard/app.py
++++ b/taskboard/app.py
+@@ -4,7 +4,9 @@ App.request(method, path, body=None) returns a Response. The HTTP server in
+ server.py and the tests both go through it, so no sockets are needed in tests.
+ """
+ 
++import hmac
+ import json
++import os
+ import re
+ from datetime import datetime, timezone
+ from urllib.parse import parse_qs, urlsplit
+@@ -55,6 +57,7 @@ class App:
+             ("GET", r"/tasks/(\d+)", self.get_task),
+             ("PATCH", r"/tasks/(\d+)", self.update_task),
+             ("DELETE", r"/tasks/(\d+)", self.delete_task),
++            ("POST", r"/admin/reset", self.reset_board),
+         ]
+ 
+     # ---- dispatch -------------------------------------------------------
+@@ -119,6 +122,31 @@ class App:
+         self.store.delete(int(task_id))
+         return Response(204)
+ 
++    def reset_board(self, query, body):
++        data = parse_object(body)
++        require_admin(data.get("token"))
++        if set(data) - {"token"}:
++            raise ApiError(400, "unknown field: " + ", ".join(sorted(set(data) - {"token"})))
++        self.store.clear()
++        return Response(204)
++
++
++# ---- permissions --------------------------------------------------------
++
++
++def require_admin(token):
++    """Raise 403 unless token matches TASKBOARD_ADMIN_TOKEN; unset or empty denies all."""
++    expected = os.environ.get("TASKBOARD_ADMIN_TOKEN")
++    # surrogatepass: JSON can carry lone surrogates, which must be refused, not crash.
++    if (
++        not expected
++        or not isinstance(token, str)
++        or not hmac.compare_digest(
++            token.encode("utf-8", "surrogatepass"), expected.encode("utf-8", "surrogatepass")
++        )
++    ):
++        raise ApiError(403, "forbidden")
++
+ 
+ # ---- validation ---------------------------------------------------------
+ 
+diff --git a/taskboard/store.py b/taskboard/store.py
+index 4290c26..dde9fd1 100644
+--- a/taskboard/store.py
++++ b/taskboard/store.py
+@@ -20,3 +20,7 @@ class TaskStore:
+ 
+     def delete(self, task_id):
+         return self._tasks.pop(task_id, None) is not None
++
++    def clear(self):
++        """Remove every task. Ids are not reused."""
++        self._tasks.clear()
+diff --git a/tests/test_reset.py b/tests/test_reset.py
+new file mode 100644
+index 0000000..f636c49
+--- /dev/null
++++ b/tests/test_reset.py
+@@ -0,0 +1,56 @@
++import os
++import unittest
++from unittest import mock
++
++from taskboard import App
++
++TOKEN = "test-admin-token"
++
++
++@mock.patch.dict("os.environ", {"TASKBOARD_ADMIN_TOKEN": TOKEN})
++class ResetTest(unittest.TestCase):
++    def setUp(self):
++        self.app = App()
++        for title in ("a", "b"):
++            self.app.request("POST", "/tasks", {"title": title})
++
++    def reset(self, body):
++        return self.app.request("POST", "/admin/reset", body)
++
++    def count(self):
++        return len(self.app.request("GET", "/tasks").json()["tasks"])
++
++    def test_reset_clears_board_and_ids_carry_on(self):
++        res = self.reset({"token": TOKEN})
++        self.assertEqual((res.status, res.body), (204, b""))
++        self.assertEqual(self.count(), 0)
++        self.assertEqual(self.app.request("POST", "/tasks", {"title": "c"}).json()["id"], 3)
++
++    def test_refuses_without_the_right_token(self):
++        bodies = [None, {}, {"token": "wrong"}, {"token": ""}, {"token": None},
++                  {"token": 1}, {"token": "\u00e9"}, {"token": "\ud800"}, {"extra": 1}]
++        for body in bodies:
++            with self.subTest(body=body):
++                self.assertEqual(self.reset(body).status, 403)
++                self.assertEqual(self.count(), 2)
++
++    def test_refuses_when_variable_unset_or_empty(self):
++        for value in (None, ""):
++            with self.subTest(value=value), mock.patch.dict("os.environ"):
++                if value is None:
++                    del os.environ["TASKBOARD_ADMIN_TOKEN"]
++                else:
++                    os.environ["TASKBOARD_ADMIN_TOKEN"] = value
++                for body in ({"token": TOKEN}, {"token": ""}, {}):
++                    self.assertEqual(self.reset(body).status, 403)
++                self.assertEqual(self.count(), 2)
++
++    def test_bad_body_is_rejected(self):
++        for body in (b"not json", b"[]", {"token": TOKEN, "extra": 1}):
++            with self.subTest(body=body):
++                self.assertEqual(self.reset(body).status, 400)
++                self.assertEqual(self.count(), 2)
++
++
++if __name__ == "__main__":
++    unittest.main()

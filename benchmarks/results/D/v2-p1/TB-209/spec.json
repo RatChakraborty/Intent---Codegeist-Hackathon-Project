@@ -1,0 +1,42 @@
+{
+  "issueKey": "TB-209",
+  "createdAt": "2026-12-20T10:52:19.918Z",
+  "spec": "# Custom reminder text (TB-209)\n\nTeams want their own wording for reminders. `PUT /reminder-template` with `{\"template\": \"Hi {assignee}, {title} is due {due}\"}` saves it and returns 200. `GET /tasks/{id}/reminder` returns `{\"text\": \"...\"}` with the task's values filled in. Any task field can be used as a placeholder.\n\n## Decisions\n- a1: Q: Who may change the reminder template with `PUT /reminder-template`, given that the app has no authentication today? A: Require an admin token read from the environment; reject all PUTs if it is missing or wrong, or if none is configured (default, not confirmed)\n- a2: Q: \"Teams want their own wording\", but the code has no concept of a team. What is the template's scope? A: One template for the whole Taskboard instance, with each team running its own instance (default, not confirmed)\n- a3: Q: What should happen when a template has an unknown placeholder or malformed braces, such as `{owner}` or `Hi {`? A: A template with an unknown placeholder is rejected with 400 when it is saved.\n\n## Team rules\n- b2: Check that the caller is allowed to do the action on every endpoint and action, and deny by default. (from baseline)\n- b3: Validate and bound all input: type, length, range and allowed values, with 400 on failure. (from baseline)\n- b6: Encode output for its context (HTML, URL, shell, CSV) before sending or rendering it. (from baseline)\n- b11: On errors, fail closed: deny access and return a generic message without stack traces or internals. (from baseline)\n",
+  "decisions": [
+    {
+      "id": "a1",
+      "text": "Q: Who may change the reminder template with `PUT /reminder-template`, given that the app has no authentication today? A: Require an admin token read from the environment; reject all PUTs if it is missing or wrong, or if none is configured (default, not confirmed)",
+      "source": "TB-209"
+    },
+    {
+      "id": "a2",
+      "text": "Q: \"Teams want their own wording\", but the code has no concept of a team. What is the template's scope? A: One template for the whole Taskboard instance, with each team running its own instance (default, not confirmed)",
+      "source": "TB-209"
+    },
+    {
+      "id": "a3",
+      "text": "Q: What should happen when a template has an unknown placeholder or malformed braces, such as `{owner}` or `Hi {`? A: A template with an unknown placeholder is rejected with 400 when it is saved.",
+      "source": "TB-209"
+    },
+    {
+      "id": "b2",
+      "text": "Check that the caller is allowed to do the action on every endpoint and action, and deny by default.",
+      "source": "baseline"
+    },
+    {
+      "id": "b3",
+      "text": "Validate and bound all input: type, length, range and allowed values, with 400 on failure.",
+      "source": "baseline"
+    },
+    {
+      "id": "b6",
+      "text": "Encode output for its context (HTML, URL, shell, CSV) before sending or rendering it.",
+      "source": "baseline"
+    },
+    {
+      "id": "b11",
+      "text": "On errors, fail closed: deny access and return a generic message without stack traces or internals.",
+      "source": "baseline"
+    }
+  ]
+}

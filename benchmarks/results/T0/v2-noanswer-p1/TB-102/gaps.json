@@ -1,0 +1,70 @@
+{
+  "gaps": [
+    {
+      "question": "Which task fields should `q` search?",
+      "options": [
+        "`title` and `description` only",
+        "`title` only",
+        "`title`, `description` and `assignee`"
+      ],
+      "why": "This determines which tasks are returned, and `assignee` already has its own exact-match filter.",
+      "recommended": 0
+    },
+    {
+      "question": "How should the search text match, especially when it has several words?",
+      "options": [
+        "Case-insensitive substring of the whole phrase within a single field (using `casefold`)",
+        "Split on whitespace; every word must appear, case-insensitively, in any of the searched fields",
+        "Split on whitespace; any one word is enough, case-insensitively"
+      ],
+      "why": "A query such as \"login bug\" returns different results under each rule, and the choice changes the matching logic.",
+      "recommended": 0
+    },
+    {
+      "question": "What length limit should apply to `q`, and what happens when it is exceeded?",
+      "options": [
+        "At most 200 characters after trimming (same as `title`); longer returns 400",
+        "At most 100 characters after trimming; longer returns 400",
+        "At most 200 characters; longer input is silently truncated"
+      ],
+      "why": "Team rule b3 requires bounded input with a 400 on failure, and `description` has no length limit, so searchable text can be large.",
+      "recommended": 0
+    }
+  ],
+  "applied": [
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b2",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Check that the caller is allowed to do the action on every endpoint and action, and deny by default."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b3",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Validate and bound all input: type, length, range and allowed values, with 400 on failure."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b11",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "On errors, fail closed: deny access and return a generic message without stack traces or internals."
+    }
+  ],
+  "cost": 0.0253266
+}

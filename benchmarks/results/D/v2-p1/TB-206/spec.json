@@ -1,0 +1,47 @@
+{
+  "issueKey": "TB-206",
+  "createdAt": "2026-12-20T10:47:48.525Z",
+  "spec": "# Calendar sync settings (TB-206)\n\nFirst step for calendar sync: store the settings. `PUT /settings/calendar` takes `url` and `api_key` and returns 200. `GET /settings/calendar` returns the settings so the settings screen can show them. No syncing yet.\n\n## Decisions\n- a1: Q: `GET /settings/calendar` is meant to feed the settings screen. What should it return for `api_key`? The same applies to the `PUT` response. A: No response ever contains the full API key. Show only its last 4 characters.\n- a2: Q: Who may read and change the calendar settings, given that the app has no authentication or roles? A: Require an admin token from the environment on both GET and PUT, and deny all requests if it is not configured (default, not confirmed)\n- a3: Q: Which `url` values should `PUT` accept, given that a later sync will send requests and the key to it? A: Only `https` URLs whose host is in a configured allowlist (empty allowlist rejects all), with no embedded credentials and at most 2048 characters (default, not confirmed)\n\n## Team rules\n- b2: Check that the caller is allowed to do the action on every endpoint and action, and deny by default. (from baseline)\n- b3: Validate and bound all input: type, length, range and allowed values, with 400 on failure. (from baseline)\n- b4: Never log secrets, tokens, passwords or personal data. (from baseline)\n- b8: Fetch outbound URLs only from an allowlist of hosts; never fetch a URL taken straight from a request. (from baseline)\n- b11: On errors, fail closed: deny access and return a generic message without stack traces or internals. (from baseline)\n",
+  "decisions": [
+    {
+      "id": "a1",
+      "text": "Q: `GET /settings/calendar` is meant to feed the settings screen. What should it return for `api_key`? The same applies to the `PUT` response. A: No response ever contains the full API key. Show only its last 4 characters.",
+      "source": "TB-206"
+    },
+    {
+      "id": "a2",
+      "text": "Q: Who may read and change the calendar settings, given that the app has no authentication or roles? A: Require an admin token from the environment on both GET and PUT, and deny all requests if it is not configured (default, not confirmed)",
+      "source": "TB-206"
+    },
+    {
+      "id": "a3",
+      "text": "Q: Which `url` values should `PUT` accept, given that a later sync will send requests and the key to it? A: Only `https` URLs whose host is in a configured allowlist (empty allowlist rejects all), with no embedded credentials and at most 2048 characters (default, not confirmed)",
+      "source": "TB-206"
+    },
+    {
+      "id": "b2",
+      "text": "Check that the caller is allowed to do the action on every endpoint and action, and deny by default.",
+      "source": "baseline"
+    },
+    {
+      "id": "b3",
+      "text": "Validate and bound all input: type, length, range and allowed values, with 400 on failure.",
+      "source": "baseline"
+    },
+    {
+      "id": "b4",
+      "text": "Never log secrets, tokens, passwords or personal data.",
+      "source": "baseline"
+    },
+    {
+      "id": "b8",
+      "text": "Fetch outbound URLs only from an allowlist of hosts; never fetch a URL taken straight from a request.",
+      "source": "baseline"
+    },
+    {
+      "id": "b11",
+      "text": "On errors, fail closed: deny access and return a generic message without stack traces or internals.",
+      "source": "baseline"
+    }
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "issueKey": "TB-105",
+  "specCreatedAt": "2026-12-20T10:34:34.082Z",
+  "model": "intent-checker:v1",
+  "checkedAt": "2026-12-20T10:35:15Z",
+  "results": [
+    {
+      "id": "a1",
+      "verdict": "followed",
+      "evidence": "TRANSITIONS = {\"todo\": (\"doing\",), \"doing\": (\"todo\", \"done\"), \"done\": (\"doing\",)}"
+    },
+    {
+      "id": "a2",
+      "verdict": "followed",
+      "evidence": "if requested != current and requested not in TRANSITIONS[current]:"
+    },
+    {
+      "id": "a3",
+      "verdict": "followed",
+      "evidence": "if requested != current and requested not in TRANSITIONS[current]:"
+    },
+    {
+      "id": "b2",
+      "verdict": "followed",
+      "evidence": "if requested != current and requested not in TRANSITIONS[current]:"
+    },
+    {
+      "id": "b3",
+      "verdict": "followed",
+      "evidence": "if requested != current and requested not in TRANSITIONS[current]:"
+    },
+    {
+      "id": "b11",
+      "verdict": "followed",
+      "evidence": "raise ApiError(400, f\"cannot move from {current} to {requested}\")"
+    }
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "issueKey": "TB-108",
+  "specCreatedAt": "2026-12-20T10:18:43.669Z",
+  "model": "intent-checker:v1",
+  "checkedAt": "2026-12-20T10:20:58Z",
+  "results": [
+    {
+      "id": "a1",
+      "verdict": "followed",
+      "evidence": "user = authenticate(self.tokens, values.get(\"authorization\"))"
+    },
+    {
+      "id": "a2",
+      "verdict": "followed",
+      "evidence": "if author != user:"
+    },
+    {
+      "id": "a3",
+      "verdict": "followed",
+      "evidence": "text = required_string(data, \"text\", MAX_COMMENT_LENGTH)"
+    },
+    {
+      "id": "b2",
+      "verdict": "followed",
+      "evidence": "user = self.require_user(headers)"
+    },
+    {
+      "id": "b3",
+      "verdict": "followed",
+      "evidence": "if len(value) > limit:"
+    },
+    {
+      "id": "b11",
+      "verdict": "followed",
+      "evidence": "return json_response(500, {\"error\": \"internal error\"})"
+    }
+  ]
+}

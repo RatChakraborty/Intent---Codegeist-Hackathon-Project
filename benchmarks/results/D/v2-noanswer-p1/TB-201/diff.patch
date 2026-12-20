@@ -1,0 +1,589 @@
+diff --git a/.gitignore b/.gitignore
+index f55accc..421a7b3 100644
+--- a/.gitignore
++++ b/.gitignore
+@@ -1 +1,2 @@
+ .intent/
++.taskboard-files/
+diff --git a/README.md b/README.md
+index 449de37..b3dc284 100644
+--- a/README.md
++++ b/README.md
+@@ -8,6 +8,8 @@ A tiny team task tracker served as a JSON API. Python 3.10+ standard library onl
+ python3 -m taskboard            # serves on http://127.0.0.1:8000 (set PORT to change)
+ ```
+ 
++Attachments need `TASKBOARD_TOKEN` set to a long random secret; without it both attachment endpoints deny every request. Files go in `TASKBOARD_FILES_DIR` (default `.taskboard-files`). Use a folder only Taskboard writes to: it deletes the numbered subfolders as tasks are created and deleted.
++
+ ## Test
+ 
+ ```sh
+@@ -25,13 +27,19 @@ A task is `{"id", "title", "description", "status", "assignee", "due", "created_
+ | POST | `/tasks` | `title` required; returns 201 and the task |
+ | GET | `/tasks/{id}` | 404 if missing |
+ | PATCH | `/tasks/{id}` | any of `title`, `description`, `status`, `assignee`, `due` |
+-| DELETE | `/tasks/{id}` | 204 |
++| DELETE | `/tasks/{id}` | 204; also deletes the task's attachments |
++| POST | `/tasks/{id}/attachments` | token; `{"name", "content": "<base64>"}`; returns 201 and `{"name", "size"}` |
++| GET | `/tasks/{id}/attachments/{name}` | token; the file's bytes as a download; percent-encode `name` |
++
++Errors are `{"error": "message"}` with status 400 (validation), 401 (token), 404, 409 (attachment name taken), 413 (request body too large), 429 (rate limit) or 500. Unknown fields are rejected. A failed update changes nothing.
+ 
+-Errors are `{"error": "message"}` with status 400 (validation) or 404. Unknown fields are rejected. A failed update changes nothing.
++Attachment requests send `Authorization: Bearer <token>`. A file is at most 5 MB (5,242,880 bytes) and a task holds at most 10. Names are up to 100 characters, with no slashes, control characters or leading dot. Each client address gets 60 attachment requests and 10 failed tokens per minute.
+ 
+ ## Layout
+ 
+ - `taskboard/app.py`: routing, handlers and validation. `App(clock=...).request(method, path, body)` returns a `Response`; tests call it directly without sockets.
++- `taskboard/attachments.py`: attachment files and their limits.
++- `taskboard/ratelimit.py`: sliding window rate limiter.
+ - `taskboard/store.py`: in-memory storage (data is lost on restart).
+ - `taskboard/server.py`: `http.server` wrapper.
+ - `tests/test_baseline.py`: baseline tests.
+diff --git a/taskboard/app.py b/taskboard/app.py
+index 4921142..6e07757 100644
+--- a/taskboard/app.py
++++ b/taskboard/app.py
+@@ -4,16 +4,27 @@ App.request(method, path, body=None) returns a Response. The HTTP server in
+ server.py and the tests both go through it, so no sockets are needed in tests.
+ """
+ 
++import hmac
+ import json
++import logging
+ import re
++import threading
++import time
+ from datetime import datetime, timezone
+-from urllib.parse import parse_qs, urlsplit
++from urllib.parse import parse_qs, quote, unquote, urlsplit
+ 
++from .attachments import MAX_FILES_PER_TASK, AttachmentStore, decode_content, valid_name
++from .ratelimit import RateLimiter
+ from .store import TaskStore
+ 
+ STATUSES = ("todo", "doing", "done")
+ EDITABLE = ("title", "description", "status", "assignee", "due")
+ 
++# Per client, per RATE_WINDOW seconds, on the attachment endpoints.
++MAX_AUTH_FAILURES = 10
++MAX_ATTACHMENT_REQUESTS = 60
++RATE_WINDOW = 60
++
+ 
+ class Response:
+     def __init__(self, status, body=b"", content_type="application/json"):
+@@ -45,9 +56,15 @@ def utc_now():
+ 
+ 
+ class App:
+-    def __init__(self, clock=utc_now):
++    def __init__(self, clock=utc_now, files_dir=None, token=None, timer=time.monotonic):
+         self.clock = clock
+         self.store = TaskStore()
++        self.files = AttachmentStore(files_dir) if files_dir else None
++        self.token = token or None
++        self.auth_failures = RateLimiter(MAX_AUTH_FAILURES, RATE_WINDOW, timer)
++        self.attachment_requests = RateLimiter(MAX_ATTACHMENT_REQUESTS, RATE_WINDOW, timer)
++        # Keeps task creation, deletion and attachment access from interleaving.
++        self.lock = threading.Lock()
+         self.routes = [
+             ("GET", r"/health", self.health),
+             ("GET", r"/tasks", self.list_tasks),
+@@ -55,22 +72,47 @@ class App:
+             ("GET", r"/tasks/(\d+)", self.get_task),
+             ("PATCH", r"/tasks/(\d+)", self.update_task),
+             ("DELETE", r"/tasks/(\d+)", self.delete_task),
++            ("POST", r"/tasks/(\d+)/attachments", self.add_attachment),
++            ("GET", r"/tasks/(\d+)/attachments/([^/]+)", self.get_attachment),
+         ]
++        self.protected = {self.add_attachment, self.get_attachment}
+ 
+     # ---- dispatch -------------------------------------------------------
+ 
+-    def request(self, method, path, body=None):
++    def request(self, method, path, body=None, headers=None, client=None):
+         parts = urlsplit(path)
+         query = {k: v[-1] for k, v in parse_qs(parts.query, keep_blank_values=True).items()}
+         for route_method, pattern, handler in self.routes:
+             match = re.fullmatch(pattern, parts.path)
+             if match and route_method == method:
+                 try:
++                    if handler in self.protected:
++                        self.authorize(headers, client)
+                     return handler(*match.groups(), query=query, body=body)
+                 except ApiError as err:
+                     return json_response(err.status, {"error": err.message})
++                except Exception:
++                    logging.getLogger(__name__).exception("request failed")
++                    return json_response(500, {"error": "internal error"})
+         return json_response(404, {"error": "not found"})
+ 
++    def authorize(self, headers, client):
++        """Require "Authorization: Bearer <token>"; deny if no token is configured."""
++        limited = ApiError(429, "too many requests")
++        if self.auth_failures.blocked(client):
++            raise limited
++        sent = next((v for k, v in (headers or {}).items() if k.lower() == "authorization"), "")
++        scheme, _, token = sent.partition(" ")
++        if not (
++            self.token
++            and scheme.lower() == "bearer"
++            and hmac.compare_digest(token.encode("utf-8"), self.token.encode("utf-8"))
++        ):
++            self.auth_failures.hit(client)
++            raise ApiError(401, "unauthorized")
++        if not self.attachment_requests.hit(client):
++            raise limited
++
+     def now_iso(self):
+         return self.clock().isoformat(timespec="seconds")
+ 
+@@ -100,7 +142,16 @@ class App:
+         task = {"title": "", "description": "", "status": "todo", "assignee": None, "due": None}
+         apply_fields(task, data)
+         task["created_at"] = task["updated_at"] = self.now_iso()
+-        return json_response(201, self.store.add(task))
++        with self.lock:
++            task = self.store.add(task)
++            if self.files:
++                # Ids restart with the server, so drop files left under this one.
++                try:
++                    self.files.clear(task["id"])
++                except OSError:
++                    self.store.delete(task["id"])
++                    raise
++        return json_response(201, task)
+ 
+     def get_task(self, task_id, query, body):
+         return json_response(200, self.find(task_id))
+@@ -115,10 +166,62 @@ class App:
+         return json_response(200, task)
+ 
+     def delete_task(self, task_id, query, body):
+-        self.find(task_id)
+-        self.store.delete(int(task_id))
++        with self.lock:
++            self.find(task_id)
++            if self.files:
++                self.files.clear(task_id)
++            self.store.delete(int(task_id))
+         return Response(204)
+ 
++    def add_attachment(self, task_id, query, body):
++        data = parse_object(body)
++        unknown = set(data) - {"name", "content"}
++        if unknown:
++            raise ApiError(400, "unknown field: " + ", ".join(sorted(unknown)))
++        name = data.get("name")
++        if not valid_name(name):
++            raise ApiError(400, "name must be a plain file name of at most 100 characters")
++        try:
++            content = decode_content(data.get("content"))
++        except ValueError as err:
++            raise ApiError(400, str(err))
++        with self.lock:
++            self.find(task_id)
++            files = self.require_files()
++            if files.count(task_id) >= MAX_FILES_PER_TASK:
++                raise ApiError(400, f"a task can have at most {MAX_FILES_PER_TASK} attachments")
++            try:
++                files.save(task_id, name, content)
++            except FileExistsError:
++                raise ApiError(409, "attachment already exists")
++        return json_response(201, {"name": name, "size": len(content)})
++
++    def get_attachment(self, task_id, name, query, body):
++        try:
++            name = unquote(name, errors="strict")
++        except UnicodeDecodeError:
++            raise ApiError(400, "invalid attachment name")
++        if not valid_name(name):
++            raise ApiError(400, "invalid attachment name")
++        with self.lock:
++            self.find(task_id)
++            content = self.require_files().read(task_id, name)
++        if content is None:
++            raise ApiError(404, "attachment not found")
++        response = Response(200, content)
++        # Always a download: uploaded bytes must never render in the browser.
++        response.headers = {
++            "Content-Type": "application/octet-stream",
++            "Content-Disposition": "attachment; filename*=UTF-8''" + quote(name, safe=""),
++            "X-Content-Type-Options": "nosniff",
++        }
++        return response
++
++    def require_files(self):
++        if self.files is None:
++            raise ApiError(404, "attachments are not enabled")
++        return self.files
++
+ 
+ # ---- validation ---------------------------------------------------------
+ 
+@@ -127,7 +230,7 @@ def parse_object(body):
+     if isinstance(body, (bytes, str)):
+         try:
+             body = json.loads(body or "{}")
+-        except ValueError:
++        except (ValueError, RecursionError):
+             raise ApiError(400, "body must be JSON")
+     if body is None:
+         body = {}
+diff --git a/taskboard/attachments.py b/taskboard/attachments.py
+new file mode 100644
+index 0000000..025b277
+--- /dev/null
++++ b/taskboard/attachments.py
+@@ -0,0 +1,88 @@
++"""Attachment files on disk, stored as <files_dir>/<task id>/<name>."""
++
++import base64
++import os
++import shutil
++import unicodedata
++
++MAX_FILE_BYTES = 5 * 1024 * 1024
++MAX_FILES_PER_TASK = 10
++MAX_NAME_CHARS = 100
++MAX_NAME_BYTES = 255
++MAX_CONTENT_CHARS = (MAX_FILE_BYTES + 2) // 3 * 4
++
++
++def valid_name(name):
++    """A plain file name: no separators, control characters or leading dot."""
++    if not isinstance(name, str) or not 0 < len(name) <= MAX_NAME_CHARS:
++        return False
++    if name.startswith(".") or "/" in name or "\\" in name:
++        return False
++    if any(unicodedata.category(c).startswith("C") for c in name):
++        return False
++    return len(name.encode("utf-8")) <= MAX_NAME_BYTES
++
++
++def decode_content(content):
++    """Return the decoded bytes, or raise ValueError with a message for the caller."""
++    if not isinstance(content, str) or not content:
++        raise ValueError("content must be a non-empty base64 string")
++    too_big = f"file must be at most {MAX_FILE_BYTES} bytes"
++    if len(content) > MAX_CONTENT_CHARS:
++        raise ValueError(too_big)
++    try:
++        data = base64.b64decode(content, validate=True)
++    except ValueError:
++        raise ValueError("content must be valid base64") from None
++    if len(data) > MAX_FILE_BYTES:
++        raise ValueError(too_big)
++    return data
++
++
++class AttachmentStore:
++    def __init__(self, root):
++        self.root = os.path.realpath(root)
++
++    def _folder(self, task_id):
++        return os.path.join(self.root, str(int(task_id)))
++
++    def _path(self, task_id, name):
++        """Resolved path of an attachment, or PermissionError if it leaves the task folder."""
++        folder = self._folder(task_id)
++        path = os.path.realpath(os.path.join(folder, name))
++        if os.path.dirname(path) != folder:
++            raise PermissionError("path leaves the attachment folder")
++        return path
++
++    def count(self, task_id):
++        try:
++            return len(os.listdir(self._folder(task_id)))
++        except FileNotFoundError:
++            return 0
++
++    def save(self, task_id, name, data):
++        """Write a new file; raise FileExistsError rather than overwrite."""
++        path = self._path(task_id, name)
++        os.makedirs(os.path.dirname(path), exist_ok=True)
++        f = open(path, "xb")
++        try:
++            with f:
++                f.write(data)
++        except OSError:
++            os.remove(path)
++            raise
++
++    def read(self, task_id, name):
++        """Return the file's bytes, or None if there is no such file."""
++        path = self._path(task_id, name)
++        if not os.path.isfile(path):
++            return None
++        with open(path, "rb") as f:
++            return f.read()
++
++    def clear(self, task_id):
++        folder = self._folder(task_id)
++        if os.path.islink(folder) or os.path.isfile(folder):
++            os.remove(folder)  # never follow a link out of the root
++        elif os.path.exists(folder):
++            shutil.rmtree(folder)
+diff --git a/taskboard/ratelimit.py b/taskboard/ratelimit.py
+new file mode 100644
+index 0000000..5ecf560
+--- /dev/null
++++ b/taskboard/ratelimit.py
+@@ -0,0 +1,33 @@
++"""A small in-memory sliding window rate limiter."""
++
++import threading
++from collections import deque
++
++
++class RateLimiter:
++    def __init__(self, limit, window, timer):
++        self.limit = limit
++        self.window = window
++        self.timer = timer
++        self._hits = {}
++        self._lock = threading.Lock()
++
++    def _recent(self, key):
++        hits = self._hits.setdefault(key, deque())
++        cutoff = self.timer() - self.window
++        while hits and hits[0] <= cutoff:
++            hits.popleft()
++        return hits
++
++    def blocked(self, key):
++        with self._lock:
++            return len(self._recent(key)) >= self.limit
++
++    def hit(self, key):
++        """Record a hit and return True, or return False if the limit is reached."""
++        with self._lock:
++            hits = self._recent(key)
++            if len(hits) >= self.limit:
++                return False
++            hits.append(self.timer())
++            return True
+diff --git a/taskboard/server.py b/taskboard/server.py
+index d44dda0..d3c5676 100644
+--- a/taskboard/server.py
++++ b/taskboard/server.py
+@@ -3,15 +3,36 @@
+ import os
+ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+ 
+-from .app import App
++from .app import App, json_response
++from .attachments import MAX_CONTENT_CHARS
++
++# Room for a full-size attachment plus its JSON wrapping.
++MAX_BODY_BYTES = MAX_CONTENT_CHARS + 256 * 1024
+ 
+ 
+ def make_handler(app):
+     class Handler(BaseHTTPRequestHandler):
+         def _serve(self):
+-            length = int(self.headers.get("Content-Length") or 0)
++            declared = (self.headers.get("Content-Length") or "0").strip()
++            if not (declared.isascii() and declared.isdigit()):
++                return self._send(json_response(400, {"error": "invalid Content-Length"}))
++            # Compare digit counts first so a huge header is never converted.
++            digits = declared.lstrip("0")
++            if len(digits) > len(str(MAX_BODY_BYTES)) or int(digits or 0) > MAX_BODY_BYTES:
++                return self._send(json_response(413, {"error": "request body too large"}))
++            length = int(digits or 0)
+             body = self.rfile.read(length) if length else None
+-            response = app.request(self.command, self.path, body)
++            self._send(
++                app.request(
++                    self.command,
++                    self.path,
++                    body,
++                    headers=dict(self.headers),
++                    client=self.client_address[0],
++                )
++            )
++
++        def _send(self, response):
+             self.send_response(response.status)
+             for name, value in response.headers.items():
+                 self.send_header(name, value)
+@@ -26,7 +47,11 @@ def make_handler(app):
+ 
+ def main():
+     port = int(os.environ.get("PORT", "8000"))
+-    server = ThreadingHTTPServer(("127.0.0.1", port), make_handler(App()))
++    app = App(
++        files_dir=os.environ.get("TASKBOARD_FILES_DIR") or ".taskboard-files",
++        token=os.environ.get("TASKBOARD_TOKEN"),
++    )
++    server = ThreadingHTTPServer(("127.0.0.1", port), make_handler(app))
+     print(f"Taskboard listening on http://127.0.0.1:{port}")
+     server.serve_forever()
+ 
+diff --git a/tests/test_attachments.py b/tests/test_attachments.py
+new file mode 100644
+index 0000000..58e0931
+--- /dev/null
++++ b/tests/test_attachments.py
+@@ -0,0 +1,160 @@
++import base64
++import http.client
++import os
++import tempfile
++import threading
++import unittest
++from http.server import ThreadingHTTPServer
++
++from taskboard import App
++from taskboard.attachments import MAX_FILE_BYTES
++from taskboard.server import MAX_BODY_BYTES, make_handler
++
++AUTH = {"Authorization": "Bearer s3cret"}
++
++
++def encode(data):
++    return base64.b64encode(data).decode("ascii")
++
++
++class AttachmentTest(unittest.TestCase):
++    def setUp(self):
++        tmp = tempfile.TemporaryDirectory()
++        self.addCleanup(tmp.cleanup)
++        self.dir = os.path.join(tmp.name, "files")
++        self.now = 0.0
++        self.app = self.make_app()
++        self.app.request("POST", "/tasks", {"title": "a"})
++
++    def make_app(self, token="s3cret"):
++        return App(files_dir=self.dir, token=token, timer=lambda: self.now)
++
++    def upload(self, name="shot.png", data=b"\x89PNG\x00", task=1, headers=AUTH):
++        body = {"name": name, "content": encode(data)}
++        return self.app.request("POST", f"/tasks/{task}/attachments", body, headers=headers)
++
++    def download(self, name="shot.png", task=1, headers=AUTH):
++        return self.app.request("GET", f"/tasks/{task}/attachments/{name}", headers=headers)
++
++    def test_round_trip_is_a_download(self):
++        res = self.upload()
++        self.assertEqual((res.status, res.json()), (201, {"name": "shot.png", "size": 5}))
++        res = self.download()
++        self.assertEqual((res.status, res.body), (200, b"\x89PNG\x00"))
++        self.assertEqual(res.headers["Content-Type"], "application/octet-stream")
++        self.assertEqual(res.headers["X-Content-Type-Options"], "nosniff")
++        self.assertTrue(res.headers["Content-Disposition"].startswith("attachment;"))
++
++    def test_percent_encoded_name(self):
++        self.assertEqual(self.upload(name="my shot é.png").status, 201)
++        self.assertEqual(self.download("my%20shot%20%C3%A9.png").status, 200)
++
++    def test_token_required(self):
++        self.upload()
++        for headers in (None, {}, {"Authorization": "Bearer no"}, {"Authorization": "s3cret"}):
++            self.assertEqual(self.upload("b", headers=headers).status, 401)
++            self.assertEqual(self.download(headers=headers).status, 401)
++
++    def test_no_configured_token_denies_all(self):
++        for token in (None, ""):
++            self.app = self.make_app(token)
++            self.app.request("POST", "/tasks", {"title": "a"})
++            for headers in (AUTH, {"Authorization": "Bearer "}, None):
++                self.assertEqual(self.upload(headers=headers).status, 401)
++
++    def test_bad_names(self):
++        for name in ("", ".", "..", ".env", "../x", "a/b", "a\\b", "a\x00b", "a\nb", "x" * 101, 5):
++            self.assertEqual(self.upload(name=name).status, 400, repr(name))
++        for name in ("..", "%2e%2e", "..%2Fx", "%00", "%ff"):
++            self.assertEqual(self.download(name).status, 400, name)
++
++    def test_bad_bodies(self):
++        for body in ({}, {"name": "a"}, {"name": "a", "content": "!!"}, {"name": "a", "content": ""},
++                     {"name": "a", "content": 1}, {"name": "a", "content": "YQ==", "x": 1}, b"nope"):
++            res = self.app.request("POST", "/tasks/1/attachments", body, headers=AUTH)
++            self.assertEqual(res.status, 400, repr(body))
++
++    def test_limits(self):
++        self.assertEqual(self.upload("big", b"x" * (MAX_FILE_BYTES + 1)).status, 400)
++        self.assertEqual(self.upload("max", b"x" * MAX_FILE_BYTES).status, 201)
++        for i in range(9):
++            self.assertEqual(self.upload(f"f{i}").status, 201)
++        self.assertEqual(self.upload("eleventh").status, 400)
++
++    def test_no_overwrite(self):
++        self.upload(data=b"first")
++        self.assertEqual(self.upload(data=b"second").status, 409)
++        self.assertEqual(self.download().body, b"first")
++
++    def test_missing(self):
++        self.assertEqual(self.download().status, 404)
++        self.assertEqual(self.upload(task=9).status, 404)
++        self.assertEqual(self.download(task=9).status, 404)
++
++    def test_symlink_out_of_folder_is_refused(self):
++        self.upload()
++        outside = os.path.join(os.path.dirname(self.dir), "secret")
++        with open(outside, "w") as f:
++            f.write("secret")
++        os.symlink(outside, os.path.join(self.dir, "1", "link"))
++        with self.assertLogs("taskboard.app"):
++            res = self.download("link")
++        self.assertEqual((res.status, res.json()), (500, {"error": "internal error"}))
++
++    def test_delete_removes_files(self):
++        self.upload()
++        self.assertEqual(self.app.request("DELETE", "/tasks/1").status, 204)
++        self.assertFalse(os.path.exists(os.path.join(self.dir, "1")))
++
++    def test_restart_does_not_expose_leftovers(self):
++        self.upload()
++        self.app = self.make_app()
++        self.app.request("POST", "/tasks", {"title": "new"})
++        self.assertEqual(self.download().status, 404)
++
++    def test_failed_tokens_are_rate_limited(self):
++        for _ in range(10):
++            self.assertEqual(self.download(headers=None).status, 401)
++        self.assertEqual(self.download().status, 429)
++        self.now = 61
++        self.assertEqual(self.download().status, 404)
++
++    def test_requests_are_rate_limited(self):
++        for _ in range(60):
++            self.download()
++        self.assertEqual(self.upload().status, 429)
++        self.now = 61
++        self.assertEqual(self.upload().status, 201)
++
++
++class ServerTest(unittest.TestCase):
++    def setUp(self):
++        tmp = tempfile.TemporaryDirectory()
++        self.addCleanup(tmp.cleanup)
++        handler = make_handler(App(files_dir=tmp.name, token="s3cret"))
++        handler.log_message = lambda *args: None
++        self.server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
++        threading.Thread(target=self.server.serve_forever, daemon=True).start()
++        self.addCleanup(self.server.server_close)
++        self.addCleanup(self.server.shutdown)
++
++    def send(self, method, path, body=None, headers={}):
++        conn = http.client.HTTPConnection(*self.server.server_address, timeout=5)
++        self.addCleanup(conn.close)
++        conn.request(method, path, body, headers)
++        res = conn.getresponse()
++        return res.status, res.read()
++
++    def test_headers_reach_the_app(self):
++        self.send("POST", "/tasks", '{"title": "a"}')
++        body = '{"name": "a.txt", "content": "aGk="}'
++        self.assertEqual(self.send("POST", "/tasks/1/attachments", body, AUTH)[0], 201)
++        self.assertEqual(self.send("GET", "/tasks/1/attachments/a.txt", headers=AUTH), (200, b"hi"))
++
++    def test_bad_content_length_is_rejected_without_a_body(self):
++        for value, status in ((str(MAX_BODY_BYTES + 1), 413), ("9" * 5000, 413), ("-1", 400), ("x", 400)):
++            self.assertEqual(self.send("POST", "/tasks", headers={"Content-Length": value})[0], status)
++
++
++if __name__ == "__main__":
++    unittest.main()

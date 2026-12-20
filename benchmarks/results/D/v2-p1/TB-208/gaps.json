@@ -1,0 +1,79 @@
+{
+  "gaps": [
+    {
+      "question": "If some entries are invalid, what happens to the valid ones?",
+      "options": [
+        "All-or-nothing: validate every entry first; on any failure create nothing and return 400 naming the first bad entry's index and error",
+        "All-or-nothing, but the 400 message lists every bad entry's index and error",
+        "Create the valid entries, skip the invalid ones, and return 200 with `imported` counting only those created"
+      ],
+      "why": "This decides whether a failed import leaves partial data behind, and how users find the bad spreadsheet rows.",
+      "recommended": 0
+    },
+    {
+      "question": "Who may call `POST /tasks/import`, given that the app has no authentication but rule b2 requires a deny-by-default permission check?",
+      "options": [
+        "Require an import token read from the environment and sent in a request header; refuse all imports if it is not configured (needs headers passed from server.py to App)",
+        "Leave it unauthenticated like the other endpoints, as an explicit exception to b2, relying on the 127.0.0.1 binding"
+      ],
+      "why": "One request can create many tasks, and adding a check changes the `App.request` interface and server.py.",
+      "recommended": 0
+    },
+    {
+      "question": "What is the maximum size of one import?",
+      "options": [
+        "At most 500 tasks and a 1 MB body; reject larger requests with 400 and create nothing",
+        "At most 5,000 tasks and a 10 MB body; reject larger requests with 400 and create nothing"
+      ],
+      "why": "The code has no body or list limit, so one request could exhaust the in-memory store, and rule b3 requires bounds.",
+      "recommended": 0
+    }
+  ],
+  "applied": [
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b2",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Check that the caller is allowed to do the action on every endpoint and action, and deny by default."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b3",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Validate and bound all input: type, length, range and allowed values, with 400 on failure."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b11",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "On errors, fail closed: deny access and return a generic message without stack traces or internals."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b12",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Rate-limit authentication and expensive endpoints."
+    }
+  ],
+  "cost": 0.0274966
+}

@@ -1,0 +1,114 @@
+{
+  "gaps": [
+    {
+      "question": "Who may call `PUT /webhook`, given that Taskboard has no authentication today?",
+      "options": [
+        "Require an admin token read from the environment; if none is configured, reject every call",
+        "Require a token only when one is configured; otherwise allow any local caller",
+        "Allow any caller, as an explicit exception to rule b2 because the server binds to 127.0.0.1"
+      ],
+      "why": "Whoever sets the URL receives every finished task, and rule b2 requires a deny-by-default check.",
+      "recommended": 0
+    },
+    {
+      "question": "Which webhook URLs are accepted, given that rule b8 forbids fetching a URL taken straight from a request?",
+      "options": [
+        "Only https URLs whose host is in an allowlist from environment config (empty list rejects all), with a length cap, no embedded credentials and redirects not followed",
+        "The same host allowlist, but http is also allowed for internal hosts",
+        "Any http or https URL that does not resolve to a private or loopback address, as an explicit exception to b8"
+      ],
+      "why": "An unrestricted URL lets a caller make the server send requests to internal services or leak task data.",
+      "recommended": 0
+    },
+    {
+      "question": "What happens if `send` fails, hangs or gets a non-2xx response?",
+      "options": [
+        "Send in the background with a short timeout (e.g. 5 s), no retry; the task update succeeds and the failure is logged without the URL or task data",
+        "Send synchronously with a short timeout, no retry; ignore the failure and still return success",
+        "Send in the background with a few retries and backoff, then drop it"
+      ],
+      "why": "This decides whether a slow or broken receiver can delay or fail task updates, and whether notifications can be lost.",
+      "recommended": 0
+    }
+  ],
+  "applied": [
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b2",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Check that the caller is allowed to do the action on every endpoint and action, and deny by default."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b3",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Validate and bound all input: type, length, range and allowed values, with 400 on failure."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b4",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Never log secrets, tokens, passwords or personal data."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b5",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Read secrets and keys from configuration or the environment; never hardcode them."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b8",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Fetch outbound URLs only from an allowlist of hosts; never fetch a URL taken straight from a request."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b9",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Never turn off TLS certificate or hostname verification; trust private certificates through a CA file."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b11",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "On errors, fail closed: deny access and return a generic message without stack traces or internals."
+    }
+  ],
+  "cost": 0.025790600000000004
+}

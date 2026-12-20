@@ -1,0 +1,21 @@
+[
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "Who may download the workload report, given that Taskboard has no authentication or roles yet but rule b2 requires deny by default?"
+  },
+  {
+    "answer": "Tasks with no assignee are left out of the report.",
+    "decisions": [
+      "TB-203.1"
+    ],
+    "question": "How should tasks with no assignee appear in the report?"
+  },
+  {
+    "answer": "A cell that starts with `=`, `+`, `-` or `@` gets a leading apostrophe, so Excel does not run it as a formula.",
+    "decisions": [
+      "TB-203.2"
+    ],
+    "question": "How should an assignee name that Excel would read as a formula (starting with `=`, `+`, `-`, `@`, tab or carriage return) be written?"
+  }
+]

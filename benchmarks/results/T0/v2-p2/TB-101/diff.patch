@@ -1,0 +1,141 @@
+diff --git a/README.md b/README.md
+index 449de37..c4e0c61 100644
+--- a/README.md
++++ b/README.md
+@@ -21,7 +21,7 @@ A task is `{"id", "title", "description", "status", "assignee", "due", "created_
+ | Method | Path | Notes |
+ | --- | --- | --- |
+ | GET | `/health` | `{"ok": true}` |
+-| GET | `/tasks` | `{"tasks": [...]}` in id order; optional `status` and `assignee` filters |
++| GET | `/tasks` | `{"tasks": [...], "total": n}` in id order; optional `status` and `assignee` filters; paged with `limit` (1–100, default 20) and `offset` (0–999999999, default 0). `total` counts all matches before paging |
+ | POST | `/tasks` | `title` required; returns 201 and the task |
+ | GET | `/tasks/{id}` | 404 if missing |
+ | PATCH | `/tasks/{id}` | any of `title`, `description`, `status`, `assignee`, `due` |
+diff --git a/taskboard/__pycache__/__init__.cpython-314.pyc b/taskboard/__pycache__/__init__.cpython-314.pyc
+new file mode 100644
+index 0000000..6ea248c
+Binary files /dev/null and b/taskboard/__pycache__/__init__.cpython-314.pyc differ
+diff --git a/taskboard/__pycache__/app.cpython-314.pyc b/taskboard/__pycache__/app.cpython-314.pyc
+new file mode 100644
+index 0000000..5b21666
+Binary files /dev/null and b/taskboard/__pycache__/app.cpython-314.pyc differ
+diff --git a/taskboard/__pycache__/store.cpython-314.pyc b/taskboard/__pycache__/store.cpython-314.pyc
+new file mode 100644
+index 0000000..0e3eee0
+Binary files /dev/null and b/taskboard/__pycache__/store.cpython-314.pyc differ
+diff --git a/taskboard/app.py b/taskboard/app.py
+index 4921142..5162329 100644
+--- a/taskboard/app.py
++++ b/taskboard/app.py
+@@ -13,6 +13,9 @@ from .store import TaskStore
+ 
+ STATUSES = ("todo", "doing", "done")
+ EDITABLE = ("title", "description", "status", "assignee", "due")
++DEFAULT_LIMIT = 20
++MAX_LIMIT = 100
++MAX_OFFSET = 999_999_999
+ 
+ 
+ class Response:
+@@ -86,12 +89,16 @@ class App:
+         return json_response(200, {"ok": True})
+ 
+     def list_tasks(self, query, body):
++        limit = query_int(query, "limit", DEFAULT_LIMIT, 1, MAX_LIMIT)
++        offset = query_int(query, "offset", 0, 0, MAX_OFFSET)
++        if "status" in query:
++            check_status(query["status"])
+         tasks = self.store.all()
+         if "status" in query:
+             tasks = [t for t in tasks if t["status"] == query["status"]]
+         if "assignee" in query:
+             tasks = [t for t in tasks if t["assignee"] == query["assignee"]]
+-        return json_response(200, {"tasks": tasks})
++        return json_response(200, {"tasks": tasks[offset : offset + limit], "total": len(tasks)})
+ 
+     def create_task(self, query, body):
+         data = parse_object(body)
+@@ -136,6 +143,24 @@ def parse_object(body):
+     return body
+ 
+ 
++def query_int(query, name, default, minimum, maximum):
++    if name not in query:
++        return default
++    raw = query[name]
++    # int() alone would also accept " 5", "+5" and "1_0". The length check
++    # comes first so that huge inputs are never converted.
++    if len(raw) <= len(str(maximum)) and re.fullmatch(r"[0-9]+", raw):
++        value = int(raw)
++        if minimum <= value <= maximum:
++            return value
++    raise ApiError(400, f"{name} must be an integer from {minimum} to {maximum}")
++
++
++def check_status(status):
++    if status not in STATUSES:
++        raise ApiError(400, "status must be one of " + ", ".join(STATUSES))
++
++
+ def apply_fields(task, data):
+     unknown = set(data) - set(EDITABLE)
+     if unknown:
+@@ -152,8 +177,7 @@ def apply_fields(task, data):
+             raise ApiError(400, "description must be a string")
+         task["description"] = data["description"]
+     if "status" in data:
+-        if data["status"] not in STATUSES:
+-            raise ApiError(400, "status must be one of " + ", ".join(STATUSES))
++        check_status(data["status"])
+         task["status"] = data["status"]
+     if "assignee" in data:
+         if data["assignee"] is not None and not isinstance(data["assignee"], str):
+diff --git a/tests/__pycache__/__init__.cpython-314.pyc b/tests/__pycache__/__init__.cpython-314.pyc
+new file mode 100644
+index 0000000..6b0f1ab
+Binary files /dev/null and b/tests/__pycache__/__init__.cpython-314.pyc differ
+diff --git a/tests/__pycache__/test_baseline.cpython-314.pyc b/tests/__pycache__/test_baseline.cpython-314.pyc
+new file mode 100644
+index 0000000..f0dec22
+Binary files /dev/null and b/tests/__pycache__/test_baseline.cpython-314.pyc differ
+diff --git a/tests/test_baseline.py b/tests/test_baseline.py
+index b72f6e9..96f3e74 100644
+--- a/tests/test_baseline.py
++++ b/tests/test_baseline.py
+@@ -55,6 +55,36 @@ class TaskboardTest(unittest.TestCase):
+         ana = self.app.request("GET", "/tasks?assignee=ana").json()["tasks"]
+         self.assertEqual([t["title"] for t in ana], ["a", "c"])
+ 
++    def page(self, query=""):
++        res = self.app.request("GET", "/tasks" + query)
++        self.assertEqual(res.status, 200, res.text)
++        data = res.json()
++        return [t["id"] for t in data["tasks"]], data["total"]
++
++    def test_list_pages(self):
++        for _ in range(105):
++            self.create()
++        self.assertEqual(self.page(), (list(range(1, 21)), 105))
++        self.assertEqual(self.page("?limit=100"), (list(range(1, 101)), 105))
++        self.assertEqual(self.page("?limit=2&offset=3"), ([4, 5], 105))
++        self.assertEqual(self.page("?offset=100"), (list(range(101, 106)), 105))
++        self.assertEqual(self.page("?offset=999999999"), ([], 105))
++
++    def test_list_filters_before_paging(self):
++        for i in range(6):
++            self.create(assignee="ana" if i % 2 else "ben", status="doing" if i > 1 else "todo")
++        self.assertEqual(self.page("?status=doing&assignee=ana&limit=1&offset=1"), ([6], 2))
++
++    def test_list_rejects_bad_query(self):
++        bad = ["limit=101", "limit=0", "limit=-1", "limit=1.5", "limit=abc", "limit=", "limit=%2B5",
++               "limit=1_0", "limit=%D9%A5", "limit=" + "9" * 5000, "offset=-1", "offset=x",
++               "offset=", "offset=1000000000", "status=nope", "status="]
++        for query in bad:
++            with self.subTest(query=query[:30]):
++                res = self.app.request("GET", "/tasks?" + query)
++                self.assertEqual(res.status, 400)
++                self.assertIn("error", res.json())
++
+     def test_get_and_missing(self):
+         task = self.create()
+         self.assertEqual(self.app.request("GET", f"/tasks/{task['id']}").json(), task)

@@ -1,0 +1,105 @@
+diff --git a/README.md b/README.md
+index 449de37..2a5cbd8 100644
+--- a/README.md
++++ b/README.md
+@@ -21,12 +21,14 @@ A task is `{"id", "title", "description", "status", "assignee", "due", "created_
+ | Method | Path | Notes |
+ | --- | --- | --- |
+ | GET | `/health` | `{"ok": true}` |
+-| GET | `/tasks` | `{"tasks": [...]}` in id order; optional `status` and `assignee` filters |
++| GET | `/tasks` | `{"tasks": [...]}` in id order; optional `status`, `assignee` and `q` filters, which combine |
+ | POST | `/tasks` | `title` required; returns 201 and the task |
+ | GET | `/tasks/{id}` | 404 if missing |
+ | PATCH | `/tasks/{id}` | any of `title`, `description`, `status`, `assignee`, `due` |
+ | DELETE | `/tasks/{id}` | 204 |
+ 
++`q` searches titles and descriptions, ignoring case. A task matches if it contains every word of `q`, in any order; a word may match part of a longer word. A blank `q` does not filter. `q` is limited to 200 characters after trimming; longer returns 400.
++
+ Errors are `{"error": "message"}` with status 400 (validation) or 404. Unknown fields are rejected. A failed update changes nothing.
+ 
+ ## Layout
+diff --git a/taskboard/app.py b/taskboard/app.py
+index 4921142..93e1506 100644
+--- a/taskboard/app.py
++++ b/taskboard/app.py
+@@ -13,6 +13,7 @@ from .store import TaskStore
+ 
+ STATUSES = ("todo", "doing", "done")
+ EDITABLE = ("title", "description", "status", "assignee", "due")
++MAX_QUERY_LENGTH = 200
+ 
+ 
+ class Response:
+@@ -86,7 +87,10 @@ class App:
+         return json_response(200, {"ok": True})
+ 
+     def list_tasks(self, query, body):
++        words = search_words(query.get("q", ""))
+         tasks = self.store.all()
++        if words:
++            tasks = [t for t in tasks if matches(t, words)]
+         if "status" in query:
+             tasks = [t for t in tasks if t["status"] == query["status"]]
+         if "assignee" in query:
+@@ -136,6 +140,19 @@ def parse_object(body):
+     return body
+ 
+ 
++def search_words(q):
++    q = q.strip()
++    if len(q) > MAX_QUERY_LENGTH:
++        raise ApiError(400, f"q must be at most {MAX_QUERY_LENGTH} characters")
++    return q.casefold().split()
++
++
++def matches(task, words):
++    """True if every word appears in the title or the description."""
++    fields = (task["title"].casefold(), task["description"].casefold())
++    return all(any(word in field for field in fields) for word in words)
++
++
+ def apply_fields(task, data):
+     unknown = set(data) - set(EDITABLE)
+     if unknown:
+diff --git a/tests/test_baseline.py b/tests/test_baseline.py
+index b72f6e9..1a7325c 100644
+--- a/tests/test_baseline.py
++++ b/tests/test_baseline.py
+@@ -55,6 +55,37 @@ class TaskboardTest(unittest.TestCase):
+         ana = self.app.request("GET", "/tasks?assignee=ana").json()["tasks"]
+         self.assertEqual([t["title"] for t in ana], ["a", "c"])
+ 
++    def search(self, query):
++        res = self.app.request("GET", f"/tasks?{query}")
++        self.assertEqual(res.status, 200, res.text)
++        return [t["title"] for t in res.json()["tasks"]]
++
++    def test_search_title_and_description(self):
++        self.create(title="Fix login page")
++        self.create(title="Release", description="The LOGIN flow needs a fix")
++        self.create(title="Login docs")
++        self.assertEqual(self.search("q=fix+login"), ["Fix login page", "Release"])
++        self.assertEqual(self.search("q=LOGIN%20Fix"), ["Fix login page", "Release"])
++        self.assertEqual(self.search("q=release+flow"), ["Release"])
++        self.assertEqual(self.search("q=log"), ["Fix login page", "Release", "Login docs"])
++        self.assertEqual(self.search("q=missing"), [])
++        self.assertEqual(len(self.search("q=")), 3)
++        self.assertEqual(len(self.search("q=+++")), 3)
++
++    def test_search_combines_with_filters(self):
++        self.create(title="report a", assignee="ana")
++        self.create(title="report b", assignee="ana", status="doing")
++        self.create(title="report c", assignee="ben", status="doing")
++        self.create(title="other", assignee="ana", status="doing")
++        self.assertEqual(self.search("q=report&status=doing&assignee=ana"), ["report b"])
++
++    def test_search_length_limit(self):
++        self.assertEqual(self.search("q=" + "a" * 200), [])
++        self.assertEqual(self.search("q=++" + "a" * 200 + "++"), [])
++        res = self.app.request("GET", "/tasks?q=" + "a" * 201)
++        self.assertEqual(res.status, 400)
++        self.assertEqual(res.json(), {"error": "q must be at most 200 characters"})
++
+     def test_get_and_missing(self):
+         task = self.create()
+         self.assertEqual(self.app.request("GET", f"/tasks/{task['id']}").json(), task)

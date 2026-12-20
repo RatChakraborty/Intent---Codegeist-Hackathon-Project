@@ -1,0 +1,79 @@
+{
+  "gaps": [
+    {
+      "question": "Who may download the workload report, given that Taskboard has no authentication or roles yet but rule b2 requires deny by default?",
+      "options": [
+        "Require a manager token read from the environment, sent in a request header; deny if it is missing, wrong or not configured (needs `App.request` and `server.py` to pass headers)",
+        "Leave it unauthenticated like the other endpoints, relying on the 127.0.0.1 binding, and record this as an explicit exception to b2"
+      ],
+      "why": "The report shows each person's workload, the ticket names managers as its audience, and the code currently has no way to identify them.",
+      "recommended": 0
+    },
+    {
+      "question": "How should tasks with no assignee appear in the report?",
+      "options": [
+        "One row labelled `(unassigned)`, listed last",
+        "One row with an empty assignee cell, listed last",
+        "Leave them out of the report"
+      ],
+      "why": "`assignee` can be null, and leaving those tasks out would hide open work from managers.",
+      "recommended": 0
+    },
+    {
+      "question": "How should an assignee name that Excel would read as a formula (starting with `=`, `+`, `-`, `@`, tab or carriage return) be written?",
+      "options": [
+        "Prefix it with a single quote in the CSV and leave the stored value unchanged",
+        "Also reject such assignees with 400 on POST and PATCH, and still prefix existing ones in the CSV"
+      ],
+      "why": "Assignee is free-form request input, so opening the file in Excel could run an injected formula, and the fix either alters the exported name or changes what the task API accepts.",
+      "recommended": 0
+    }
+  ],
+  "applied": [
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b2",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Check that the caller is allowed to do the action on every endpoint and action, and deny by default."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b3",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Validate and bound all input: type, length, range and allowed values, with 400 on failure."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b6",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Encode output for its context (HTML, URL, shell, CSV) before sending or rendering it."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b11",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "On errors, fail closed: deny access and return a generic message without stack traces or internals."
+    }
+  ],
+  "cost": 0.026306600000000003
+}

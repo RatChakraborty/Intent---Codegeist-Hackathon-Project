@@ -1,0 +1,53 @@
+{
+  "issueKey": "TB-201",
+  "specCreatedAt": "2026-12-20T10:55:12.137Z",
+  "model": "intent-checker:v1",
+  "checkedAt": "2026-12-20T11:00:18Z",
+  "results": [
+    {
+      "id": "a1",
+      "verdict": "followed",
+      "evidence": "given = next((v for k, v in headers.items() if k.lower() == \"authorization\"), \"\")"
+    },
+    {
+      "id": "a2",
+      "verdict": "followed",
+      "evidence": "return resolve_inside(self.files_dir, self.store.storage_key(int(task_id)))"
+    },
+    {
+      "id": "a3",
+      "verdict": "followed",
+      "evidence": "shutil.rmtree(folder)"
+    },
+    {
+      "id": "b2",
+      "verdict": "followed",
+      "evidence": "given = next((v for k, v in headers.items() if k.lower() == \"authorization\"), \"\")"
+    },
+    {
+      "id": "b3",
+      "verdict": "followed",
+      "evidence": "or not 0 < len(name) <= MAX_NAME_CHARS"
+    },
+    {
+      "id": "b6",
+      "verdict": "followed",
+      "evidence": "response.headers[\"Content-Disposition\"] = \"attachment; filename*=UTF-8''\" + quote(name, safe=\"\")"
+    },
+    {
+      "id": "b7",
+      "verdict": "followed",
+      "evidence": "def resolve_inside(root, name):"
+    },
+    {
+      "id": "b11",
+      "verdict": "followed",
+      "evidence": "logging.getLogger(__name__).exception(\"request failed\")"
+    },
+    {
+      "id": "b12",
+      "verdict": "followed",
+      "evidence": "for other in [k for k, hits in self._hits.items() if hits[-1] <= cutoff]:"
+    }
+  ]
+}

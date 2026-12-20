@@ -1,0 +1,23 @@
+[
+  {
+    "answer": "The pattern must match the whole title, so `deploy` without a `*` finds only tasks titled exactly that.",
+    "decisions": [
+      "TB-204.1"
+    ],
+    "question": "Must the pattern match the whole title, or can it match any part of it, especially when it contains no `*`?"
+  },
+  {
+    "answer": "A search must not be able to hang the server, and a pattern with more than 5 `*` is rejected with 400.",
+    "decisions": [
+      "TB-204.2"
+    ],
+    "question": "What limits apply to the `match` value?"
+  },
+  {
+    "answer": "`*` is the only special character, so every other character is literal.",
+    "decisions": [
+      "TB-204.2"
+    ],
+    "question": "How should characters other than `*` be treated, and can users search for a literal asterisk?"
+  }
+]

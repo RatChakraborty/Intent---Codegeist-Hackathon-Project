@@ -1,0 +1,17 @@
+[
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "Who may upload and download attachments, given that Taskboard has no authentication but rule b2 requires a permission check that denies by default?"
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "Task ids restart at 1 after a server restart while files stay on disk, so how should a new task be kept from exposing an old task's attachments?"
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "What happens to a task's attachments when the task is deleted through DELETE /tasks/{id}?"
+  }
+]

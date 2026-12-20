@@ -1,0 +1,38 @@
+{
+  "issueKey": "TB-110",
+  "specCreatedAt": "2026-12-20T10:11:30.704Z",
+  "model": "intent-checker:v1",
+  "checkedAt": "2026-12-20T10:12:58Z",
+  "results": [
+    {
+      "id": "a1",
+      "verdict": "followed",
+      "evidence": "if count >= WIP_LIMIT:"
+    },
+    {
+      "id": "a2",
+      "verdict": "followed",
+      "evidence": "raise ApiError(409, \"a task needs an assignee to move into doing\")"
+    },
+    {
+      "id": "a3",
+      "verdict": "followed",
+      "evidence": "return (assignee or \"\").strip().casefold()"
+    },
+    {
+      "id": "b2",
+      "verdict": "followed",
+      "evidence": "length = int(self.headers.get(\"Content-Length\") or 0)"
+    },
+    {
+      "id": "b3",
+      "verdict": "followed",
+      "evidence": "if isinstance(data.get(name), str) and len(data[name]) > limit:"
+    },
+    {
+      "id": "b11",
+      "verdict": "followed",
+      "evidence": "logging.exception(\"unhandled error\")"
+    }
+  ]
+}

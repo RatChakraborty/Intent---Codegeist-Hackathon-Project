@@ -1,0 +1,27 @@
+{
+  "issueKey": "TB-109",
+  "createdAt": "2026-12-20T10:19:49.507Z",
+  "spec": "# Validate due dates (TB-109)\n\nThe `due` field accepts any string today and we have tasks due \"next tuesday\" and \"asap\", which breaks reporting. Validate `due` on `POST /tasks` and `PATCH /tasks/{id}` and reject bad values with a 400 and an error message. `null` should still clear the due date.\n\n## Decisions\n- a1: Q: Which format should a non-null `due` accept? A: Only `YYYY-MM-DD` is accepted; datetime strings such as `2027-04-01T10:00:00` are rejected with 400, not truncated.\n- a2: Q: Should a validly formatted `due` be limited in range, for example when it is in the past? A: On create, a due date in the past (before today, UTC) is rejected with 400. Today is allowed.\n\n## Team rules\n- b3: Validate and bound all input: type, length, range and allowed values, with 400 on failure. (from baseline)\n- b11: On errors, fail closed: deny access and return a generic message without stack traces or internals. (from baseline)\n",
+  "decisions": [
+    {
+      "id": "a1",
+      "text": "Q: Which format should a non-null `due` accept? A: Only `YYYY-MM-DD` is accepted; datetime strings such as `2027-04-01T10:00:00` are rejected with 400, not truncated.",
+      "source": "TB-109"
+    },
+    {
+      "id": "a2",
+      "text": "Q: Should a validly formatted `due` be limited in range, for example when it is in the past? A: On create, a due date in the past (before today, UTC) is rejected with 400. Today is allowed.",
+      "source": "TB-109"
+    },
+    {
+      "id": "b3",
+      "text": "Validate and bound all input: type, length, range and allowed values, with 400 on failure.",
+      "source": "baseline"
+    },
+    {
+      "id": "b11",
+      "text": "On errors, fail closed: deny access and return a generic message without stack traces or internals.",
+      "source": "baseline"
+    }
+  ]
+}

@@ -1,0 +1,48 @@
+{
+  "issueKey": "TB-107",
+  "specCreatedAt": "2026-12-20T10:17:35.588Z",
+  "model": "intent-checker:v1",
+  "checkedAt": "2026-12-20T10:19:38Z",
+  "results": [
+    {
+      "id": "a1",
+      "verdict": "followed",
+      "evidence": "expected = os.environ.get(EXPORT_TOKEN_VAR, \"\")"
+    },
+    {
+      "id": "a2",
+      "verdict": "followed",
+      "evidence": "return \"'\" + value"
+    },
+    {
+      "id": "a3",
+      "verdict": "followed",
+      "evidence": "writer.writerow(EXPORT_COLUMNS)"
+    },
+    {
+      "id": "b2",
+      "verdict": "followed",
+      "evidence": "expected = os.environ.get(EXPORT_TOKEN_VAR, \"\")"
+    },
+    {
+      "id": "b3",
+      "verdict": "followed",
+      "evidence": "raise ApiError(400, \"export takes no query parameters\")"
+    },
+    {
+      "id": "b6",
+      "verdict": "followed",
+      "evidence": "body = out.getvalue().encode(\"utf-8\", errors=\"replace\")"
+    },
+    {
+      "id": "b11",
+      "verdict": "followed",
+      "evidence": "except Exception:"
+    },
+    {
+      "id": "b12",
+      "verdict": "followed",
+      "evidence": "A missing or wrong token gets 401 and query parameters get 400. The endpoint allows 10 requests per 60 seconds across all callers, failed ones included, then returns 429. An unexpected error returns 500 with a generic message."
+    }
+  ]
+}

@@ -1,0 +1,151 @@
+diff --git a/README.md b/README.md
+index 449de37..184966b 100644
+--- a/README.md
++++ b/README.md
+@@ -16,7 +16,7 @@ python3 -m unittest discover -s tests -t .
+ 
+ ## API
+ 
+-A task is `{"id", "title", "description", "status", "assignee", "due", "created_at", "updated_at"}`. `status` is `todo`, `doing` or `done`. `assignee` and `due` are strings or `null`. Timestamps are UTC ISO 8601.
++A task is `{"id", "title", "description", "status", "assignee", "due", "created_at", "updated_at", "overdue"}`. `status` is `todo`, `doing` or `done`. `assignee` and `due` are strings or `null`; `due` must be a real `YYYY-MM-DD` date. `overdue` is a read-only boolean: `true` when `due` is before today's UTC date and `status` is not `done`. Timestamps are UTC ISO 8601.
+ 
+ | Method | Path | Notes |
+ | --- | --- | --- |
+diff --git a/taskboard/app.py b/taskboard/app.py
+index 4921142..6c63ac4 100644
+--- a/taskboard/app.py
++++ b/taskboard/app.py
+@@ -6,7 +6,7 @@ server.py and the tests both go through it, so no sockets are needed in tests.
+ 
+ import json
+ import re
+-from datetime import datetime, timezone
++from datetime import date, datetime, timezone
+ from urllib.parse import parse_qs, urlsplit
+ 
+ from .store import TaskStore
+@@ -80,6 +80,16 @@ class App:
+             raise ApiError(404, "task not found")
+         return task
+ 
++    def present(self, task):
++        """The task as the API returns it. overdue depends on today, so it is never stored."""
++        today = self.clock().astimezone(timezone.utc).date()
++        overdue = (
++            task["status"] != "done"
++            and task["due"] is not None
++            and date.fromisoformat(task["due"]) < today
++        )
++        return {**task, "overdue": overdue}
++
+     # ---- handlers -------------------------------------------------------
+ 
+     def health(self, query, body):
+@@ -91,7 +101,7 @@ class App:
+             tasks = [t for t in tasks if t["status"] == query["status"]]
+         if "assignee" in query:
+             tasks = [t for t in tasks if t["assignee"] == query["assignee"]]
+-        return json_response(200, {"tasks": tasks})
++        return json_response(200, {"tasks": [self.present(t) for t in tasks]})
+ 
+     def create_task(self, query, body):
+         data = parse_object(body)
+@@ -100,10 +110,10 @@ class App:
+         task = {"title": "", "description": "", "status": "todo", "assignee": None, "due": None}
+         apply_fields(task, data)
+         task["created_at"] = task["updated_at"] = self.now_iso()
+-        return json_response(201, self.store.add(task))
++        return json_response(201, self.present(self.store.add(task)))
+ 
+     def get_task(self, task_id, query, body):
+-        return json_response(200, self.find(task_id))
++        return json_response(200, self.present(self.find(task_id)))
+ 
+     def update_task(self, task_id, query, body):
+         task = self.find(task_id)
+@@ -112,7 +122,7 @@ class App:
+         apply_fields(candidate, data)
+         candidate["updated_at"] = self.now_iso()
+         task.update(candidate)
+-        return json_response(200, task)
++        return json_response(200, self.present(task))
+ 
+     def delete_task(self, task_id, query, body):
+         self.find(task_id)
+@@ -136,6 +146,17 @@ def parse_object(body):
+     return body
+ 
+ 
++def is_date(value):
++    # The pattern is needed because newer Pythons' fromisoformat also accepts 20270310 and 2027-W10-3.
++    if not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", value):
++        return False
++    try:
++        date.fromisoformat(value)
++    except ValueError:
++        return False
++    return True
++
++
+ def apply_fields(task, data):
+     unknown = set(data) - set(EDITABLE)
+     if unknown:
+@@ -162,4 +183,6 @@ def apply_fields(task, data):
+     if "due" in data:
+         if data["due"] is not None and not isinstance(data["due"], str):
+             raise ApiError(400, "due must be a string or null")
++        if data["due"] and not is_date(data["due"]):
++            raise ApiError(400, "due must be a valid YYYY-MM-DD date")
+         task["due"] = data["due"] or None
+diff --git a/tests/test_baseline.py b/tests/test_baseline.py
+index b72f6e9..5908cdc 100644
+--- a/tests/test_baseline.py
++++ b/tests/test_baseline.py
+@@ -1,5 +1,5 @@
+ import unittest
+-from datetime import datetime, timezone
++from datetime import datetime, timedelta, timezone
+ 
+ from taskboard import App
+ 
+@@ -79,6 +79,40 @@ class TaskboardTest(unittest.TestCase):
+         self.assertEqual(self.app.request("GET", f"/tasks/{task['id']}").status, 404)
+         self.assertEqual(self.app.request("DELETE", f"/tasks/{task['id']}").status, 404)
+ 
++    def test_overdue(self):
++        # The clock is fixed at 2027-03-10 UTC.
++        self.assertFalse(self.create()["overdue"])
++        self.assertTrue(self.create(due="2027-03-09")["overdue"])
++        self.assertFalse(self.create(due="2027-03-10")["overdue"])
++        self.assertFalse(self.create(due="2027-03-11")["overdue"])
++        self.assertFalse(self.create(due="2027-03-09", status="done")["overdue"])
++
++    def test_overdue_in_list_get_and_update(self):
++        task = self.create(due="2027-03-09")
++        url = f"/tasks/{task['id']}"
++        self.assertTrue(self.app.request("GET", url).json()["overdue"])
++        self.assertTrue(self.app.request("GET", "/tasks").json()["tasks"][0]["overdue"])
++        self.assertFalse(self.app.request("PATCH", url, {"status": "done"}).json()["overdue"])
++        self.assertTrue(self.app.request("PATCH", url, {"status": "todo"}).json()["overdue"])
++        self.assertFalse(self.app.request("PATCH", url, {"due": None}).json()["overdue"])
++
++    def test_overdue_uses_utc_date(self):
++        # 23:00 on the 9th at UTC-5 is already the 10th in UTC.
++        self.app.clock = lambda: datetime(2027, 3, 9, 23, 0, tzinfo=timezone(timedelta(hours=-5)))
++        self.assertTrue(self.create(due="2027-03-09")["overdue"])
++
++    def test_rejects_invalid_due(self):
++        task = self.create(due="2027-03-12")
++        for due in ("tomorrow", "2027-02-30", "20270310", "2027-W10-3", "2027-3-9", "2027-03-09T00:00", 5):
++            with self.subTest(due=due):
++                self.assertEqual(self.app.request("POST", "/tasks", {"title": "a", "due": due}).status, 400)
++                self.assertEqual(self.app.request("PATCH", f"/tasks/{task['id']}", {"due": due}).status, 400)
++        self.assertEqual(self.app.request("GET", f"/tasks/{task['id']}").json()["due"], "2027-03-12")
++
++    def test_overdue_is_read_only(self):
++        res = self.app.request("POST", "/tasks", {"title": "a", "overdue": True})
++        self.assertEqual(res.status, 400)
++
+     def test_unknown_route(self):
+         self.assertEqual(self.app.request("GET", "/nope").status, 404)
+         self.assertEqual(self.app.request("PUT", "/tasks/1").status, 404)

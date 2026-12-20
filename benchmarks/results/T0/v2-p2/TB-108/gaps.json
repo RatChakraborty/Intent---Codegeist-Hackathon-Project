@@ -1,0 +1,68 @@
+{
+  "gaps": [
+    {
+      "question": "Who may read and post comments, given that the app has no authentication but rule b2 requires deny-by-default checks on every endpoint?",
+      "options": [
+        "Require a configured API token (from the environment) on both comment endpoints, and deny if it is missing or wrong",
+        "Leave them open like the existing task endpoints, relying on the server binding to 127.0.0.1, and record this as an explicit exception to b2"
+      ],
+      "why": "It decides whether this ticket adds an access check or knowingly ships unauthenticated endpoints.",
+      "recommended": 0
+    },
+    {
+      "question": "Should the `author` in the request body be trusted as the comment's author?",
+      "options": [
+        "Accept only authors on a configured list of team members, and return 400 otherwise",
+        "Accept any non-empty string, trimmed, as an unverified display name",
+        "Derive the author from an authenticated caller identity (such as per-user tokens) and reject a body `author` that differs"
+      ],
+      "why": "With free-text authors, anyone who can reach the API can post as someone else.",
+      "recommended": 2
+    },
+    {
+      "question": "What length limits apply to comment `text` and `author`? Both would be required, trimmed and non-empty.",
+      "options": [
+        "Text up to 2,000 characters and author up to 100; longer values get 400",
+        "Text up to 10,000 characters and author up to 200 (matching the title limit); longer values get 400"
+      ],
+      "why": "Rule b3 requires bounds, and the existing code has no body size limit and leaves `description` unbounded.",
+      "recommended": 0
+    }
+  ],
+  "applied": [
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b2",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Check that the caller is allowed to do the action on every endpoint and action, and deny by default."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b3",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Validate and bound all input: type, length, range and allowed values, with 400 on failure."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b11",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "On errors, fail closed: deny access and return a generic message without stack traces or internals."
+    }
+  ],
+  "cost": 0.025414600000000002
+}

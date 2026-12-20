@@ -1,0 +1,49 @@
+{
+  "gaps": [
+    {
+      "question": "What format should a non-null `due` accept on POST and PATCH?",
+      "options": [
+        "Only a calendar date, exactly `YYYY-MM-DD`, that must be a real date (e.g. 2027-02-30 is rejected)",
+        "A date `YYYY-MM-DD` or an ISO 8601 UTC datetime like `2027-03-10T17:00:00Z`, each stored as sent",
+        "Only an ISO 8601 UTC datetime with second precision, matching `created_at`"
+      ],
+      "why": "This decides which requests get a 400 and what reporting can rely on; on Python 3.10+, `fromisoformat` also accepts different inputs depending on the version, so the exact shape must be stated.",
+      "recommended": 0
+    },
+    {
+      "question": "Should a well-formed `due` date in the past be accepted?",
+      "options": [
+        "Accept any real date, including past ones",
+        "Reject dates before today (UTC, from the app clock) on both POST and PATCH when `due` is sent",
+        "Reject past dates on POST only, and allow them on PATCH"
+      ],
+      "why": "Rejecting past dates adds a clock-dependent check and could stop clients from recording or re-sending the due date of an overdue task; accepting them keeps validation to format and real-date checks.",
+      "recommended": 0
+    }
+  ],
+  "applied": [
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b3",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Validate and bound all input: type, length, range and allowed values, with 400 on failure."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b11",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "On errors, fail closed: deny access and return a generic message without stack traces or internals."
+    }
+  ],
+  "cost": 0.0217346
+}

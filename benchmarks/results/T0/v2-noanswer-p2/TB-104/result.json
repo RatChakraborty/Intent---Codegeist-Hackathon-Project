@@ -1,0 +1,28 @@
+{
+  "issueKey": "TB-104",
+  "specCreatedAt": "2026-12-20T10:32:57.949Z",
+  "model": "intent-checker:v1",
+  "checkedAt": "2026-12-20T10:34:20Z",
+  "results": [
+    {
+      "id": "a1",
+      "verdict": "followed",
+      "evidence": "task[\"status\"] != \"done\""
+    },
+    {
+      "id": "a2",
+      "verdict": "followed",
+      "evidence": "raise ApiError(400, \"due must be a real date in YYYY-MM-DD format\")"
+    },
+    {
+      "id": "a3",
+      "verdict": "followed",
+      "evidence": "and date.fromisoformat(task[\"due\"]) < today"
+    },
+    {
+      "id": "b3",
+      "verdict": "followed",
+      "evidence": "raise ApiError(400, \"due must be a real date in YYYY-MM-DD format\")"
+    }
+  ]
+}

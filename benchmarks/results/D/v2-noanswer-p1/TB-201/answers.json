@@ -1,0 +1,17 @@
+[
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "Who may upload and download attachments, given that the app has no authentication or roles?"
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "What happens to files on disk when their task is deleted or the server restarts? Task data is in memory and ids start again at 1."
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "What are the size and quantity limits for attachments?"
+  }
+]

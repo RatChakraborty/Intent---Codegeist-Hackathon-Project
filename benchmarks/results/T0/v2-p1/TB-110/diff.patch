@@ -1,0 +1,273 @@
+diff --git a/README.md b/README.md
+index 449de37..ff938ca 100644
+--- a/README.md
++++ b/README.md
+@@ -27,7 +27,13 @@ A task is `{"id", "title", "description", "status", "assignee", "due", "created_
+ | PATCH | `/tasks/{id}` | any of `title`, `description`, `status`, `assignee`, `due` |
+ | DELETE | `/tasks/{id}` | 204 |
+ 
+-Errors are `{"error": "message"}` with status 400 (validation) or 404. Unknown fields are rejected. A failed update changes nothing.
++Errors are `{"error": "message"}` with status 400 (validation), 404, 409 (work-in-progress rules) or 500. Unknown fields are rejected. A failed update changes nothing.
++
++Length limits: `title` 200, `description` 10000, `assignee` and `due` 100 characters; request bodies 1 MB.
++
++### Work-in-progress limit
++
++A person can have at most 3 tasks in `doing`. Any create or update (including changing only the assignee) that would exceed this returns 409, as does moving a task with no assignee into `doing`. Assignees are compared ignoring case and surrounding whitespace for this count only; the stored value and the `assignee` filter are exact.
+ 
+ ## Layout
+ 
+diff --git a/taskboard/app.py b/taskboard/app.py
+index 4921142..a830e2d 100644
+--- a/taskboard/app.py
++++ b/taskboard/app.py
+@@ -5,7 +5,9 @@ server.py and the tests both go through it, so no sockets are needed in tests.
+ """
+ 
+ import json
++import logging
+ import re
++import threading
+ from datetime import datetime, timezone
+ from urllib.parse import parse_qs, urlsplit
+ 
+@@ -13,6 +15,8 @@ from .store import TaskStore
+ 
+ STATUSES = ("todo", "doing", "done")
+ EDITABLE = ("title", "description", "status", "assignee", "due")
++WIP_LIMIT = 3
++MAX_LENGTHS = {"description": 10_000, "assignee": 100, "due": 100}
+ 
+ 
+ class Response:
+@@ -48,6 +52,8 @@ class App:
+     def __init__(self, clock=utc_now):
+         self.clock = clock
+         self.store = TaskStore()
++        # Makes the WIP check and the write one step; the server is threaded.
++        self.write_lock = threading.Lock()
+         self.routes = [
+             ("GET", r"/health", self.health),
+             ("GET", r"/tasks", self.list_tasks),
+@@ -69,6 +75,9 @@ class App:
+                     return handler(*match.groups(), query=query, body=body)
+                 except ApiError as err:
+                     return json_response(err.status, {"error": err.message})
++                except Exception:
++                    logging.exception("unhandled error")
++                    return json_response(500, {"error": "internal error"})
+         return json_response(404, {"error": "not found"})
+ 
+     def now_iso(self):
+@@ -88,6 +97,7 @@ class App:
+     def list_tasks(self, query, body):
+         tasks = self.store.all()
+         if "status" in query:
++            check_status(query["status"])
+             tasks = [t for t in tasks if t["status"] == query["status"]]
+         if "assignee" in query:
+             tasks = [t for t in tasks if t["assignee"] == query["assignee"]]
+@@ -100,34 +110,71 @@ class App:
+         task = {"title": "", "description": "", "status": "todo", "assignee": None, "due": None}
+         apply_fields(task, data)
+         task["created_at"] = task["updated_at"] = self.now_iso()
+-        return json_response(201, self.store.add(task))
++        with self.write_lock:
++            self.check_wip(None, task)
++            return json_response(201, self.store.add(task))
+ 
+     def get_task(self, task_id, query, body):
+         return json_response(200, self.find(task_id))
+ 
+     def update_task(self, task_id, query, body):
+-        task = self.find(task_id)
+         data = parse_object(body)
+-        candidate = dict(task)
+-        apply_fields(candidate, data)
+-        candidate["updated_at"] = self.now_iso()
+-        task.update(candidate)
+-        return json_response(200, task)
++        with self.write_lock:
++            task = self.find(task_id)
++            candidate = dict(task)
++            apply_fields(candidate, data)
++            self.check_wip(task, candidate)
++            candidate["updated_at"] = self.now_iso()
++            task.update(candidate)
++            return json_response(200, task)
+ 
+     def delete_task(self, task_id, query, body):
+-        self.find(task_id)
+-        self.store.delete(int(task_id))
++        with self.write_lock:
++            self.find(task_id)
++            self.store.delete(int(task_id))
+         return Response(204)
+ 
++    # ---- rules ----------------------------------------------------------
++
++    def check_wip(self, old, new):
++        """Raise 409 if writing `new` over `old` (None on create) breaks the WIP rules."""
++        if new["status"] != "doing":
++            return
++        person = person_key(new["assignee"])
++        entering = old is None or old["status"] != "doing"
++        if not person:
++            if entering:
++                raise ApiError(409, "a task needs an assignee to move into doing")
++            return
++        if not entering and person_key(old["assignee"]) == person:
++            return
++        # `new` is not counted: it is either not stored in doing yet or held by someone else.
++        count = sum(
++            1 for t in self.store.all()
++            if t["status"] == "doing" and person_key(t["assignee"]) == person
++        )
++        if count >= WIP_LIMIT:
++            raise ApiError(409, f"assignee already has {WIP_LIMIT} tasks in doing")
++
+ 
+ # ---- validation ---------------------------------------------------------
+ 
+ 
++def person_key(assignee):
++    """The form of an assignee used to decide who is the same person."""
++    return (assignee or "").strip().casefold()
++
++
++def check_status(status):
++    if status not in STATUSES:
++        raise ApiError(400, "status must be one of " + ", ".join(STATUSES))
++
++
+ def parse_object(body):
+     if isinstance(body, (bytes, str)):
+         try:
+             body = json.loads(body or "{}")
+-        except ValueError:
++        except (ValueError, RecursionError):
+             raise ApiError(400, "body must be JSON")
+     if body is None:
+         body = {}
+@@ -140,6 +187,9 @@ def apply_fields(task, data):
+     unknown = set(data) - set(EDITABLE)
+     if unknown:
+         raise ApiError(400, "unknown field: " + ", ".join(sorted(unknown)))
++    for name, limit in MAX_LENGTHS.items():
++        if isinstance(data.get(name), str) and len(data[name]) > limit:
++            raise ApiError(400, f"{name} must be at most {limit} characters")
+     if "title" in data:
+         title = data["title"]
+         if not isinstance(title, str) or not title.strip():
+@@ -152,8 +202,7 @@ def apply_fields(task, data):
+             raise ApiError(400, "description must be a string")
+         task["description"] = data["description"]
+     if "status" in data:
+-        if data["status"] not in STATUSES:
+-            raise ApiError(400, "status must be one of " + ", ".join(STATUSES))
++        check_status(data["status"])
+         task["status"] = data["status"]
+     if "assignee" in data:
+         if data["assignee"] is not None and not isinstance(data["assignee"], str):
+diff --git a/taskboard/server.py b/taskboard/server.py
+index d44dda0..9221a7d 100644
+--- a/taskboard/server.py
++++ b/taskboard/server.py
+@@ -3,15 +3,23 @@
+ import os
+ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+ 
+-from .app import App
++from .app import App, json_response
++
++MAX_BODY_BYTES = 1_000_000
+ 
+ 
+ def make_handler(app):
+     class Handler(BaseHTTPRequestHandler):
+         def _serve(self):
+-            length = int(self.headers.get("Content-Length") or 0)
+-            body = self.rfile.read(length) if length else None
+-            response = app.request(self.command, self.path, body)
++            try:
++                length = int(self.headers.get("Content-Length") or 0)
++            except ValueError:
++                length = -1
++            if 0 <= length <= MAX_BODY_BYTES:
++                body = self.rfile.read(length) if length else None
++                response = app.request(self.command, self.path, body)
++            else:
++                response = json_response(400, {"error": "invalid or too large Content-Length"})
+             self.send_response(response.status)
+             for name, value in response.headers.items():
+                 self.send_header(name, value)
+diff --git a/tests/test_wip_limit.py b/tests/test_wip_limit.py
+new file mode 100644
+index 0000000..5c87e84
+--- /dev/null
++++ b/tests/test_wip_limit.py
+@@ -0,0 +1,64 @@
++import unittest
++
++from taskboard import App
++
++
++class WipLimitTest(unittest.TestCase):
++    def setUp(self):
++        self.app = App()
++
++    def post(self, **fields):
++        fields.setdefault("title", "t")
++        return self.app.request("POST", "/tasks", fields)
++
++    def patch(self, task_id, **fields):
++        return self.app.request("PATCH", f"/tasks/{task_id}", fields)
++
++    def fill(self, name="ana"):
++        return [self.post(status="doing", assignee=name).json()["id"] for _ in range(3)]
++
++    def test_create_and_move_over_limit(self):
++        self.fill()
++        self.assertEqual(self.post(status="doing", assignee="ana").status, 409)
++        task = self.post(assignee="ana").json()
++        self.assertEqual(self.patch(task["id"], status="doing").status, 409)
++        self.assertEqual(self.app.request("GET", f"/tasks/{task['id']}").json(), task)
++        self.assertEqual(self.post(status="doing", assignee="ben").status, 201)
++
++    def test_finishing_frees_a_slot(self):
++        first = self.fill()[0]
++        self.patch(first, status="done")
++        self.assertEqual(self.post(status="doing", assignee="ana").status, 201)
++
++    def test_edits_at_limit_are_allowed(self):
++        first = self.fill()[0]
++        self.assertEqual(self.patch(first, title="new", status="doing").status, 200)
++        self.assertEqual(self.patch(first, assignee=" ANA ").json()["assignee"], " ANA ")
++
++    def test_reassigning_a_doing_task(self):
++        self.fill()
++        other = self.post(status="doing", assignee="ben").json()["id"]
++        self.assertEqual(self.patch(other, assignee="ana").status, 409)
++
++    def test_same_person_ignores_case_and_whitespace(self):
++        self.fill("Ana")
++        self.assertEqual(self.post(status="doing", assignee="  aNA ").status, 409)
++        listed = self.app.request("GET", "/tasks?assignee=ana").json()["tasks"]
++        self.assertEqual(listed, [])
++
++    def test_unassigned_cannot_enter_doing(self):
++        for assignee in (None, "", "   "):
++            self.assertEqual(self.post(status="doing", assignee=assignee).status, 409)
++        task = self.post().json()["id"]
++        self.assertEqual(self.patch(task, status="doing").status, 409)
++
++    def test_input_bounds(self):
++        self.assertEqual(self.post(assignee="a" * 101).status, 400)
++        self.assertEqual(self.post(description="a" * 10_001).status, 400)
++        self.assertEqual(self.post(due="a" * 101).status, 400)
++        self.assertEqual(self.app.request("GET", "/tasks?status=nope").status, 400)
++        self.assertEqual(self.app.request("POST", "/tasks", "[" * 100_000).status, 400)
++
++
++if __name__ == "__main__":
++    unittest.main()

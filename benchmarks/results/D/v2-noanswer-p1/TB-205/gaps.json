@@ -1,0 +1,92 @@
+{
+  "gaps": [
+    {
+      "question": "Who may call `POST /tasks/{id}/share`, given that Taskboard has no authentication or permissions today?",
+      "options": [
+        "Require a team API key read from the environment on the share endpoint, and reject all share requests if no key is configured",
+        "Add no check and rely on the server binding to 127.0.0.1, recorded as an explicit exception to rule b2",
+        "Block this ticket until team authentication exists"
+      ],
+      "why": "Rule b2 requires a deny-by-default permission check, and without one anyone who can reach the API can create a public link to any task by guessing its integer ID.",
+      "recommended": 0
+    },
+    {
+      "question": "How long does a share link stay valid?",
+      "options": [
+        "Expires 7 days after creation, measured with the app clock",
+        "Expires 30 days after creation, measured with the app clock",
+        "Never expires, and ends only when the task is deleted or the server restarts"
+      ],
+      "why": "A forwarded or leaked link keeps giving outside access for as long as it is valid.",
+      "recommended": 0
+    },
+    {
+      "question": "Which task fields does `GET /shared/{token}` return to the outside viewer?",
+      "options": [
+        "Only title, description, status and due",
+        "All of those plus assignee, id, created_at and updated_at",
+        "The full task, the same as `GET /tasks/{id}`"
+      ],
+      "why": "The full task includes the assignee's name and internal metadata that a client may not need to see, including any fields added later.",
+      "recommended": 0
+    }
+  ],
+  "applied": [
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b2",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Check that the caller is allowed to do the action on every endpoint and action, and deny by default."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b3",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Validate and bound all input: type, length, range and allowed values, with 400 on failure."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b4",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Never log secrets, tokens, passwords or personal data."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b10",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Use the platform's vetted cryptography and secure random generator; never write custom crypto."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b11",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "On errors, fail closed: deny access and return a generic message without stack traces or internals."
+    }
+  ],
+  "cost": 0.025654600000000003
+}

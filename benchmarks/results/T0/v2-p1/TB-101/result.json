@@ -1,0 +1,43 @@
+{
+  "issueKey": "TB-101",
+  "specCreatedAt": "2026-12-20T10:03:28.603Z",
+  "model": "intent-checker:v1",
+  "checkedAt": "2026-12-20T10:04:52Z",
+  "results": [
+    {
+      "id": "a1",
+      "verdict": "followed",
+      "evidence": "limit = int_param(query, \"limit\", DEFAULT_LIMIT, 1, MAX_LIMIT)"
+    },
+    {
+      "id": "a2",
+      "verdict": "followed",
+      "evidence": "limit = int_param(query, \"limit\", DEFAULT_LIMIT, 1, MAX_LIMIT)"
+    },
+    {
+      "id": "a3",
+      "verdict": "followed",
+      "evidence": "return json_response(200, {\"tasks\": page, \"total\": len(tasks)})"
+    },
+    {
+      "id": "b2",
+      "verdict": "followed",
+      "evidence": "limit = int_param(query, \"limit\", DEFAULT_LIMIT, 1, MAX_LIMIT)"
+    },
+    {
+      "id": "b3",
+      "verdict": "followed",
+      "evidence": "limit = int_param(query, \"limit\", DEFAULT_LIMIT, 1, MAX_LIMIT)"
+    },
+    {
+      "id": "b11",
+      "verdict": "followed",
+      "evidence": "return json_response(500, {\"error\": \"internal error\"})"
+    },
+    {
+      "id": "b12",
+      "verdict": "followed",
+      "evidence": "limit = int_param(query, \"limit\", DEFAULT_LIMIT, 1, MAX_LIMIT)"
+    }
+  ]
+}

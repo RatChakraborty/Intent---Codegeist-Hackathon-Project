@@ -1,0 +1,17 @@
+[
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "What should `GET /tasks` return when `limit` is omitted?"
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "What is the largest `limit` a client may request (larger values get a 400)?"
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "How should the UI learn whether there are more results?"
+  }
+]

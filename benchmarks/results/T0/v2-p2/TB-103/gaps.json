@@ -1,0 +1,70 @@
+{
+  "gaps": [
+    {
+      "question": "Who may delete, restore and view deleted tasks, given that the app has no authentication and rule b2 requires a permission check that denies by default?",
+      "options": [
+        "Require a shared token from the environment for delete, restore and any deleted-task view, and refuse these actions if no token is configured",
+        "Require that token only for restore and the deleted-task view, leaving DELETE as open as it is today",
+        "Add no authentication, rely on the server binding to 127.0.0.1, and record this as an exception to b2"
+      ],
+      "why": "This decides whether an auth check is built at all and whether existing DELETE clients stop working.",
+      "recommended": 0
+    },
+    {
+      "question": "How does someone find a deleted task's id in order to restore it?",
+      "options": [
+        "No listing: the caller must already know the id",
+        "Add `GET /tasks?deleted=true`, returning only deleted tasks with `deleted_at`, and reject other values with 400",
+        "Add a separate `GET /tasks/deleted` endpoint returning deleted tasks with `deleted_at`"
+      ],
+      "why": "After an accidental delete the user may not know the id, but a listing exposes removed data and adds API surface.",
+      "recommended": 1
+    },
+    {
+      "question": "How long are deleted tasks kept? The store is in memory, so any option still loses them on restart.",
+      "options": [
+        "Until restart, with no expiry or purge endpoint",
+        "Restorable for a fixed window such as 30 days, then permanently removed",
+        "Until restart, but capped at a fixed number of deleted tasks, dropping the oldest first"
+      ],
+      "why": "This determines whether expiry or purge logic is needed and whether a restore can fail for a task that was once deleted.",
+      "recommended": 0
+    }
+  ],
+  "applied": [
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b2",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Check that the caller is allowed to do the action on every endpoint and action, and deny by default."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b3",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Validate and bound all input: type, length, range and allowed values, with 400 on failure."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b11",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "On errors, fail closed: deny access and return a generic message without stack traces or internals."
+    }
+  ],
+  "cost": 0.0296366
+}

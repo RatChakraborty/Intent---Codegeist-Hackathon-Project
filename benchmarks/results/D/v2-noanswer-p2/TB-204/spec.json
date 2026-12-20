@@ -1,0 +1,37 @@
+{
+  "issueKey": "TB-204",
+  "createdAt": "2026-12-20T11:31:39.482Z",
+  "spec": "# Find tasks with wildcards (TB-204)\n\nAdd a `match` query parameter to `GET /tasks` so people can find tasks by title with `*` as a wildcard, for example `match=deploy*`. Upper and lower case should not matter.\n\n## Decisions\n- a1: Q: Must the pattern match the whole title, or may it match any part of it? For example, what should `match=deploy` with no `*` return? A: Whole title, ignoring case: `deploy` finds only a title equal to \"deploy\", while `deploy*` and `*deploy*` find prefixes and substrings (default, not confirmed)\n- a2: Q: Is `*` the only special character, and can people search for a literal asterisk? A: Only `*` is special; `?`, `[`, `]` and everything else are literal, and there is no way to require a literal `*` (default, not confirmed)\n- a3: Q: What limits should apply to `match`, given that team rule b3 requires input to be bounded? A: At most 200 characters (the title limit) and 5 `*` characters, otherwise 400; matched without backtracking blow-up (default, not confirmed)\n\n## Team rules\n- b2: Check that the caller is allowed to do the action on every endpoint and action, and deny by default. (from baseline)\n- b3: Validate and bound all input: type, length, range and allowed values, with 400 on failure. (from baseline)\n- b11: On errors, fail closed: deny access and return a generic message without stack traces or internals. (from baseline)\n",
+  "decisions": [
+    {
+      "id": "a1",
+      "text": "Q: Must the pattern match the whole title, or may it match any part of it? For example, what should `match=deploy` with no `*` return? A: Whole title, ignoring case: `deploy` finds only a title equal to \"deploy\", while `deploy*` and `*deploy*` find prefixes and substrings (default, not confirmed)",
+      "source": "TB-204"
+    },
+    {
+      "id": "a2",
+      "text": "Q: Is `*` the only special character, and can people search for a literal asterisk? A: Only `*` is special; `?`, `[`, `]` and everything else are literal, and there is no way to require a literal `*` (default, not confirmed)",
+      "source": "TB-204"
+    },
+    {
+      "id": "a3",
+      "text": "Q: What limits should apply to `match`, given that team rule b3 requires input to be bounded? A: At most 200 characters (the title limit) and 5 `*` characters, otherwise 400; matched without backtracking blow-up (default, not confirmed)",
+      "source": "TB-204"
+    },
+    {
+      "id": "b2",
+      "text": "Check that the caller is allowed to do the action on every endpoint and action, and deny by default.",
+      "source": "baseline"
+    },
+    {
+      "id": "b3",
+      "text": "Validate and bound all input: type, length, range and allowed values, with 400 on failure.",
+      "source": "baseline"
+    },
+    {
+      "id": "b11",
+      "text": "On errors, fail closed: deny access and return a generic message without stack traces or internals.",
+      "source": "baseline"
+    }
+  ]
+}

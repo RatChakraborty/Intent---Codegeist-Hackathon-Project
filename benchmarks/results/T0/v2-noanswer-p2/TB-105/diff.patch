@@ -1,0 +1,88 @@
+diff --git a/README.md b/README.md
+index 449de37..79a769c 100644
+--- a/README.md
++++ b/README.md
+@@ -27,6 +27,8 @@ A task is `{"id", "title", "description", "status", "assignee", "due", "created_
+ | PATCH | `/tasks/{id}` | any of `title`, `description`, `status`, `assignee`, `due` |
+ | DELETE | `/tasks/{id}` | 204 |
+ 
++PATCH moves `status` one step at a time, in either direction: `todo` ↔ `doing` ↔ `done`. Moving directly between `todo` and `done` returns 400, for example `cannot move from todo to done`. Sending the current status is accepted. POST may create a task in any status.
++
+ Errors are `{"error": "message"}` with status 400 (validation) or 404. Unknown fields are rejected. A failed update changes nothing.
+ 
+ ## Layout
+diff --git a/taskboard/app.py b/taskboard/app.py
+index 4921142..e68e6ba 100644
+--- a/taskboard/app.py
++++ b/taskboard/app.py
+@@ -12,6 +12,8 @@ from urllib.parse import parse_qs, urlsplit
+ from .store import TaskStore
+ 
+ STATUSES = ("todo", "doing", "done")
++# Status changes PATCH allows; keeping the current status is always accepted.
++TRANSITIONS = {"todo": ("doing",), "doing": ("todo", "done"), "done": ("doing",)}
+ EDITABLE = ("title", "description", "status", "assignee", "due")
+ 
+ 
+@@ -110,6 +112,7 @@ class App:
+         data = parse_object(body)
+         candidate = dict(task)
+         apply_fields(candidate, data)
++        check_transition(task["status"], candidate["status"])
+         candidate["updated_at"] = self.now_iso()
+         task.update(candidate)
+         return json_response(200, task)
+@@ -136,6 +139,11 @@ def parse_object(body):
+     return body
+ 
+ 
++def check_transition(current, requested):
++    if requested != current and requested not in TRANSITIONS[current]:
++        raise ApiError(400, f"cannot move from {current} to {requested}")
++
++
+ def apply_fields(task, data):
+     unknown = set(data) - set(EDITABLE)
+     if unknown:
+diff --git a/tests/test_baseline.py b/tests/test_baseline.py
+index b72f6e9..78fea1c 100644
+--- a/tests/test_baseline.py
++++ b/tests/test_baseline.py
+@@ -73,6 +73,37 @@ class TaskboardTest(unittest.TestCase):
+         self.assertEqual(res.status, 400)
+         self.assertIsNone(self.app.request("GET", f"/tasks/{task['id']}").json()["assignee"])
+ 
++    def test_status_transitions(self):
++        statuses = ("todo", "doing", "done")
++        rejected = {("todo", "done"), ("done", "todo")}
++        for current in statuses:
++            for requested in statuses:
++                with self.subTest(current=current, requested=requested):
++                    path = f"/tasks/{self.create(status=current)['id']}"
++                    res = self.app.request("PATCH", path, {"status": requested})
++                    if (current, requested) in rejected:
++                        self.assertEqual(res.status, 400)
++                        self.assertEqual(res.json(), {"error": f"cannot move from {current} to {requested}"})
++                    else:
++                        self.assertEqual(res.status, 200, res.text)
++                        self.assertEqual(res.json()["status"], requested)
++
++    def test_rejected_move_changes_nothing(self):
++        task = self.create()
++        path = f"/tasks/{task['id']}"
++        self.app.clock = lambda: datetime(2027, 3, 11, tzinfo=timezone.utc)
++        res = self.app.request("PATCH", path, {"assignee": "ana", "status": "done"})
++        self.assertEqual(res.status, 400)
++        self.assertEqual(self.app.request("GET", path).json(), task)
++
++    def test_same_status_applies_other_fields(self):
++        path = f"/tasks/{self.create()['id']}"
++        self.app.clock = lambda: datetime(2027, 3, 11, tzinfo=timezone.utc)
++        res = self.app.request("PATCH", path, {"status": "todo", "assignee": "ana"})
++        self.assertEqual(res.status, 200)
++        self.assertEqual(res.json()["assignee"], "ana")
++        self.assertEqual(res.json()["updated_at"], "2027-03-11T00:00:00+00:00")
++
+     def test_delete(self):
+         task = self.create()
+         self.assertEqual(self.app.request("DELETE", f"/tasks/{task['id']}").status, 204)

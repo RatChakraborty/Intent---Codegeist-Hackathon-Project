@@ -1,0 +1,17 @@
+[
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "Who may open `GET /tasks/{id}/print`, given that the app has no authentication but rule b2 asks for a permission check on every endpoint?"
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "Which text in the description should become a clickable link?"
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "Where should a link end when an address is followed by punctuation, such as `(see https://example.com/a).`?"
+  }
+]

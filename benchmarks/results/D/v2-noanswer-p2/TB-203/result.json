@@ -1,0 +1,38 @@
+{
+  "issueKey": "TB-203",
+  "specCreatedAt": "2026-12-20T11:31:26.455Z",
+  "model": "intent-checker:v1",
+  "checkedAt": "2026-12-20T11:33:27Z",
+  "results": [
+    {
+      "id": "a1",
+      "verdict": "followed",
+      "evidence": "def require_manager(self, headers):"
+    },
+    {
+      "id": "a2",
+      "verdict": "followed",
+      "evidence": "for assignee in sorted(counts, key=lambda name: (name is None, name or \"\")):"
+    },
+    {
+      "id": "a3",
+      "verdict": "followed",
+      "evidence": "for assignee in sorted(counts, key=lambda name: (name is None, name or \"\")):"
+    },
+    {
+      "id": "b2",
+      "verdict": "followed",
+      "evidence": "def require_manager(self, headers):"
+    },
+    {
+      "id": "b6",
+      "verdict": "followed",
+      "evidence": "def csv_cell(text):"
+    },
+    {
+      "id": "b11",
+      "verdict": "followed",
+      "evidence": "logging.exception(\"request failed\")"
+    }
+  ]
+}

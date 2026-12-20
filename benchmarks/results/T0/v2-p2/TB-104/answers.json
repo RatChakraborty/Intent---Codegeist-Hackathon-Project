@@ -1,0 +1,23 @@
+[
+  {
+    "answer": "No, a task with status `done` is never overdue.",
+    "decisions": [
+      "TB-104.2"
+    ],
+    "question": "Can a task with status `done` be overdue?"
+  },
+  {
+    "answer": "No, a task due today is not overdue; it becomes overdue the day after its due date.",
+    "decisions": [
+      "TB-104.1"
+    ],
+    "question": "On the due date itself, is an unfinished task already overdue?"
+  },
+  {
+    "answer": "Dates are compared in UTC.",
+    "decisions": [
+      "TB-104.1"
+    ],
+    "question": "Which timezone determines the current date for the overdue check?"
+  }
+]

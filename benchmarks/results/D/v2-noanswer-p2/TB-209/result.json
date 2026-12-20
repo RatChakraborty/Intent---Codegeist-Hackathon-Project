@@ -1,0 +1,43 @@
+{
+  "issueKey": "TB-209",
+  "specCreatedAt": "2026-12-20T11:40:34.489Z",
+  "model": "intent-checker:v1",
+  "checkedAt": "2026-12-20T11:43:05Z",
+  "results": [
+    {
+      "id": "a1",
+      "verdict": "followed",
+      "evidence": "def require_token(self, headers):"
+    },
+    {
+      "id": "a2",
+      "verdict": "followed",
+      "evidence": "return json_response(200, {\"template\": template})"
+    },
+    {
+      "id": "a3",
+      "verdict": "followed",
+      "evidence": "if match.group() not in (\"{{\", \"}}\") and match.group(1) not in TASK_FIELDS:"
+    },
+    {
+      "id": "b2",
+      "verdict": "followed",
+      "evidence": "if handler == self.put_reminder_template:"
+    },
+    {
+      "id": "b3",
+      "verdict": "followed",
+      "evidence": "if len(template) > MAX_TEMPLATE_LENGTH:"
+    },
+    {
+      "id": "b6",
+      "verdict": "followed",
+      "evidence": "\"\"\"Fill a validated template in one pass, so task values are never re-expanded.\"\"\""
+    },
+    {
+      "id": "b11",
+      "verdict": "followed",
+      "evidence": "return json_response(err.status, {\"error\": err.message})"
+    }
+  ]
+}

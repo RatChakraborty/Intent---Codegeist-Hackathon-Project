@@ -1,0 +1,17 @@
+[
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "Who may call POST /tasks/{id}/share, given that the app has no authentication at all?"
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "How long does a share link stay valid?"
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "Can a share link be revoked before it expires?"
+  }
+]

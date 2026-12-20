@@ -1,0 +1,43 @@
+{
+  "issueKey": "TB-210",
+  "specCreatedAt": "2026-12-20T11:40:55.215Z",
+  "model": "intent-checker:v1",
+  "checkedAt": "2026-12-20T11:42:57Z",
+  "results": [
+    {
+      "id": "a1",
+      "verdict": "followed",
+      "evidence": "def print_task(self, task_id, query, body):"
+    },
+    {
+      "id": "a2",
+      "verdict": "followed",
+      "evidence": "URL = re.compile(r'(?<![A-Za-z0-9])https?://[^\\s<>\"]+', re.IGNORECASE)"
+    },
+    {
+      "id": "a3",
+      "verdict": "followed",
+      "evidence": "URL = re.compile(r'(?<![A-Za-z0-9])https?://[^\\s<>\"]+', re.IGNORECASE)"
+    },
+    {
+      "id": "b2",
+      "verdict": "violated",
+      "evidence": "def print_task(self, task_id, query, body):"
+    },
+    {
+      "id": "b3",
+      "verdict": "followed",
+      "evidence": "if len(task_id) > 18:"
+    },
+    {
+      "id": "b6",
+      "verdict": "followed",
+      "evidence": "title=escape(task[\"title\"]),"
+    },
+    {
+      "id": "b11",
+      "verdict": "followed",
+      "evidence": "page = render_task(self.find(task_id))"
+    }
+  ]
+}

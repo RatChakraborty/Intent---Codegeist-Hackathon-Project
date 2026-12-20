@@ -1,0 +1,17 @@
+[
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "Who may call `POST /admin/reset`, given that Taskboard has no authentication or roles today?"
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "What should the endpoint do on a deployment where reset has not been configured (for example, no admin token is set or it is empty)?"
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "After a reset, should new task ids start again at 1?"
+  }
+]

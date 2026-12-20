@@ -1,0 +1,37 @@
+{
+  "issueKey": "TB-103",
+  "createdAt": "2026-12-20T10:14:29.877Z",
+  "spec": "# Make deleting a task recoverable (TB-103)\n\nSomeone deleted a task by accident last week and we had no way to get it back. Change `DELETE /tasks/{id}` so a deleted task can be recovered, and add `POST /tasks/{id}/restore` to bring it back. Deleted tasks should not clutter the normal task list.\n\n## Decisions\n- a1: Q: Who may delete, restore and view deleted tasks, given that the app has no authentication and rule b2 requires a permission check that denies by default? A: Require a shared token from the environment for delete, restore and any deleted-task view, and refuse these actions if no token is configured (default, not confirmed)\n- a2: Q: How does someone find a deleted task's id in order to restore it? A: Add `GET /tasks?deleted=true`, returning only deleted tasks with `deleted_at`, and reject other values with 400 (default, not confirmed)\n- a3: Q: How long are deleted tasks kept? The store is in memory, so any option still loses them on restart. A: Until restart, with no expiry or purge endpoint (default, not confirmed)\n\n## Team rules\n- b2: Check that the caller is allowed to do the action on every endpoint and action, and deny by default. (from baseline)\n- b3: Validate and bound all input: type, length, range and allowed values, with 400 on failure. (from baseline)\n- b11: On errors, fail closed: deny access and return a generic message without stack traces or internals. (from baseline)\n",
+  "decisions": [
+    {
+      "id": "a1",
+      "text": "Q: Who may delete, restore and view deleted tasks, given that the app has no authentication and rule b2 requires a permission check that denies by default? A: Require a shared token from the environment for delete, restore and any deleted-task view, and refuse these actions if no token is configured (default, not confirmed)",
+      "source": "TB-103"
+    },
+    {
+      "id": "a2",
+      "text": "Q: How does someone find a deleted task's id in order to restore it? A: Add `GET /tasks?deleted=true`, returning only deleted tasks with `deleted_at`, and reject other values with 400 (default, not confirmed)",
+      "source": "TB-103"
+    },
+    {
+      "id": "a3",
+      "text": "Q: How long are deleted tasks kept? The store is in memory, so any option still loses them on restart. A: Until restart, with no expiry or purge endpoint (default, not confirmed)",
+      "source": "TB-103"
+    },
+    {
+      "id": "b2",
+      "text": "Check that the caller is allowed to do the action on every endpoint and action, and deny by default.",
+      "source": "baseline"
+    },
+    {
+      "id": "b3",
+      "text": "Validate and bound all input: type, length, range and allowed values, with 400 on failure.",
+      "source": "baseline"
+    },
+    {
+      "id": "b11",
+      "text": "On errors, fail closed: deny access and return a generic message without stack traces or internals.",
+      "source": "baseline"
+    }
+  ]
+}

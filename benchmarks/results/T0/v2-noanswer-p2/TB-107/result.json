@@ -1,0 +1,48 @@
+{
+  "issueKey": "TB-107",
+  "specCreatedAt": "2026-12-20T10:35:25.786Z",
+  "model": "intent-checker:v1",
+  "checkedAt": "2026-12-20T10:37:31Z",
+  "results": [
+    {
+      "id": "a1",
+      "verdict": "followed",
+      "evidence": "given = headers.get(\"x-export-token\", \"\").encode(\"utf-8\", \"replace\")"
+    },
+    {
+      "id": "a2",
+      "verdict": "followed",
+      "evidence": "if isinstance(value, str) and value.startswith(FORMULA_PREFIXES):"
+    },
+    {
+      "id": "a3",
+      "verdict": "followed",
+      "evidence": "EXPORT_COLUMNS = (\"id\", \"title\", \"status\", \"assignee\", \"due\", \"created_at\", \"updated_at\")"
+    },
+    {
+      "id": "b2",
+      "verdict": "followed",
+      "evidence": "given = headers.get(\"x-export-token\", \"\").encode(\"utf-8\", \"replace\")"
+    },
+    {
+      "id": "b3",
+      "verdict": "followed",
+      "evidence": "raise ApiError(400, \"query parameters are not supported\")"
+    },
+    {
+      "id": "b6",
+      "verdict": "followed",
+      "evidence": "return Response(200, out.getvalue().encode(\"utf-8\", \"replace\"), \"text/csv; charset=utf-8\")"
+    },
+    {
+      "id": "b11",
+      "verdict": "followed",
+      "evidence": "return json_response(500, {\"error\": \"internal error\"})"
+    },
+    {
+      "id": "b12",
+      "verdict": "followed",
+      "evidence": "RATE_WINDOW_SECONDS = 60"
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+[
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "Who may read and post comments, given that the app has no authentication but rule b2 requires a permission check that denies by default?"
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "Where does a comment's `author` come from, and how far is it trusted?"
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "What length limit applies to comment `text` (required, trimmed and non-empty)?"
+  }
+]

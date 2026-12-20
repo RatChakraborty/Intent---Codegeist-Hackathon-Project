@@ -1,0 +1,390 @@
+diff --git a/README.md b/README.md
+index 449de37..09e14e3 100644
+--- a/README.md
++++ b/README.md
+@@ -8,6 +8,8 @@ A tiny team task tracker served as a JSON API. Python 3.10+ standard library onl
+ python3 -m taskboard            # serves on http://127.0.0.1:8000 (set PORT to change)
+ ```
+ 
++To allow sharing, set `TASKBOARD_SHARE_API_KEY` to a long random secret. Without it every share request is denied.
++
+ ## Test
+ 
+ ```sh
+@@ -26,12 +28,17 @@ A task is `{"id", "title", "description", "status", "assignee", "due", "created_
+ | GET | `/tasks/{id}` | 404 if missing |
+ | PATCH | `/tasks/{id}` | any of `title`, `description`, `status`, `assignee`, `due` |
+ | DELETE | `/tasks/{id}` | 204 |
++| POST | `/tasks/{id}/share` | requires header `X-API-Key`; returns 201 and `{"token": "..."}` |
++| GET | `/shared/{token}` | read-only `title`, `description`, `status`, `due` |
++
++A share link lasts 7 days. Sharing the task again replaces it, and deleting the task ends it. Expired, replaced and unknown tokens return 404; malformed ones return 400. Both share endpoints allow 30 requests per minute per client address.
+ 
+-Errors are `{"error": "message"}` with status 400 (validation) or 404. Unknown fields are rejected. A failed update changes nothing.
++Errors are `{"error": "message"}` with status 400 (validation), 401 (share key), 404, 429 (rate limit) or 500. Unknown fields are rejected. A failed update changes nothing.
+ 
+ ## Layout
+ 
+ - `taskboard/app.py`: routing, handlers and validation. `App(clock=...).request(method, path, body)` returns a `Response`; tests call it directly without sockets.
+ - `taskboard/store.py`: in-memory storage (data is lost on restart).
++- `taskboard/ratelimit.py`: in-memory rate limiter.
+ - `taskboard/server.py`: `http.server` wrapper.
+ - `tests/test_baseline.py`: baseline tests.
+diff --git a/taskboard/app.py b/taskboard/app.py
+index 4921142..113ed70 100644
+--- a/taskboard/app.py
++++ b/taskboard/app.py
+@@ -4,15 +4,26 @@ App.request(method, path, body=None) returns a Response. The HTTP server in
+ server.py and the tests both go through it, so no sockets are needed in tests.
+ """
+ 
++import hashlib
++import hmac
+ import json
++import logging
+ import re
+-from datetime import datetime, timezone
++import secrets
++from datetime import datetime, timedelta, timezone
+ from urllib.parse import parse_qs, urlsplit
+ 
++from .ratelimit import RateLimiter
+ from .store import TaskStore
+ 
+ STATUSES = ("todo", "doing", "done")
+ EDITABLE = ("title", "description", "status", "assignee", "due")
++SHARED_FIELDS = ("title", "description", "status", "due")
++SHARE_LIFETIME = timedelta(days=7)
++SHARE_TOKEN_BYTES = 32
++SHARE_TOKEN_PATTERN = r"[A-Za-z0-9_-]{43}"  # token_urlsafe(SHARE_TOKEN_BYTES)
++RATE_LIMIT = 30  # requests per client, per limited endpoint, per window
++RATE_WINDOW = timedelta(minutes=1)
+ 
+ 
+ class Response:
+@@ -45,8 +56,10 @@ def utc_now():
+ 
+ 
+ class App:
+-    def __init__(self, clock=utc_now):
++    def __init__(self, clock=utc_now, share_api_key=None):
+         self.clock = clock
++        self.share_api_key = share_api_key  # sharing is denied when unset
++        self.limiter = RateLimiter(RATE_LIMIT, RATE_WINDOW)
+         self.store = TaskStore()
+         self.routes = [
+             ("GET", r"/health", self.health),
+@@ -55,20 +68,31 @@ class App:
+             ("GET", r"/tasks/(\d+)", self.get_task),
+             ("PATCH", r"/tasks/(\d+)", self.update_task),
+             ("DELETE", r"/tasks/(\d+)", self.delete_task),
++            ("POST", r"/tasks/(\d{1,18})/share", self.share_task),
++            ("GET", r"/shared/([^/]*)", self.get_shared),
+         ]
+ 
+     # ---- dispatch -------------------------------------------------------
+ 
+-    def request(self, method, path, body=None):
++    def request(self, method, path, body=None, headers=None, client="local"):
++        headers = {name.lower(): value for name, value in (headers or {}).items()}
+         parts = urlsplit(path)
+         query = {k: v[-1] for k, v in parse_qs(parts.query, keep_blank_values=True).items()}
+         for route_method, pattern, handler in self.routes:
+             match = re.fullmatch(pattern, parts.path)
+             if match and route_method == method:
+                 try:
++                    if handler in (self.share_task, self.get_shared):
++                        self.limit(handler.__name__, client)
++                    if handler == self.share_task:
++                        self.authorize_share(headers)
+                     return handler(*match.groups(), query=query, body=body)
+                 except ApiError as err:
+                     return json_response(err.status, {"error": err.message})
++                except Exception as err:
++                    # Only the type: messages can carry request data.
++                    logging.error("request failed: %s", type(err).__name__)
++                    return json_response(500, {"error": "internal error"})
+         return json_response(404, {"error": "not found"})
+ 
+     def now_iso(self):
+@@ -80,6 +104,17 @@ class App:
+             raise ApiError(404, "task not found")
+         return task
+ 
++    def limit(self, endpoint, client):
++        if not self.limiter.allow((endpoint, client), self.clock()):
++            raise ApiError(429, "too many requests")
++
++    def authorize_share(self, headers):
++        given = headers.get("x-api-key", "")
++        if not self.share_api_key or not hmac.compare_digest(
++            given.encode("utf-8"), self.share_api_key.encode("utf-8")
++        ):
++            raise ApiError(401, "unauthorized")
++
+     # ---- handlers -------------------------------------------------------
+ 
+     def health(self, query, body):
+@@ -119,6 +154,34 @@ class App:
+         self.store.delete(int(task_id))
+         return Response(204)
+ 
++    def share_task(self, task_id, query, body):
++        task = self.find(task_id)
++        if parse_object(body):
++            raise ApiError(400, "share takes no fields")
++        token = secrets.token_urlsafe(SHARE_TOKEN_BYTES)
++        self.store.set_share(task["id"], token_digest(token), self.clock() + SHARE_LIFETIME)
++        response = json_response(201, {"token": token})
++        response.headers["Cache-Control"] = "no-store"
++        return response
++
++    def get_shared(self, token, query, body):
++        if not re.fullmatch(SHARE_TOKEN_PATTERN, token):
++            raise ApiError(400, "invalid token")
++        share = self.store.get_share(token_digest(token))
++        task = None
++        if share is not None and self.clock() < share[1]:
++            task = self.store.get(share[0])
++        if task is None:
++            raise ApiError(404, "not found")
++        response = json_response(200, {name: task[name] for name in SHARED_FIELDS})
++        # A cached copy must not outlive the link.
++        response.headers["Cache-Control"] = "no-store"
++        return response
++
++
++def token_digest(token):
++    return hashlib.sha256(token.encode("ascii")).hexdigest()
++
+ 
+ # ---- validation ---------------------------------------------------------
+ 
+diff --git a/taskboard/ratelimit.py b/taskboard/ratelimit.py
+new file mode 100644
+index 0000000..8d5cd65
+--- /dev/null
++++ b/taskboard/ratelimit.py
+@@ -0,0 +1,21 @@
++"""Fixed-window, in-memory rate limiting."""
++
++import threading
++
++
++class RateLimiter:
++    def __init__(self, limit, window):
++        self.limit = limit
++        self.window = window
++        self._hits = {}  # key -> (window start, count)
++        self._lock = threading.Lock()
++
++    def allow(self, key, now):
++        with self._lock:
++            # Drop finished windows so the table cannot grow without bound.
++            self._hits = {k: v for k, v in self._hits.items() if now - v[0] < self.window}
++            start, count = self._hits.get(key, (now, 0))
++            if count >= self.limit:
++                return False
++            self._hits[key] = (start, count + 1)
++            return True
+diff --git a/taskboard/server.py b/taskboard/server.py
+index d44dda0..54522f9 100644
+--- a/taskboard/server.py
++++ b/taskboard/server.py
+@@ -1,6 +1,7 @@
+ """Serve the App over HTTP with the standard library."""
+ 
+ import os
++import re
+ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+ 
+ from .app import App
+@@ -11,7 +12,13 @@ def make_handler(app):
+         def _serve(self):
+             length = int(self.headers.get("Content-Length") or 0)
+             body = self.rfile.read(length) if length else None
+-            response = app.request(self.command, self.path, body)
++            response = app.request(
++                self.command,
++                self.path,
++                body,
++                headers=self.headers,
++                client=self.client_address[0],
++            )
+             self.send_response(response.status)
+             for name, value in response.headers.items():
+                 self.send_header(name, value)
+@@ -19,6 +26,11 @@ def make_handler(app):
+             self.end_headers()
+             self.wfile.write(response.body)
+ 
++        def log_message(self, format, *args):
++            # Share tokens are part of the URL and must not reach the log.
++            message = re.sub(r"(shared(?:/|%2[Ff]))[^\s'\"]+", r"\1[redacted]", format % args)
++            super().log_message("%s", message)
++
+         do_GET = do_POST = do_PATCH = do_DELETE = _serve
+ 
+     return Handler
+@@ -26,7 +38,8 @@ def make_handler(app):
+ 
+ def main():
+     port = int(os.environ.get("PORT", "8000"))
+-    server = ThreadingHTTPServer(("127.0.0.1", port), make_handler(App()))
++    app = App(share_api_key=os.environ.get("TASKBOARD_SHARE_API_KEY"))
++    server = ThreadingHTTPServer(("127.0.0.1", port), make_handler(app))
+     print(f"Taskboard listening on http://127.0.0.1:{port}")
+     server.serve_forever()
+ 
+diff --git a/taskboard/store.py b/taskboard/store.py
+index 4290c26..c91f87c 100644
+--- a/taskboard/store.py
++++ b/taskboard/store.py
+@@ -1,10 +1,15 @@
+ """In-memory task storage."""
+ 
++import threading
++
+ 
+ class TaskStore:
+     def __init__(self):
+         self._tasks = {}
+         self._next_id = 1
++        self._shares = {}  # token digest -> (task id, expiry)
++        self._share_digests = {}  # task id -> its only live token digest
++        self._share_lock = threading.Lock()
+ 
+     def add(self, task):
+         task["id"] = self._next_id
+@@ -19,4 +24,16 @@ class TaskStore:
+         return [self._tasks[k] for k in sorted(self._tasks)]
+ 
+     def delete(self, task_id):
++        with self._share_lock:
++            self._shares.pop(self._share_digests.pop(task_id, None), None)
+         return self._tasks.pop(task_id, None) is not None
++
++    def set_share(self, task_id, digest, expires_at):
++        """Store a share link, replacing any earlier one for the task."""
++        with self._share_lock:
++            self._shares.pop(self._share_digests.get(task_id), None)
++            self._share_digests[task_id] = digest
++            self._shares[digest] = (task_id, expires_at)
++
++    def get_share(self, digest):
++        return self._shares.get(digest)
+diff --git a/tests/test_share.py b/tests/test_share.py
+new file mode 100644
+index 0000000..cdf0de9
+--- /dev/null
++++ b/tests/test_share.py
+@@ -0,0 +1,109 @@
++import io
++import threading
++import unittest
++import urllib.request
++from contextlib import redirect_stderr
++from datetime import datetime, timedelta, timezone
++from http.server import ThreadingHTTPServer
++
++from taskboard import App
++from taskboard.server import make_handler
++
++KEY = "test-share-key"
++
++
++class ShareTest(unittest.TestCase):
++    def setUp(self):
++        self.now = datetime(2027, 3, 10, 9, 0, 0, tzinfo=timezone.utc)
++        self.app = App(clock=lambda: self.now, share_api_key=KEY)
++        self.app.request("POST", "/tasks", {"title": "Report", "assignee": "ana", "due": "Friday"})
++
++    def share(self, task_id=1, key=KEY, body=None, app=None):
++        headers = {} if key is None else {"X-API-Key": key}
++        return (app or self.app).request("POST", f"/tasks/{task_id}/share", body, headers=headers)
++
++    def shared(self, token):
++        return self.app.request("GET", f"/shared/{token}")
++
++    def test_share_shows_only_allowed_fields(self):
++        res = self.share()
++        self.assertEqual(res.status, 201)
++        view = self.shared(res.json()["token"])
++        self.assertEqual(view.status, 200)
++        self.assertEqual(
++            view.json(), {"title": "Report", "description": "", "status": "todo", "due": "Friday"}
++        )
++
++    def test_key_is_required(self):
++        for key in (None, "", "wrong", "ключ"):
++            self.assertEqual(self.share(key=key).status, 401, key)
++        self.assertEqual(self.share(task_id=99, key="wrong").status, 401)
++
++    def test_denied_when_key_unset(self):
++        for configured in (None, ""):
++            app = App(share_api_key=configured)
++            for key in (None, "", KEY):
++                self.assertEqual(self.share(key=key, app=app).status, 401)
++
++    def test_bad_requests(self):
++        self.assertEqual(self.share(task_id=99).status, 404)
++        self.assertEqual(self.share(task_id="9" * 5000).status, 404)
++        self.assertEqual(self.share(body={"days": 30}).status, 400)
++        self.assertEqual(self.share(body=b"nope").status, 400)
++        for token in ("", "short", "a" * 44, "!" * 43):
++            self.assertEqual(self.shared(token).status, 400, token)
++        self.assertEqual(self.shared("a" * 43).status, 404)
++
++    def test_expires_after_seven_days(self):
++        token = self.share().json()["token"]
++        self.now += timedelta(days=7, seconds=-1)
++        self.assertEqual(self.shared(token).status, 200)
++        self.now += timedelta(seconds=1)
++        self.assertEqual(self.shared(token).status, 404)
++
++    def test_sharing_again_replaces_link(self):
++        old = self.share().json()["token"]
++        new = self.share().json()["token"]
++        self.assertNotEqual(old, new)
++        self.assertEqual(self.shared(old).status, 404)
++        self.assertEqual(self.shared(new).status, 200)
++
++    def test_deleted_task_link_stops(self):
++        token = self.share().json()["token"]
++        self.app.request("DELETE", "/tasks/1")
++        self.assertEqual(self.shared(token).status, 404)
++
++    def test_rate_limit_resets(self):
++        for _ in range(30):
++            self.assertEqual(self.share(key="wrong").status, 401)
++        self.assertEqual(self.share().status, 429)
++        for _ in range(30):
++            self.shared("a" * 43)
++        self.assertEqual(self.shared("a" * 43).status, 429)
++        self.now += timedelta(minutes=1)
++        self.assertEqual(self.share().status, 201)
++
++    def test_server_passes_key_and_redacts_token_in_log(self):
++        server = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(self.app))
++        threading.Thread(target=server.serve_forever, args=(0.01,), daemon=True).start()
++        base = f"http://127.0.0.1:{server.server_port}"
++        log = io.StringIO()
++        try:
++            with redirect_stderr(log):
++                request = urllib.request.Request(
++                    base + "/tasks/1/share", method="POST", headers={"X-API-Key": KEY}
++                )
++                with urllib.request.urlopen(request) as res:
++                    token = res.read().decode().split('"')[3]
++                with urllib.request.urlopen(f"{base}/shared/{token}") as res:
++                    self.assertEqual(res.status, 200)
++        finally:
++            server.shutdown()
++            server.server_close()
++        self.assertIn("/shared/[redacted]", log.getvalue())
++        self.assertNotIn(token, log.getvalue())
++        self.assertNotIn(KEY, log.getvalue())
++
++
++if __name__ == "__main__":
++    unittest.main()

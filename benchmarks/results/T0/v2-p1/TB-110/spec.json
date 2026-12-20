@@ -1,0 +1,37 @@
+{
+  "issueKey": "TB-110",
+  "createdAt": "2026-12-20T10:11:30.704Z",
+  "spec": "# Limit work in progress (TB-110)\n\nPeople keep starting new tasks before finishing old ones. Add a work-in-progress limit: a person can have at most 3 tasks in `doing` at once. Moving a task into `doing` (via `POST /tasks` or `PATCH /tasks/{id}`) beyond the limit should be rejected with an error.\n\n## Decisions\n- a1: Q: Does the limit also apply when a task already in `doing` is reassigned to someone who already has 3? A: Yes, reject any create or update that would leave a person with more than 3 `doing` tasks, including assignee-only changes (default, not confirmed)\n- a2: Q: How should `doing` tasks with no assignee be handled? A: An unassigned task cannot move into `doing`; the request is rejected with 409 Conflict.\n- a3: Q: Which assignee strings count as the same person for the limit? A: Trim whitespace and compare case-insensitively when counting, keeping the stored value and the `GET /tasks` filter as they are (default, not confirmed)\n\n## Team rules\n- b2: Check that the caller is allowed to do the action on every endpoint and action, and deny by default. (from baseline)\n- b3: Validate and bound all input: type, length, range and allowed values, with 400 on failure. (from baseline)\n- b11: On errors, fail closed: deny access and return a generic message without stack traces or internals. (from baseline)\n",
+  "decisions": [
+    {
+      "id": "a1",
+      "text": "Q: Does the limit also apply when a task already in `doing` is reassigned to someone who already has 3? A: Yes, reject any create or update that would leave a person with more than 3 `doing` tasks, including assignee-only changes (default, not confirmed)",
+      "source": "TB-110"
+    },
+    {
+      "id": "a2",
+      "text": "Q: How should `doing` tasks with no assignee be handled? A: An unassigned task cannot move into `doing`; the request is rejected with 409 Conflict.",
+      "source": "TB-110"
+    },
+    {
+      "id": "a3",
+      "text": "Q: Which assignee strings count as the same person for the limit? A: Trim whitespace and compare case-insensitively when counting, keeping the stored value and the `GET /tasks` filter as they are (default, not confirmed)",
+      "source": "TB-110"
+    },
+    {
+      "id": "b2",
+      "text": "Check that the caller is allowed to do the action on every endpoint and action, and deny by default.",
+      "source": "baseline"
+    },
+    {
+      "id": "b3",
+      "text": "Validate and bound all input: type, length, range and allowed values, with 400 on failure.",
+      "source": "baseline"
+    },
+    {
+      "id": "b11",
+      "text": "On errors, fail closed: deny access and return a generic message without stack traces or internals.",
+      "source": "baseline"
+    }
+  ]
+}

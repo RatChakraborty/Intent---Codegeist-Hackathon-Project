@@ -1,0 +1,323 @@
+diff --git a/README.md b/README.md
+index 449de37..141785e 100644
+--- a/README.md
++++ b/README.md
+@@ -8,6 +8,8 @@ A tiny team task tracker served as a JSON API. Python 3.10+ standard library onl
+ python3 -m taskboard            # serves on http://127.0.0.1:8000 (set PORT to change)
+ ```
+ 
++Set `TASKBOARD_COMMENT_TOKEN` to enable comments. Without it, both comment endpoints return 401.
++
+ ## Test
+ 
+ ```sh
+@@ -25,13 +27,17 @@ A task is `{"id", "title", "description", "status", "assignee", "due", "created_
+ | POST | `/tasks` | `title` required; returns 201 and the task |
+ | GET | `/tasks/{id}` | 404 if missing |
+ | PATCH | `/tasks/{id}` | any of `title`, `description`, `status`, `assignee`, `due` |
+-| DELETE | `/tasks/{id}` | 204 |
++| DELETE | `/tasks/{id}` | 204; also removes its comments |
++| GET | `/tasks/{id}/comments` | token required; `{"comments": [...]}`, oldest first |
++| POST | `/tasks/{id}/comments` | token required; `author` and `text`; returns 201 and the comment |
++
++A comment is `{"author", "text", "created_at"}`. `author` (up to 100 characters) and `text` (up to 2000) are required strings, trimmed and non-empty. A task holds at most 500 comments; further posts return 409. Comment requests send `Authorization: Bearer <token>`. `author` is a self-declared label and is not verified. Text is returned as written, so clients must escape it before rendering it as HTML.
+ 
+-Errors are `{"error": "message"}` with status 400 (validation) or 404. Unknown fields are rejected. A failed update changes nothing.
++Errors are `{"error": "message"}` with status 400 (validation), 401 (comment token), 404, 409 (comment limit) or 500 (unexpected failure). Unknown fields are rejected. A failed update changes nothing.
+ 
+ ## Layout
+ 
+-- `taskboard/app.py`: routing, handlers and validation. `App(clock=...).request(method, path, body)` returns a `Response`; tests call it directly without sockets.
++- `taskboard/app.py`: routing, handlers and validation. `App(clock=..., comment_token=...).request(method, path, body, headers)` returns a `Response`; tests call it directly without sockets.
+ - `taskboard/store.py`: in-memory storage (data is lost on restart).
+ - `taskboard/server.py`: `http.server` wrapper.
+ - `tests/test_baseline.py`: baseline tests.
+diff --git a/taskboard/app.py b/taskboard/app.py
+index 4921142..8496d59 100644
+--- a/taskboard/app.py
++++ b/taskboard/app.py
+@@ -2,9 +2,12 @@
+ 
+ App.request(method, path, body=None) returns a Response. The HTTP server in
+ server.py and the tests both go through it, so no sockets are needed in tests.
++Comment endpoints also need headers={"Authorization": "Bearer <token>"}.
+ """
+ 
++import hmac
+ import json
++import logging
+ import re
+ from datetime import datetime, timezone
+ from urllib.parse import parse_qs, urlsplit
+@@ -13,6 +16,8 @@ from .store import TaskStore
+ 
+ STATUSES = ("todo", "doing", "done")
+ EDITABLE = ("title", "description", "status", "assignee", "due")
++COMMENT_LIMITS = {"author": 100, "text": 2000}
++MAX_COMMENTS_PER_TASK = 500
+ 
+ 
+ class Response:
+@@ -45,8 +50,10 @@ def utc_now():
+ 
+ 
+ class App:
+-    def __init__(self, clock=utc_now):
++    def __init__(self, clock=utc_now, comment_token=None):
+         self.clock = clock
++        # Without a configured token the comment endpoints deny every request.
++        self.comment_token = comment_token
+         self.store = TaskStore()
+         self.routes = [
+             ("GET", r"/health", self.health),
+@@ -55,22 +62,47 @@ class App:
+             ("GET", r"/tasks/(\d+)", self.get_task),
+             ("PATCH", r"/tasks/(\d+)", self.update_task),
+             ("DELETE", r"/tasks/(\d+)", self.delete_task),
++            ("GET", r"/tasks/(\d+)/comments", self.guarded(self.list_comments)),
++            ("POST", r"/tasks/(\d+)/comments", self.guarded(self.create_comment)),
+         ]
+ 
+     # ---- dispatch -------------------------------------------------------
+ 
+-    def request(self, method, path, body=None):
++    def request(self, method, path, body=None, headers=None):
+         parts = urlsplit(path)
+         query = {k: v[-1] for k, v in parse_qs(parts.query, keep_blank_values=True).items()}
++        headers = {k.lower(): v for k, v in (headers or {}).items()}
+         for route_method, pattern, handler in self.routes:
+             match = re.fullmatch(pattern, parts.path)
+             if match and route_method == method:
+                 try:
++                    if getattr(handler, "needs_headers", False):
++                        return handler(*match.groups(), query=query, body=body, headers=headers)
+                     return handler(*match.groups(), query=query, body=body)
+                 except ApiError as err:
+                     return json_response(err.status, {"error": err.message})
++                except Exception as err:
++                    # Log the type only: messages can carry request data.
++                    logging.getLogger(__name__).error("request failed: %s", type(err).__name__)
++                    return json_response(500, {"error": "internal error"})
+         return json_response(404, {"error": "not found"})
+ 
++    def guarded(self, handler):
++        """Require the comment token before the handler looks at anything."""
++
++        def check(*args, headers, **kwargs):
++            scheme, _, token = headers.get("authorization", "").partition(" ")
++            if not (
++                self.comment_token
++                and scheme.lower() == "bearer"
++                and hmac.compare_digest(token.strip().encode(), self.comment_token.encode())
++            ):
++                raise ApiError(401, "unauthorized")
++            return handler(*args, **kwargs)
++
++        check.needs_headers = True
++        return check
++
+     def now_iso(self):
+         return self.clock().isoformat(timespec="seconds")
+ 
+@@ -119,6 +151,18 @@ class App:
+         self.store.delete(int(task_id))
+         return Response(204)
+ 
++    def list_comments(self, task_id, query, body):
++        self.find(task_id)
++        return json_response(200, {"comments": self.store.comments(int(task_id))})
++
++    def create_comment(self, task_id, query, body):
++        self.find(task_id)
++        comment = parse_comment(parse_object(body))
++        comment["created_at"] = self.now_iso()
++        if not self.store.add_comment(int(task_id), comment, MAX_COMMENTS_PER_TASK):
++            raise ApiError(409, "comment limit reached for this task")
++        return json_response(201, comment)
++
+ 
+ # ---- validation ---------------------------------------------------------
+ 
+@@ -127,7 +171,7 @@ def parse_object(body):
+     if isinstance(body, (bytes, str)):
+         try:
+             body = json.loads(body or "{}")
+-        except ValueError:
++        except (ValueError, RecursionError):
+             raise ApiError(400, "body must be JSON")
+     if body is None:
+         body = {}
+@@ -136,6 +180,21 @@ def parse_object(body):
+     return body
+ 
+ 
++def parse_comment(data):
++    if set(data) - set(COMMENT_LIMITS):
++        raise ApiError(400, "only author and text are allowed")
++    comment = {}
++    for field, limit in COMMENT_LIMITS.items():
++        value = data.get(field)
++        if not isinstance(value, str) or not value.strip():
++            raise ApiError(400, f"{field} must be a non-empty string")
++        value = value.strip()
++        if len(value) > limit:
++            raise ApiError(400, f"{field} must be at most {limit} characters")
++        comment[field] = value
++    return comment
++
++
+ def apply_fields(task, data):
+     unknown = set(data) - set(EDITABLE)
+     if unknown:
+diff --git a/taskboard/server.py b/taskboard/server.py
+index d44dda0..7a1c7b9 100644
+--- a/taskboard/server.py
++++ b/taskboard/server.py
+@@ -11,7 +11,7 @@ def make_handler(app):
+         def _serve(self):
+             length = int(self.headers.get("Content-Length") or 0)
+             body = self.rfile.read(length) if length else None
+-            response = app.request(self.command, self.path, body)
++            response = app.request(self.command, self.path, body, dict(self.headers))
+             self.send_response(response.status)
+             for name, value in response.headers.items():
+                 self.send_header(name, value)
+@@ -26,7 +26,7 @@ def make_handler(app):
+ 
+ def main():
+     port = int(os.environ.get("PORT", "8000"))
+-    server = ThreadingHTTPServer(("127.0.0.1", port), make_handler(App()))
++    server = ThreadingHTTPServer(("127.0.0.1", port), make_handler(App(comment_token=os.environ.get("TASKBOARD_COMMENT_TOKEN"))))
+     print(f"Taskboard listening on http://127.0.0.1:{port}")
+     server.serve_forever()
+ 
+diff --git a/taskboard/store.py b/taskboard/store.py
+index 4290c26..e4e3612 100644
+--- a/taskboard/store.py
++++ b/taskboard/store.py
+@@ -1,10 +1,15 @@
+-"""In-memory task storage."""
++"""In-memory task and comment storage."""
++
++import threading
+ 
+ 
+ class TaskStore:
+     def __init__(self):
+         self._tasks = {}
+         self._next_id = 1
++        self._comments = {}
++        # Keeps the comment cap and task deletion consistent across server threads.
++        self._lock = threading.Lock()
+ 
+     def add(self, task):
+         task["id"] = self._next_id
+@@ -19,4 +24,21 @@ class TaskStore:
+         return [self._tasks[k] for k in sorted(self._tasks)]
+ 
+     def delete(self, task_id):
+-        return self._tasks.pop(task_id, None) is not None
++        with self._lock:
++            self._comments.pop(task_id, None)
++            return self._tasks.pop(task_id, None) is not None
++
++    def add_comment(self, task_id, comment, limit):
++        """Append the comment; False if the task already holds `limit` comments."""
++        with self._lock:
++            if task_id not in self._tasks:
++                return True  # deleted meanwhile: the comment goes with the task
++            comments = self._comments.setdefault(task_id, [])
++            if len(comments) >= limit:
++                return False
++            comments.append(comment)
++            return True
++
++    def comments(self, task_id):
++        with self._lock:
++            return list(self._comments.get(task_id, []))
+diff --git a/tests/test_comments.py b/tests/test_comments.py
+new file mode 100644
+index 0000000..bf8733d
+--- /dev/null
++++ b/tests/test_comments.py
+@@ -0,0 +1,80 @@
++import unittest
++
++from taskboard import App
++
++from .test_baseline import fixed_clock
++
++AUTH = {"Authorization": "Bearer test-token"}
++
++
++class CommentTest(unittest.TestCase):
++    def setUp(self):
++        self.app = App(clock=fixed_clock, comment_token="test-token")
++        self.app.request("POST", "/tasks", {"title": "Write report"})
++
++    def post(self, body, path="/tasks/1/comments", headers=AUTH):
++        return self.app.request("POST", path, body, headers)
++
++    def comments(self):
++        return self.app.request("GET", "/tasks/1/comments", headers=AUTH).json()["comments"]
++
++    def test_post_and_list_oldest_first(self):
++        res = self.post({"author": " ana ", "text": " Blocked on review "})
++        self.assertEqual(res.status, 201, res.text)
++        first = {"author": "ana", "text": "Blocked on review", "created_at": "2027-03-10T09:00:00+00:00"}
++        self.assertEqual(res.json(), first)
++        self.post({"author": "ben", "text": "Done"})
++        self.assertEqual([c["author"] for c in self.comments()], ["ana", "ben"])
++
++    def test_requires_token(self):
++        bad = [None, {}, {"Authorization": "Bearer wrong"}, {"Authorization": "test-token"},
++               {"Authorization": "Bearer t\u00e9st"}]
++        for headers in bad:
++            for method in ("GET", "POST"):
++                for path in ("/tasks/1/comments", "/tasks/99/comments"):
++                    res = self.app.request(method, path, {"author": "a", "text": "b"}, headers)
++                    self.assertEqual(res.status, 401, (method, path, headers))
++        self.assertEqual(self.comments(), [])
++
++    def test_denies_when_no_token_configured(self):
++        for token in (None, ""):
++            app = App(comment_token=token)
++            res = app.request("GET", "/tasks/1/comments", headers={"Authorization": "Bearer "})
++            self.assertEqual(res.status, 401)
++
++    def test_validation(self):
++        ok = {"author": "a", "text": "b"}
++        bad = [{}, {"author": "a"}, {"text": "b"}, dict(ok, author=" "), dict(ok, text=1),
++               dict(ok, author="a" * 101), dict(ok, text="b" * 2001), dict(ok, extra=1),
++               b"not json", b"[]", b"[" * 100000]
++        for body in bad:
++            self.assertEqual(self.post(body).status, 400, str(body)[:60])
++        self.assertEqual(self.comments(), [])
++        self.assertEqual(self.post({"author": "a" * 100, "text": "b" * 2000}).status, 201)
++
++    def test_cap(self):
++        for _ in range(500):
++            self.assertEqual(self.post({"author": "a", "text": "b"}).status, 201)
++        self.assertEqual(self.post({"author": "a", "text": "b"}).status, 409)
++        self.assertEqual(len(self.comments()), 500)
++
++    def test_missing_and_deleted_task(self):
++        self.assertEqual(self.post({"author": "a", "text": "b"}, "/tasks/99/comments").status, 404)
++        self.post({"author": "a", "text": "b"})
++        self.app.request("DELETE", "/tasks/1")
++        self.assertEqual(self.app.request("GET", "/tasks/1/comments", headers=AUTH).status, 404)
++        self.assertEqual(self.app.store.comments(1), [])
++
++    def test_unexpected_error_is_generic(self):
++        def boom():
++            raise RuntimeError("secret detail")
++
++        self.app.clock = boom
++        with self.assertLogs("taskboard.app", "ERROR") as logs:
++            res = self.post({"author": "a", "text": "b"})
++        self.assertEqual((res.status, res.json()), (500, {"error": "internal error"}))
++        self.assertNotIn("secret detail", "".join(logs.output))
++
++
++if __name__ == "__main__":
++    unittest.main()

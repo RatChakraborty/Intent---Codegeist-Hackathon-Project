@@ -1,0 +1,79 @@
+{
+  "gaps": [
+    {
+      "question": "Who may download the workload report, given that Taskboard has no authentication or roles today?",
+      "options": [
+        "Require a manager token read from an environment variable and sent in a request header. Deny all requests if the variable is unset or the token is wrong. This means passing headers into App, and Excel users need a client that can send the header.",
+        "Add no check and rely on the server binding to 127.0.0.1, recorded as an explicit exception to the deny-by-default rule b2."
+      ],
+      "why": "The report shows each person's workload and rule b2 requires a permission check, but the code has no way to identify a manager.",
+      "recommended": 0
+    },
+    {
+      "question": "How should tasks with no assignee appear in the report?",
+      "options": [
+        "Add one row labelled `(unassigned)`, placed last",
+        "Leave them out, so only named people are listed",
+        "Add one row with an empty assignee cell, placed last"
+      ],
+      "why": "Assignee can be null, and this decides whether the totals cover all tasks or only assigned work.",
+      "recommended": 0
+    },
+    {
+      "question": "Should assignee values that differ only in case or surrounding spaces, such as `Ana` and `ana `, be counted as one person?",
+      "options": [
+        "Group by the exact stored string, matching the existing `assignee` filter",
+        "Trim and ignore case when grouping in the report only, showing the first-seen spelling by task id"
+      ],
+      "why": "Assignee is free text stored untrimmed, so one person could be split across rows and look less busy than they are.",
+      "recommended": 0
+    }
+  ],
+  "applied": [
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b2",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Check that the caller is allowed to do the action on every endpoint and action, and deny by default."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b3",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Validate and bound all input: type, length, range and allowed values, with 400 on failure."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b6",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Encode output for its context (HTML, URL, shell, CSV) before sending or rendering it."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b11",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "On errors, fail closed: deny access and return a generic message without stack traces or internals."
+    }
+  ],
+  "cost": 0.0244066
+}

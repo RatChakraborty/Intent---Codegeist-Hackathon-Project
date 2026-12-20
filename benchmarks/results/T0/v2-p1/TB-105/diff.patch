@@ -1,0 +1,208 @@
+diff --git a/README.md b/README.md
+index 449de37..0228b98 100644
+--- a/README.md
++++ b/README.md
+@@ -27,7 +27,21 @@ A task is `{"id", "title", "description", "status", "assignee", "due", "created_
+ | PATCH | `/tasks/{id}` | any of `title`, `description`, `status`, `assignee`, `due` |
+ | DELETE | `/tasks/{id}` | 204 |
+ 
+-Errors are `{"error": "message"}` with status 400 (validation) or 404. Unknown fields are rejected. A failed update changes nothing.
++Errors are `{"error": "message"}` with status 400 (validation), 404, 409 (status move not allowed) or 500 (generic `internal error`). Unknown fields are rejected. A failed update changes nothing.
++
++### Status workflow
++
++`PATCH` allows these status moves. Sending the current status is accepted and still refreshes `updated_at`.
++
++| From | To |
++| --- | --- |
++| `todo` | `doing` |
++| `doing` | `todo`, `done` |
++| `done` | `todo` |
++
++### Limits
++
++`title` 200 characters, `description` 5000, `assignee` 100, `due` 40. The HTTP server accepts request bodies up to 64 KiB.
+ 
+ ## Layout
+ 
+diff --git a/taskboard/app.py b/taskboard/app.py
+index 4921142..03e9f7c 100644
+--- a/taskboard/app.py
++++ b/taskboard/app.py
+@@ -5,6 +5,7 @@ server.py and the tests both go through it, so no sockets are needed in tests.
+ """
+ 
+ import json
++import logging
+ import re
+ from datetime import datetime, timezone
+ from urllib.parse import parse_qs, urlsplit
+@@ -13,6 +14,9 @@ from .store import TaskStore
+ 
+ STATUSES = ("todo", "doing", "done")
+ EDITABLE = ("title", "description", "status", "assignee", "due")
++# Status moves allowed through PATCH. Keeping the current status is always fine.
++TRANSITIONS = {"todo": ("doing",), "doing": ("todo", "done"), "done": ("todo",)}
++MAX_LENGTHS = {"title": 200, "description": 5000, "assignee": 100, "due": 40}
+ 
+ 
+ class Response:
+@@ -69,6 +73,9 @@ class App:
+                     return handler(*match.groups(), query=query, body=body)
+                 except ApiError as err:
+                     return json_response(err.status, {"error": err.message})
++                except Exception:
++                    logging.exception("unhandled error")
++                    return json_response(500, {"error": "internal error"})
+         return json_response(404, {"error": "not found"})
+ 
+     def now_iso(self):
+@@ -86,6 +93,10 @@ class App:
+         return json_response(200, {"ok": True})
+ 
+     def list_tasks(self, query, body):
++        if "status" in query:
++            check_status(query["status"])
++        if "assignee" in query:
++            check_length("assignee", query["assignee"])
+         tasks = self.store.all()
+         if "status" in query:
+             tasks = [t for t in tasks if t["status"] == query["status"]]
+@@ -110,6 +121,7 @@ class App:
+         data = parse_object(body)
+         candidate = dict(task)
+         apply_fields(candidate, data)
++        check_transition(task["status"], candidate["status"])
+         candidate["updated_at"] = self.now_iso()
+         task.update(candidate)
+         return json_response(200, task)
+@@ -127,7 +139,7 @@ def parse_object(body):
+     if isinstance(body, (bytes, str)):
+         try:
+             body = json.loads(body or "{}")
+-        except ValueError:
++        except (ValueError, RecursionError):
+             raise ApiError(400, "body must be JSON")
+     if body is None:
+         body = {}
+@@ -136,6 +148,22 @@ def parse_object(body):
+     return body
+ 
+ 
++def check_status(status):
++    if status not in STATUSES:
++        raise ApiError(400, "status must be one of " + ", ".join(STATUSES))
++
++
++def check_length(field, value):
++    limit = MAX_LENGTHS[field]
++    if len(value) > limit:
++        raise ApiError(400, f"{field} must be at most {limit} characters")
++
++
++def check_transition(current, new):
++    if new != current and new not in TRANSITIONS[current]:
++        raise ApiError(409, f"cannot move task from {current} to {new}")
++
++
+ def apply_fields(task, data):
+     unknown = set(data) - set(EDITABLE)
+     if unknown:
+@@ -144,22 +172,23 @@ def apply_fields(task, data):
+         title = data["title"]
+         if not isinstance(title, str) or not title.strip():
+             raise ApiError(400, "title must be a non-empty string")
+-        if len(title) > 200:
+-            raise ApiError(400, "title must be at most 200 characters")
++        check_length("title", title)
+         task["title"] = title.strip()
+     if "description" in data:
+         if not isinstance(data["description"], str):
+             raise ApiError(400, "description must be a string")
++        check_length("description", data["description"])
+         task["description"] = data["description"]
+     if "status" in data:
+-        if data["status"] not in STATUSES:
+-            raise ApiError(400, "status must be one of " + ", ".join(STATUSES))
++        check_status(data["status"])
+         task["status"] = data["status"]
+     if "assignee" in data:
+         if data["assignee"] is not None and not isinstance(data["assignee"], str):
+             raise ApiError(400, "assignee must be a string or null")
++        check_length("assignee", data["assignee"] or "")
+         task["assignee"] = data["assignee"] or None
+     if "due" in data:
+         if data["due"] is not None and not isinstance(data["due"], str):
+             raise ApiError(400, "due must be a string or null")
++        check_length("due", data["due"] or "")
+         task["due"] = data["due"] or None
+diff --git a/taskboard/server.py b/taskboard/server.py
+index d44dda0..6cdfa3b 100644
+--- a/taskboard/server.py
++++ b/taskboard/server.py
+@@ -3,15 +3,23 @@
+ import os
+ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+ 
+-from .app import App
++from .app import App, json_response
++
++MAX_BODY_BYTES = 64 * 1024
+ 
+ 
+ def make_handler(app):
+     class Handler(BaseHTTPRequestHandler):
+         def _serve(self):
+-            length = int(self.headers.get("Content-Length") or 0)
+-            body = self.rfile.read(length) if length else None
+-            response = app.request(self.command, self.path, body)
++            try:
++                length = int(self.headers.get("Content-Length") or 0)
++            except ValueError:
++                length = -1
++            if 0 <= length <= MAX_BODY_BYTES:
++                body = self.rfile.read(length) if length else None
++                response = app.request(self.command, self.path, body)
++            else:
++                response = json_response(400, {"error": "invalid or too large Content-Length"})
+             self.send_response(response.status)
+             for name, value in response.headers.items():
+                 self.send_header(name, value)
+diff --git a/tests/test_baseline.py b/tests/test_baseline.py
+index b72f6e9..5b9028d 100644
+--- a/tests/test_baseline.py
++++ b/tests/test_baseline.py
+@@ -73,6 +73,33 @@ class TaskboardTest(unittest.TestCase):
+         self.assertEqual(res.status, 400)
+         self.assertIsNone(self.app.request("GET", f"/tasks/{task['id']}").json()["assignee"])
+ 
++    def test_status_moves(self):
++        allowed = {("todo", "doing"), ("doing", "todo"), ("doing", "done"), ("done", "todo")}
++        for start in ("todo", "doing", "done"):
++            for target in ("todo", "doing", "done"):
++                with self.subTest(start=start, target=target):
++                    path = f"/tasks/{self.create(status=start)['id']}"
++                    res = self.app.request("PATCH", path, {"status": target, "assignee": "ana"})
++                    ok = start == target or (start, target) in allowed
++                    self.assertEqual(res.status, 200 if ok else 409, res.text)
++                    task = self.app.request("GET", path).json()
++                    self.assertEqual(task["status"], target if ok else start)
++                    self.assertEqual(task["assignee"], "ana" if ok else None)
++
++    def test_input_bounds(self):
++        for field, limit in (("description", 5000), ("assignee", 100), ("due", 40)):
++            with self.subTest(field=field):
++                self.create(**{field: "x" * limit})
++                res = self.app.request("POST", "/tasks", {"title": "a", field: "x" * (limit + 1)})
++                self.assertEqual(res.status, 400)
++        self.assertEqual(self.app.request("GET", "/tasks?status=nope").status, 400)
++
++    def test_unexpected_error_is_generic(self):
++        self.app.store.all = lambda: 1 / 0
++        with self.assertLogs(level="ERROR"):
++            res = self.app.request("GET", "/tasks")
++        self.assertEqual((res.status, res.json()), (500, {"error": "internal error"}))
++
+     def test_delete(self):
+         task = self.create()
+         self.assertEqual(self.app.request("DELETE", f"/tasks/{task['id']}").status, 204)

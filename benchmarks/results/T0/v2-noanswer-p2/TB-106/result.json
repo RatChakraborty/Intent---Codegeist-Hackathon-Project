@@ -1,0 +1,38 @@
+{
+  "issueKey": "TB-106",
+  "specCreatedAt": "2026-12-20T10:34:48.130Z",
+  "model": "intent-checker:v1",
+  "checkedAt": "2026-12-20T10:36:32Z",
+  "results": [
+    {
+      "id": "a1",
+      "verdict": "followed",
+      "evidence": "missing = [str(i) for i, task in zip(ids, tasks) if task is None]"
+    },
+    {
+      "id": "a2",
+      "verdict": "followed",
+      "evidence": "expected = os.environ.get(TOKEN_ENV, \"\").strip()"
+    },
+    {
+      "id": "a3",
+      "verdict": "followed",
+      "evidence": "raise ApiError(400, f\"ids must be a list of 1 to {MAX_BULK_IDS} task ids\")"
+    },
+    {
+      "id": "b2",
+      "verdict": "followed",
+      "evidence": "require_token(headers)"
+    },
+    {
+      "id": "b3",
+      "verdict": "followed",
+      "evidence": "if not all(type(i) is int and 1 <= i <= MAX_ID for i in ids):"
+    },
+    {
+      "id": "b11",
+      "verdict": "followed",
+      "evidence": "return json_response(500, {\"error\": \"internal error\"})"
+    }
+  ]
+}

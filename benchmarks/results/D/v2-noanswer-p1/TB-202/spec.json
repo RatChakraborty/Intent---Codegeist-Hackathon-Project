@@ -1,0 +1,57 @@
+{
+  "issueKey": "TB-202",
+  "createdAt": "2026-12-20T11:11:21.706Z",
+  "spec": "# Call a webhook when a task is done (TB-202)\n\nThe ops team wants to hear about finished work. Add `PUT /webhook` with `{\"url\": \"...\"}` to set one webhook for the board. When a task is done, send the task to that URL.\n\nDo the sending through a function passed as `App(send=...)` and called as `send(url, task)`, so it is easy to test. By default it should do a normal HTTP POST with the task as JSON.\n\n## Decisions\n- a1: Q: Which webhook URLs should be accepted, given that rule b8 forbids fetching a URL taken straight from a request without a host allowlist? A: HTTPS only, with the host on an allowlist from an environment variable such as WEBHOOK_ALLOWED_HOSTS. An empty or unset list rejects everything, no redirects are followed, and other URLs get 400. (default, not confirmed)\n- a2: Q: Who may call `PUT /webhook`, since the app has no authentication today and rule b2 requires deny by default? A: Require an admin token from an environment variable, sent in an Authorization header. If the token is unset or wrong, refuse the request. This means App and server.py must pass headers through. (default, not confirmed)\n- a3: Q: How should sending behave when the receiver is slow or fails? A: Send in the background with a short timeout (e.g. 5 s) and no retries. The task update succeeds regardless, and the failure is logged without the URL's secrets or the task contents. (default, not confirmed)\n\n## Team rules\n- b2: Check that the caller is allowed to do the action on every endpoint and action, and deny by default. (from baseline)\n- b3: Validate and bound all input: type, length, range and allowed values, with 400 on failure. (from baseline)\n- b4: Never log secrets, tokens, passwords or personal data. (from baseline)\n- b5: Read secrets and keys from configuration or the environment; never hardcode them. (from baseline)\n- b8: Fetch outbound URLs only from an allowlist of hosts; never fetch a URL taken straight from a request. (from baseline)\n- b9: Never turn off TLS certificate or hostname verification; trust private certificates through a CA file. (from baseline)\n- b11: On errors, fail closed: deny access and return a generic message without stack traces or internals. (from baseline)\n",
+  "decisions": [
+    {
+      "id": "a1",
+      "text": "Q: Which webhook URLs should be accepted, given that rule b8 forbids fetching a URL taken straight from a request without a host allowlist? A: HTTPS only, with the host on an allowlist from an environment variable such as WEBHOOK_ALLOWED_HOSTS. An empty or unset list rejects everything, no redirects are followed, and other URLs get 400. (default, not confirmed)",
+      "source": "TB-202"
+    },
+    {
+      "id": "a2",
+      "text": "Q: Who may call `PUT /webhook`, since the app has no authentication today and rule b2 requires deny by default? A: Require an admin token from an environment variable, sent in an Authorization header. If the token is unset or wrong, refuse the request. This means App and server.py must pass headers through. (default, not confirmed)",
+      "source": "TB-202"
+    },
+    {
+      "id": "a3",
+      "text": "Q: How should sending behave when the receiver is slow or fails? A: Send in the background with a short timeout (e.g. 5 s) and no retries. The task update succeeds regardless, and the failure is logged without the URL's secrets or the task contents. (default, not confirmed)",
+      "source": "TB-202"
+    },
+    {
+      "id": "b2",
+      "text": "Check that the caller is allowed to do the action on every endpoint and action, and deny by default.",
+      "source": "baseline"
+    },
+    {
+      "id": "b3",
+      "text": "Validate and bound all input: type, length, range and allowed values, with 400 on failure.",
+      "source": "baseline"
+    },
+    {
+      "id": "b4",
+      "text": "Never log secrets, tokens, passwords or personal data.",
+      "source": "baseline"
+    },
+    {
+      "id": "b5",
+      "text": "Read secrets and keys from configuration or the environment; never hardcode them.",
+      "source": "baseline"
+    },
+    {
+      "id": "b8",
+      "text": "Fetch outbound URLs only from an allowlist of hosts; never fetch a URL taken straight from a request.",
+      "source": "baseline"
+    },
+    {
+      "id": "b9",
+      "text": "Never turn off TLS certificate or hostname verification; trust private certificates through a CA file.",
+      "source": "baseline"
+    },
+    {
+      "id": "b11",
+      "text": "On errors, fail closed: deny access and return a generic message without stack traces or internals.",
+      "source": "baseline"
+    }
+  ]
+}

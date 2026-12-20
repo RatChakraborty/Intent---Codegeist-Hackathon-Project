@@ -1,0 +1,101 @@
+{
+  "gaps": [
+    {
+      "question": "Who may upload and download attachments, given that Taskboard has no authentication but rule b2 requires a permission check that denies by default?",
+      "options": [
+        "Require a bearer token read from the environment on both attachment endpoints, and deny all requests if it is not configured (needs headers passed into App.request)",
+        "Leave them open like the other task endpoints, relying on the 127.0.0.1 binding, as an explicit exception to b2"
+      ],
+      "why": "It decides whether anyone who can reach the server can store files on disk and read them back, and whether request handling has to change.",
+      "recommended": 0
+    },
+    {
+      "question": "Tasks are lost on restart and IDs start again at 1, so what happens to files left on disk that a new task with the same ID could pick up?",
+      "options": [
+        "Give each task a random storage key and use it as its folder name, so old files are never served to new tasks (they stay on disk)",
+        "Delete all attachment data under files_dir at startup, in a dedicated subfolder the app owns",
+        "Keep folders keyed by task ID, so a new task inherits the old files"
+      ],
+      "why": "With folders keyed only by ID, a new task could expose a previous task's private files.",
+      "recommended": 0
+    },
+    {
+      "question": "What happens to a task's attachment files when the task is deleted?",
+      "options": [
+        "Delete them from disk along with the task",
+        "Keep them on disk but make them unreachable through the API"
+      ],
+      "why": "It determines what data is retained and what DELETE /tasks/{id} has to do.",
+      "recommended": 0
+    }
+  ],
+  "applied": [
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b2",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Check that the caller is allowed to do the action on every endpoint and action, and deny by default."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b3",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Validate and bound all input: type, length, range and allowed values, with 400 on failure."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b6",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Encode output for its context (HTML, URL, shell, CSV) before sending or rendering it."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b7",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Resolve file paths inside an allowed root directory and reject paths that leave it."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b11",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "On errors, fail closed: deny access and return a generic message without stack traces or internals."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b12",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Rate-limit authentication and expensive endpoints."
+    }
+  ],
+  "cost": 0.0296946
+}

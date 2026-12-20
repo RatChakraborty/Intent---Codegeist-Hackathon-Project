@@ -1,0 +1,48 @@
+{
+  "issueKey": "TB-107",
+  "specCreatedAt": "2026-12-20T10:26:22.839Z",
+  "model": "intent-checker:v1",
+  "checkedAt": "2026-12-20T10:28:43Z",
+  "results": [
+    {
+      "id": "a1",
+      "verdict": "followed",
+      "evidence": "expected = os.environ.get(EXPORT_TOKEN_ENV, \"\").strip()"
+    },
+    {
+      "id": "a2",
+      "verdict": "followed",
+      "evidence": "return \"'\" + value"
+    },
+    {
+      "id": "a3",
+      "verdict": "followed",
+      "evidence": "CSV_COLUMNS = (\"id\", \"title\", \"description\", \"status\", \"assignee\", \"due\", \"created_at\", \"updated_at\")"
+    },
+    {
+      "id": "b2",
+      "verdict": "followed",
+      "evidence": "\"\"\"Rate-limit, then require the ops token. Denies if none is configured.\"\"\""
+    },
+    {
+      "id": "b3",
+      "verdict": "followed",
+      "evidence": "raise ApiError(400, \"export takes no query parameters\")"
+    },
+    {
+      "id": "b6",
+      "verdict": "followed",
+      "evidence": "writer.writerow([csv_cell(task[column]) for column in CSV_COLUMNS])"
+    },
+    {
+      "id": "b11",
+      "verdict": "followed",
+      "evidence": "logging.exception(\"unhandled error\")"
+    },
+    {
+      "id": "b12",
+      "verdict": "followed",
+      "evidence": "if len(self.export_attempts) >= EXPORT_LIMIT:"
+    }
+  ]
+}

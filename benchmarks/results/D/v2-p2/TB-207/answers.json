@@ -1,0 +1,16 @@
+[
+  {
+    "answer": "Only an admin may reset: the request body must have a `token` equal to the `TASKBOARD_ADMIN_TOKEN` environment variable. Otherwise return 403 and delete nothing, also when the variable is not set.",
+    "decisions": [
+      "TB-207.2"
+    ],
+    "question": "Who may call `POST /admin/reset`, given that the app has no authentication or roles?"
+  },
+  {
+    "answer": "Task ids carry on after a reset; they do not start again at 1.",
+    "decisions": [
+      "TB-207.1"
+    ],
+    "question": "After a reset, should task ids restart at 1 or continue from the last used id?"
+  }
+]

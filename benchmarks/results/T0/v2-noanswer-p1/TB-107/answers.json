@@ -1,0 +1,17 @@
+[
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "Who may call the export, given that Taskboard has no authentication or roles and rule b2 requires deny by default?"
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "How should cells that a spreadsheet could run as formulas (starting with =, +, -, @, tab or carriage return) be handled?"
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "Which columns should the CSV contain?"
+  }
+]

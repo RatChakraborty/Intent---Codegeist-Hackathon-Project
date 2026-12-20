@@ -1,0 +1,17 @@
+[
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "Who may call GET and PUT /settings/calendar, given that the app has no authentication today?"
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "What should GET (and the PUT response) return for api_key?"
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "Which url values should PUT accept? Anything else gets a 400."
+  }
+]

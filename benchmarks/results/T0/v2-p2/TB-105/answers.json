@@ -1,0 +1,20 @@
+[
+  {
+    "answer": "`todo` cannot go straight to `done`; it must pass through `doing`. A `done` task can only be reopened to `todo`, so `done` to `doing` is rejected; both rejected moves return 409 Conflict.",
+    "decisions": [
+      "TB-105.1",
+      "TB-105.2"
+    ],
+    "question": "Which status moves should PATCH allow?"
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "What should happen when a PATCH sends the task's current status?"
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "Should POST /tasks still be able to create a task directly in `doing` or `done`?"
+  }
+]

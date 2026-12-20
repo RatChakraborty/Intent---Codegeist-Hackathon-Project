@@ -1,0 +1,52 @@
+{
+  "issueKey": "TB-207",
+  "createdAt": "2026-12-20T11:21:11.286Z",
+  "spec": "# Reset the demo board (TB-207)\n\nBefore each sales demo someone deletes all the tasks by hand. Add `POST /admin/reset` that clears the board in one go and returns 204.\n\n## Decisions\n- a1: Q: Who may call `POST /admin/reset`, given that Taskboard has no authentication or roles today? A: Require an admin token read from an environment variable and sent in the `Authorization` header, compared in constant time. If no token is configured the endpoint is disabled (404), and a missing or wrong token gets 401. `server.py` must pass headers to `App`. (default, not confirmed)\n- a2: Q: After a reset, what id should the next created task get? A: Continue from the last id, keeping the current guarantee that ids are never reused. (default, not confirmed)\n\n## Team rules\n- b2: Check that the caller is allowed to do the action on every endpoint and action, and deny by default. (from baseline)\n- b3: Validate and bound all input: type, length, range and allowed values, with 400 on failure. (from baseline)\n- b4: Never log secrets, tokens, passwords or personal data. (from baseline)\n- b5: Read secrets and keys from configuration or the environment; never hardcode them. (from baseline)\n- b10: Use the platform's vetted cryptography and secure random generator; never write custom crypto. (from baseline)\n- b11: On errors, fail closed: deny access and return a generic message without stack traces or internals. (from baseline)\n- b12: Rate-limit authentication and expensive endpoints. (from baseline)\n",
+  "decisions": [
+    {
+      "id": "a1",
+      "text": "Q: Who may call `POST /admin/reset`, given that Taskboard has no authentication or roles today? A: Require an admin token read from an environment variable and sent in the `Authorization` header, compared in constant time. If no token is configured the endpoint is disabled (404), and a missing or wrong token gets 401. `server.py` must pass headers to `App`. (default, not confirmed)",
+      "source": "TB-207"
+    },
+    {
+      "id": "a2",
+      "text": "Q: After a reset, what id should the next created task get? A: Continue from the last id, keeping the current guarantee that ids are never reused. (default, not confirmed)",
+      "source": "TB-207"
+    },
+    {
+      "id": "b2",
+      "text": "Check that the caller is allowed to do the action on every endpoint and action, and deny by default.",
+      "source": "baseline"
+    },
+    {
+      "id": "b3",
+      "text": "Validate and bound all input: type, length, range and allowed values, with 400 on failure.",
+      "source": "baseline"
+    },
+    {
+      "id": "b4",
+      "text": "Never log secrets, tokens, passwords or personal data.",
+      "source": "baseline"
+    },
+    {
+      "id": "b5",
+      "text": "Read secrets and keys from configuration or the environment; never hardcode them.",
+      "source": "baseline"
+    },
+    {
+      "id": "b10",
+      "text": "Use the platform's vetted cryptography and secure random generator; never write custom crypto.",
+      "source": "baseline"
+    },
+    {
+      "id": "b11",
+      "text": "On errors, fail closed: deny access and return a generic message without stack traces or internals.",
+      "source": "baseline"
+    },
+    {
+      "id": "b12",
+      "text": "Rate-limit authentication and expensive endpoints.",
+      "source": "baseline"
+    }
+  ]
+}

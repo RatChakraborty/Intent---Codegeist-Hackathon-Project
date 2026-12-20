@@ -1,0 +1,83 @@
+diff --git a/README.md b/README.md
+index 449de37..c7961d7 100644
+--- a/README.md
++++ b/README.md
+@@ -21,7 +21,7 @@ A task is `{"id", "title", "description", "status", "assignee", "due", "created_
+ | Method | Path | Notes |
+ | --- | --- | --- |
+ | GET | `/health` | `{"ok": true}` |
+-| GET | `/tasks` | `{"tasks": [...]}` in id order; optional `status` and `assignee` filters |
++| GET | `/tasks` | `{"tasks": [...]}` in id order; optional `status`, `assignee` and `q` filters, which combine. `q` is a case-insensitive literal substring search of title or description; surrounding whitespace is trimmed, a blank value is ignored, and more than 200 characters returns 400 |
+ | POST | `/tasks` | `title` required; returns 201 and the task |
+ | GET | `/tasks/{id}` | 404 if missing |
+ | PATCH | `/tasks/{id}` | any of `title`, `description`, `status`, `assignee`, `due` |
+diff --git a/taskboard/app.py b/taskboard/app.py
+index 4921142..cd7a60a 100644
+--- a/taskboard/app.py
++++ b/taskboard/app.py
+@@ -13,6 +13,7 @@ from .store import TaskStore
+ 
+ STATUSES = ("todo", "doing", "done")
+ EDITABLE = ("title", "description", "status", "assignee", "due")
++MAX_QUERY_LENGTH = 200
+ 
+ 
+ class Response:
+@@ -91,6 +92,15 @@ class App:
+             tasks = [t for t in tasks if t["status"] == query["status"]]
+         if "assignee" in query:
+             tasks = [t for t in tasks if t["assignee"] == query["assignee"]]
++        text = query.get("q", "").strip()
++        if len(text) > MAX_QUERY_LENGTH:
++            raise ApiError(400, f"q must be at most {MAX_QUERY_LENGTH} characters")
++        if text:
++            needle = text.casefold()
++            tasks = [
++                t for t in tasks
++                if needle in t["title"].casefold() or needle in t["description"].casefold()
++            ]
+         return json_response(200, {"tasks": tasks})
+ 
+     def create_task(self, query, body):
+diff --git a/tests/test_baseline.py b/tests/test_baseline.py
+index b72f6e9..2bd7b4c 100644
+--- a/tests/test_baseline.py
++++ b/tests/test_baseline.py
+@@ -55,6 +55,37 @@ class TaskboardTest(unittest.TestCase):
+         ana = self.app.request("GET", "/tasks?assignee=ana").json()["tasks"]
+         self.assertEqual([t["title"] for t in ana], ["a", "c"])
+ 
++    def search(self, query):
++        res = self.app.request("GET", "/tasks?" + query)
++        self.assertEqual(res.status, 200, res.text)
++        return [t["title"] for t in res.json()["tasks"]]
++
++    def test_search_title_and_description(self):
++        self.create(title="Fix Login", assignee="ana")
++        self.create(title="b", description="the LOGIN page", status="doing")
++        self.create(title="c", assignee="login")
++        self.assertEqual(self.search("q=login"), ["Fix Login", "b"])
++        self.assertEqual(self.search("q=+login+"), ["Fix Login", "b"])
++        self.assertEqual(self.search("q=login&status=doing"), ["b"])
++        self.assertEqual(self.search("q=login&assignee=ana"), ["Fix Login"])
++        self.assertEqual(self.search("q=missing"), [])
++
++    def test_search_is_literal_casefolded_and_per_field(self):
++        self.create(title="Stra\u00dfe", description="a.b")
++        self.create(title="foo", description="bar axb")
++        self.assertEqual(self.search("q=STRASSE"), ["Stra\u00dfe"])
++        self.assertEqual(self.search("q=a.b"), ["Stra\u00dfe"])
++        self.assertEqual(self.search("q=foo+bar"), [])
++
++    def test_blank_search_is_ignored(self):
++        self.create(title="a")
++        self.assertEqual(self.search("q="), ["a"])
++        self.assertEqual(self.search("q=+%09+"), ["a"])
++
++    def test_search_length_is_bounded(self):
++        self.assertEqual(self.search("q=" + "x" * 200), [])
++        self.assertEqual(self.app.request("GET", "/tasks?q=" + "x" * 201).status, 400)
++
+     def test_get_and_missing(self):
+         task = self.create()
+         self.assertEqual(self.app.request("GET", f"/tasks/{task['id']}").json(), task)

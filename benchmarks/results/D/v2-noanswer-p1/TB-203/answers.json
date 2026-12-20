@@ -1,0 +1,17 @@
+[
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "Who may download the workload report, given that Taskboard has no authentication or roles today?"
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "How should tasks with no assignee appear in the report?"
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "Should assignee values that differ only in case or surrounding spaces, such as `Ana` and `ana `, be counted as one person?"
+  }
+]

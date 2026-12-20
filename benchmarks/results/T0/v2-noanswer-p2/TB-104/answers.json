@@ -1,0 +1,17 @@
+[
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "Should a task with status `done` be flagged as overdue when its due date has passed?"
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "`due` is currently any free-form string. How should create and PATCH handle a value that is not a real `YYYY-MM-DD` date (e.g. `tomorrow` or `2027-02-30`)?"
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "When does a task become overdue relative to its due date?"
+  }
+]

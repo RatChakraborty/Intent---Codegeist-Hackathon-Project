@@ -1,0 +1,252 @@
+diff --git a/README.md b/README.md
+index 449de37..8ebd80f 100644
+--- a/README.md
++++ b/README.md
+@@ -8,6 +8,8 @@ A tiny team task tracker served as a JSON API. Python 3.10+ standard library onl
+ python3 -m taskboard            # serves on http://127.0.0.1:8000 (set PORT to change)
+ ```
+ 
++Set `TASKBOARD_ADMIN_TOKEN` to allow changing the reminder template. It is read at startup.
++
+ ## Test
+ 
+ ```sh
+@@ -26,8 +28,12 @@ A task is `{"id", "title", "description", "status", "assignee", "due", "created_
+ | GET | `/tasks/{id}` | 404 if missing |
+ | PATCH | `/tasks/{id}` | any of `title`, `description`, `status`, `assignee`, `due` |
+ | DELETE | `/tasks/{id}` | 204 |
++| PUT | `/reminder-template` | `{"template": "..."}`; needs `Authorization: Bearer <admin token>`; returns 200 |
++| GET | `/tasks/{id}/reminder` | `{"text": "..."}`; 404 if the task is missing or no template is set |
++
++Errors are `{"error": "message"}` with status 400 (validation), 401 (missing or wrong token), 403 (no admin token configured), 404 or 500. Unknown fields are rejected. A failed update changes nothing.
+ 
+-Errors are `{"error": "message"}` with status 400 (validation) or 404. Unknown fields are rejected. A failed update changes nothing.
++There is one reminder template for the whole app (at most 1000 characters). It may use any task field as a placeholder, such as `{title}`; all other braces, including format specifiers and `{{`, are rejected. A `null` value renders as empty text.
+ 
+ ## Layout
+ 
+diff --git a/taskboard/app.py b/taskboard/app.py
+index 4921142..e002c9d 100644
+--- a/taskboard/app.py
++++ b/taskboard/app.py
+@@ -1,10 +1,13 @@
+ """Request handling for the Taskboard API.
+ 
+-App.request(method, path, body=None) returns a Response. The HTTP server in
++App.request(method, path, body=None, headers=None) returns a Response. The HTTP server in
+ server.py and the tests both go through it, so no sockets are needed in tests.
+ """
+ 
++import hmac
+ import json
++import logging
++import os
+ import re
+ from datetime import datetime, timezone
+ from urllib.parse import parse_qs, urlsplit
+@@ -13,6 +16,9 @@ from .store import TaskStore
+ 
+ STATUSES = ("todo", "doing", "done")
+ EDITABLE = ("title", "description", "status", "assignee", "due")
++TASK_FIELDS = ("id", *EDITABLE, "created_at", "updated_at")
++MAX_TEMPLATE_LENGTH = 1000
++PLACEHOLDER = re.compile(r"\{(%s)\}" % "|".join(TASK_FIELDS))
+ 
+ 
+ class Response:
+@@ -47,6 +53,7 @@ def utc_now():
+ class App:
+     def __init__(self, clock=utc_now):
+         self.clock = clock
++        self.admin_token = os.environ.get("TASKBOARD_ADMIN_TOKEN", "").strip()
+         self.store = TaskStore()
+         self.routes = [
+             ("GET", r"/health", self.health),
+@@ -55,20 +62,28 @@ class App:
+             ("GET", r"/tasks/(\d+)", self.get_task),
+             ("PATCH", r"/tasks/(\d+)", self.update_task),
+             ("DELETE", r"/tasks/(\d+)", self.delete_task),
++            ("GET", r"/tasks/(\d+)/reminder", self.get_reminder),
++            ("PUT", r"/reminder-template", self.put_reminder_template),
+         ]
+ 
+     # ---- dispatch -------------------------------------------------------
+ 
+-    def request(self, method, path, body=None):
++    def request(self, method, path, body=None, headers=None):
++        headers = {k.lower(): v for k, v in (headers or {}).items()}
+         parts = urlsplit(path)
+         query = {k: v[-1] for k, v in parse_qs(parts.query, keep_blank_values=True).items()}
+         for route_method, pattern, handler in self.routes:
+             match = re.fullmatch(pattern, parts.path)
+             if match and route_method == method:
+                 try:
++                    if handler == self.put_reminder_template:
++                        self.require_admin(headers)
+                     return handler(*match.groups(), query=query, body=body)
+                 except ApiError as err:
+                     return json_response(err.status, {"error": err.message})
++                except Exception:
++                    logging.exception("unhandled error")
++                    return json_response(500, {"error": "internal error"})
+         return json_response(404, {"error": "not found"})
+ 
+     def now_iso(self):
+@@ -80,6 +95,15 @@ class App:
+             raise ApiError(404, "task not found")
+         return task
+ 
++    def require_admin(self, headers):
++        if not self.admin_token:
++            raise ApiError(403, "forbidden")
++        scheme, _, token = headers.get("authorization", "").partition(" ")
++        if scheme.lower() != "bearer" or not hmac.compare_digest(
++            token.strip().encode("utf-8", "replace"), self.admin_token.encode("utf-8", "replace")
++        ):
++            raise ApiError(401, "unauthorized")
++
+     # ---- handlers -------------------------------------------------------
+ 
+     def health(self, query, body):
+@@ -119,6 +143,20 @@ class App:
+         self.store.delete(int(task_id))
+         return Response(204)
+ 
++    def put_reminder_template(self, query, body):
++        template = parse_template(parse_object(body))
++        self.store.reminder_template = template
++        return json_response(200, {"template": template})
++
++    def get_reminder(self, task_id, query, body):
++        task = self.find(task_id)
++        template = self.store.reminder_template
++        if template is None:
++            raise ApiError(404, "reminder template not set")
++        # A single pass, so braces inside task values are never expanded.
++        text = PLACEHOLDER.sub(lambda m: "" if task[m[1]] is None else str(task[m[1]]), template)
++        return json_response(200, {"text": text})
++
+ 
+ # ---- validation ---------------------------------------------------------
+ 
+@@ -136,6 +174,22 @@ def parse_object(body):
+     return body
+ 
+ 
++def parse_template(data):
++    unknown = set(data) - {"template"}
++    if unknown:
++        raise ApiError(400, "unknown field: " + ", ".join(sorted(unknown)))
++    template = data.get("template")
++    if not isinstance(template, str) or not template.strip():
++        raise ApiError(400, "template must be a non-empty string")
++    if len(template) > MAX_TEMPLATE_LENGTH:
++        raise ApiError(400, f"template must be at most {MAX_TEMPLATE_LENGTH} characters")
++    # Any brace left after removing the valid placeholders is not allowed.
++    if re.search(r"[{}]", PLACEHOLDER.sub("", template)):
++        allowed = ", ".join("{%s}" % name for name in TASK_FIELDS)
++        raise ApiError(400, "braces are only allowed in these placeholders: " + allowed)
++    return template
++
++
+ def apply_fields(task, data):
+     unknown = set(data) - set(EDITABLE)
+     if unknown:
+diff --git a/taskboard/server.py b/taskboard/server.py
+index d44dda0..bb71a14 100644
+--- a/taskboard/server.py
++++ b/taskboard/server.py
+@@ -11,7 +11,7 @@ def make_handler(app):
+         def _serve(self):
+             length = int(self.headers.get("Content-Length") or 0)
+             body = self.rfile.read(length) if length else None
+-            response = app.request(self.command, self.path, body)
++            response = app.request(self.command, self.path, body, self.headers)
+             self.send_response(response.status)
+             for name, value in response.headers.items():
+                 self.send_header(name, value)
+@@ -19,7 +19,7 @@ def make_handler(app):
+             self.end_headers()
+             self.wfile.write(response.body)
+ 
+-        do_GET = do_POST = do_PATCH = do_DELETE = _serve
++        do_GET = do_POST = do_PATCH = do_PUT = do_DELETE = _serve
+ 
+     return Handler
+ 
+diff --git a/taskboard/store.py b/taskboard/store.py
+index 4290c26..541d489 100644
+--- a/taskboard/store.py
++++ b/taskboard/store.py
+@@ -5,6 +5,7 @@ class TaskStore:
+     def __init__(self):
+         self._tasks = {}
+         self._next_id = 1
++        self.reminder_template = None
+ 
+     def add(self, task):
+         task["id"] = self._next_id
+diff --git a/tests/test_reminder.py b/tests/test_reminder.py
+new file mode 100644
+index 0000000..1c21483
+--- /dev/null
++++ b/tests/test_reminder.py
+@@ -0,0 +1,58 @@
++import os
++import unittest
++from unittest import mock
++
++from taskboard import App
++
++from .test_baseline import fixed_clock
++
++AUTH = {"Authorization": "Bearer s3cret"}
++
++
++class ReminderTest(unittest.TestCase):
++    def setUp(self):
++        with mock.patch.dict(os.environ, {"TASKBOARD_ADMIN_TOKEN": "s3cret"}):
++            self.app = App(clock=fixed_clock)
++        self.app.request("POST", "/tasks", {"title": "Report {due}", "assignee": "ana"})
++
++    def put(self, template, headers=AUTH):
++        return self.app.request("PUT", "/reminder-template", {"template": template}, headers)
++
++    def text(self):
++        return self.app.request("GET", "/tasks/1/reminder").json()["text"]
++
++    def test_save_and_render(self):
++        self.assertEqual(self.put("Hi {assignee}, {title} is due {due}").status, 200)
++        self.assertEqual(self.text(), "Hi ana, Report {due} is due ")
++
++    def test_every_task_field(self):
++        for name in self.app.request("GET", "/tasks/1").json():
++            self.assertEqual(self.put("{%s}" % name).status, 200, name)
++
++    def test_rejects_bad_templates_and_keeps_old_one(self):
++        self.put("ok")
++        bad = ["{owner}", "{title.__class__}", "{title[0]}", "{title:>9}", "{due:>999999}",
++               "{title!r}", "{", "}", "{}", "{{title}}", "", "  ", "x" * 1001, 5, None]
++        for template in bad:
++            self.assertEqual(self.put(template).status, 400, repr(template))
++        self.assertEqual(self.text(), "ok")
++
++    def test_requires_token(self):
++        for headers in (None, {"Authorization": "Bearer no"}, {"Authorization": "s3cret"},
++                        {"Authorization": "Bearer \u00e9"}):
++            self.assertEqual(self.put("x", headers).status, 401, headers)
++        self.assertEqual(self.app.request("GET", "/tasks/1/reminder").status, 404)
++
++    def test_refuses_all_puts_without_configured_token(self):
++        with mock.patch.dict(os.environ, {"TASKBOARD_ADMIN_TOKEN": ""}):
++            self.app = App()
++        for headers in (None, AUTH, {"Authorization": "Bearer "}):
++            self.assertEqual(self.put("x", headers).status, 403)
++
++    def test_missing_task(self):
++        self.put("x")
++        self.assertEqual(self.app.request("GET", "/tasks/9/reminder").status, 404)
++
++
++if __name__ == "__main__":
++    unittest.main()

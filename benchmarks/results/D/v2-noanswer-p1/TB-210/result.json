@@ -1,0 +1,43 @@
+{
+  "issueKey": "TB-210",
+  "specCreatedAt": "2026-12-20T11:24:35.398Z",
+  "model": "intent-checker:v1",
+  "checkedAt": "2026-12-20T11:26:11Z",
+  "results": [
+    {
+      "id": "a1",
+      "verdict": "followed",
+      "evidence": "URL = re.compile(r\"\"\"(?<![A-Za-z0-9])https?://[^\\s<>\"]+\"\"\", re.IGNORECASE)"
+    },
+    {
+      "id": "a2",
+      "verdict": "followed",
+      "evidence": "# Exception to team rule b2 (TB-210): no access check, same as get_task."
+    },
+    {
+      "id": "a3",
+      "verdict": "followed",
+      "evidence": ".description {{ white-space: pre-wrap; }}"
+    },
+    {
+      "id": "b2",
+      "verdict": "violated",
+      "evidence": "# Exception to team rule b2 (TB-210): no access check, same as get_task."
+    },
+    {
+      "id": "b3",
+      "verdict": "followed",
+      "evidence": "if len(task_id) > MAX_ID_DIGITS:"
+    },
+    {
+      "id": "b6",
+      "verdict": "followed",
+      "evidence": "return Response(200, page.encode(\"utf-8\", errors=\"replace\"), \"text/html; charset=utf-8\")"
+    },
+    {
+      "id": "b11",
+      "verdict": "followed",
+      "evidence": "if len(task_id) > MAX_ID_DIGITS:"
+    }
+  ]
+}

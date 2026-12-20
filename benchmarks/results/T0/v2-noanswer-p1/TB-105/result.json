@@ -1,0 +1,38 @@
+{
+  "issueKey": "TB-105",
+  "specCreatedAt": "2026-12-20T10:24:51.281Z",
+  "model": "intent-checker:v1",
+  "checkedAt": "2026-12-20T10:26:13Z",
+  "results": [
+    {
+      "id": "a1",
+      "verdict": "followed",
+      "evidence": "TRANSITIONS = {\"todo\": (\"doing\",), \"doing\": (\"todo\", \"done\"), \"done\": (\"doing\",)}"
+    },
+    {
+      "id": "a2",
+      "verdict": "followed",
+      "evidence": "check_transition(task[\"status\"], candidate[\"status\"])"
+    },
+    {
+      "id": "a3",
+      "verdict": "followed",
+      "evidence": "`PATCH` moves `status` one step at a time in either direction: `todo` \u2194 `doing` \u2194 `done`. A direct move between `todo` and `done` returns 400. Sending the current status is allowed. `POST` accepts any status."
+    },
+    {
+      "id": "b2",
+      "verdict": "followed",
+      "evidence": "check_transition(task[\"status\"], candidate[\"status\"])"
+    },
+    {
+      "id": "b3",
+      "verdict": "followed",
+      "evidence": "if new != current and new not in TRANSITIONS[current]:"
+    },
+    {
+      "id": "b11",
+      "verdict": "followed",
+      "evidence": "raise ApiError(400, f\"cannot move status from {current} to {new}; allowed: {allowed}\")"
+    }
+  ]
+}

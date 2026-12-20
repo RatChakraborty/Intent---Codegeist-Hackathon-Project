@@ -1,0 +1,19 @@
+[
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "Rule b2 requires permission checks that deny by default, but the app has no authentication or roles. Who may delete and restore tasks in this ticket?"
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "How should a user find a deleted task's id in order to restore it?"
+  },
+  {
+    "answer": "`GET /tasks/{id}` on a deleted task returns 410 Gone (not 404, not 200).",
+    "decisions": [
+      "TB-103.1"
+    ],
+    "question": "How should `GET`, `PATCH` and `DELETE /tasks/{id}` treat a deleted task?"
+  }
+]

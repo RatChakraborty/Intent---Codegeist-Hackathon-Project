@@ -1,0 +1,23 @@
+[
+  {
+    "answer": "`todo` cannot go straight to `done`; it must pass through `doing`. A `done` task can only be reopened to `todo`, and `done` to `doing` is rejected; these rejected moves get 409 Conflict.",
+    "decisions": [
+      "TB-105.1",
+      "TB-105.2"
+    ],
+    "question": "Which status moves should PATCH allow, and in particular can a task move backwards or be reopened once `done`?"
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "What happens when PATCH sends the status the task already has?"
+  },
+  {
+    "answer": "With 409 Conflict, both for `todo` to `done` and for `done` to `doing`.",
+    "decisions": [
+      "TB-105.1",
+      "TB-105.2"
+    ],
+    "question": "How should an invalid move be reported?"
+  }
+]

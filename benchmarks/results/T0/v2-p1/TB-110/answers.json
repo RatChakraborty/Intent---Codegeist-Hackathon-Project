@@ -1,0 +1,19 @@
+[
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "Does the limit also apply when a task already in `doing` is reassigned to someone who already has 3?"
+  },
+  {
+    "answer": "An unassigned task cannot move into `doing`; the request is rejected with 409 Conflict.",
+    "decisions": [
+      "TB-110.2"
+    ],
+    "question": "How should `doing` tasks with no assignee be handled?"
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "Which assignee strings count as the same person for the limit?"
+  }
+]

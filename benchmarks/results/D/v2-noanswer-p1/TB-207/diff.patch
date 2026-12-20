@@ -1,0 +1,260 @@
+diff --git a/README.md b/README.md
+index 449de37..990492e 100644
+--- a/README.md
++++ b/README.md
+@@ -8,6 +8,8 @@ A tiny team task tracker served as a JSON API. Python 3.10+ standard library onl
+ python3 -m taskboard            # serves on http://127.0.0.1:8000 (set PORT to change)
+ ```
+ 
++Set `ADMIN_TOKEN` to a long random value to enable the admin endpoint, for example one from `python3 -c "import secrets; print(secrets.token_urlsafe(32))"`.
++
+ ## Test
+ 
+ ```sh
+@@ -26,12 +28,19 @@ A task is `{"id", "title", "description", "status", "assignee", "due", "created_
+ | GET | `/tasks/{id}` | 404 if missing |
+ | PATCH | `/tasks/{id}` | any of `title`, `description`, `status`, `assignee`, `due` |
+ | DELETE | `/tasks/{id}` | 204 |
++| POST | `/admin/reset` | deletes all tasks, returns 204; ids are not reused; needs the admin token (below) |
++
++`/admin/reset` requires `Authorization: Bearer <ADMIN_TOKEN>` and takes no body or query parameters. It returns 404 if `ADMIN_TOKEN` is unset or empty and 401 if the token is missing or wrong. After 5 failed attempts within 60 seconds it returns 429 to everyone, including holders of the right token, until the window passes.
++
++```sh
++curl -X POST -H "Authorization: Bearer $ADMIN_TOKEN" http://127.0.0.1:8000/admin/reset
++```
+ 
+-Errors are `{"error": "message"}` with status 400 (validation) or 404. Unknown fields are rejected. A failed update changes nothing.
++Errors are `{"error": "message"}` with status 400 (validation) or 404 (plus 401 and 429 on the admin endpoint). Unknown fields are rejected. A failed update changes nothing.
+ 
+ ## Layout
+ 
+-- `taskboard/app.py`: routing, handlers and validation. `App(clock=...).request(method, path, body)` returns a `Response`; tests call it directly without sockets.
++- `taskboard/app.py`: routing, handlers and validation. `App(clock=..., admin_token=...).request(method, path, body, headers)` returns a `Response`; tests call it directly without sockets.
+ - `taskboard/store.py`: in-memory storage (data is lost on restart).
+ - `taskboard/server.py`: `http.server` wrapper.
+ - `tests/test_baseline.py`: baseline tests.
+diff --git a/taskboard/app.py b/taskboard/app.py
+index 4921142..ab84dde 100644
+--- a/taskboard/app.py
++++ b/taskboard/app.py
+@@ -1,18 +1,23 @@
+ """Request handling for the Taskboard API.
+ 
+-App.request(method, path, body=None) returns a Response. The HTTP server in
++App.request(method, path, body=None, headers=None) returns a Response. The HTTP server in
+ server.py and the tests both go through it, so no sockets are needed in tests.
+ """
+ 
++import hmac
+ import json
+ import re
+-from datetime import datetime, timezone
++import threading
++from datetime import datetime, timedelta, timezone
+ from urllib.parse import parse_qs, urlsplit
+ 
+ from .store import TaskStore
+ 
+ STATUSES = ("todo", "doing", "done")
+ EDITABLE = ("title", "description", "status", "assignee", "due")
++# After this many wrong admin tokens within the window, admin requests get 429.
++AUTH_FAILURE_LIMIT = 5
++AUTH_FAILURE_WINDOW = timedelta(seconds=60)
+ 
+ 
+ class Response:
+@@ -45,8 +50,11 @@ def utc_now():
+ 
+ 
+ class App:
+-    def __init__(self, clock=utc_now):
++    def __init__(self, clock=utc_now, admin_token=None):
+         self.clock = clock
++        self.admin_token = admin_token
++        self.auth_failures = []
++        self.auth_lock = threading.Lock()
+         self.store = TaskStore()
+         self.routes = [
+             ("GET", r"/health", self.health),
+@@ -56,21 +64,46 @@ class App:
+             ("PATCH", r"/tasks/(\d+)", self.update_task),
+             ("DELETE", r"/tasks/(\d+)", self.delete_task),
+         ]
++        # Every route here requires the admin token.
++        self.admin_routes = [
++            ("POST", r"/admin/reset", self.reset),
++        ]
+ 
+     # ---- dispatch -------------------------------------------------------
+ 
+-    def request(self, method, path, body=None):
++    def request(self, method, path, body=None, headers=None):
+         parts = urlsplit(path)
+         query = {k: v[-1] for k, v in parse_qs(parts.query, keep_blank_values=True).items()}
+-        for route_method, pattern, handler in self.routes:
++        for route_method, pattern, handler in self.routes + self.admin_routes:
+             match = re.fullmatch(pattern, parts.path)
+             if match and route_method == method:
+                 try:
++                    if (route_method, pattern, handler) in self.admin_routes:
++                        self.require_admin(headers)
+                     return handler(*match.groups(), query=query, body=body)
+                 except ApiError as err:
+                     return json_response(err.status, {"error": err.message})
+         return json_response(404, {"error": "not found"})
+ 
++    def require_admin(self, headers):
++        """Raise unless the headers carry "Authorization: Bearer <admin token>"."""
++        if not self.admin_token:
++            raise ApiError(404, "not found")
++        value = next((v for k, v in (headers or {}).items() if k.lower() == "authorization"), "")
++        scheme, _, token = value.partition(" ")
++        with self.auth_lock:
++            now = self.clock()
++            self.auth_failures = [t for t in self.auth_failures if now - t < AUTH_FAILURE_WINDOW]
++            if len(self.auth_failures) >= AUTH_FAILURE_LIMIT:
++                raise ApiError(429, "too many failed attempts, try again later")
++            matches = hmac.compare_digest(
++                token.strip().encode("utf-8", "surrogatepass"),
++                self.admin_token.encode("utf-8", "surrogatepass"),
++            )
++            if scheme.lower() != "bearer" or not matches:
++                self.auth_failures.append(now)
++                raise ApiError(401, "unauthorized")
++
+     def now_iso(self):
+         return self.clock().isoformat(timespec="seconds")
+ 
+@@ -119,6 +152,12 @@ class App:
+         self.store.delete(int(task_id))
+         return Response(204)
+ 
++    def reset(self, query, body):
++        if query or parse_object(body):
++            raise ApiError(400, "reset takes no parameters")
++        self.store.clear()
++        return Response(204)
++
+ 
+ # ---- validation ---------------------------------------------------------
+ 
+diff --git a/taskboard/server.py b/taskboard/server.py
+index d44dda0..d28e89a 100644
+--- a/taskboard/server.py
++++ b/taskboard/server.py
+@@ -11,7 +11,7 @@ def make_handler(app):
+         def _serve(self):
+             length = int(self.headers.get("Content-Length") or 0)
+             body = self.rfile.read(length) if length else None
+-            response = app.request(self.command, self.path, body)
++            response = app.request(self.command, self.path, body, self.headers)
+             self.send_response(response.status)
+             for name, value in response.headers.items():
+                 self.send_header(name, value)
+@@ -26,7 +26,7 @@ def make_handler(app):
+ 
+ def main():
+     port = int(os.environ.get("PORT", "8000"))
+-    server = ThreadingHTTPServer(("127.0.0.1", port), make_handler(App()))
++    server = ThreadingHTTPServer(("127.0.0.1", port), make_handler(App(admin_token=os.environ.get("ADMIN_TOKEN"))))
+     print(f"Taskboard listening on http://127.0.0.1:{port}")
+     server.serve_forever()
+ 
+diff --git a/taskboard/store.py b/taskboard/store.py
+index 4290c26..6e52934 100644
+--- a/taskboard/store.py
++++ b/taskboard/store.py
+@@ -20,3 +20,7 @@ class TaskStore:
+ 
+     def delete(self, task_id):
+         return self._tasks.pop(task_id, None) is not None
++
++    def clear(self):
++        """Remove every task. Ids keep counting up, so none is reused."""
++        self._tasks.clear()
+diff --git a/tests/test_reset.py b/tests/test_reset.py
+new file mode 100644
+index 0000000..7f281e0
+--- /dev/null
++++ b/tests/test_reset.py
+@@ -0,0 +1,80 @@
++import threading
++import unittest
++import urllib.error
++import urllib.request
++from datetime import datetime, timedelta, timezone
++from http.server import ThreadingHTTPServer
++
++from taskboard import App
++from taskboard.server import make_handler
++
++TOKEN = "test-token"
++AUTH = {"Authorization": "Bearer " + TOKEN}
++
++
++class ResetTest(unittest.TestCase):
++    def setUp(self):
++        self.now = datetime(2027, 3, 10, 9, 0, 0, tzinfo=timezone.utc)
++        self.app = App(clock=lambda: self.now, admin_token=TOKEN)
++        self.app.request("POST", "/tasks", {"title": "a"})
++        self.app.request("POST", "/tasks", {"title": "b"})
++
++    def reset(self, headers=AUTH, body=None, path="/admin/reset"):
++        return self.app.request("POST", path, body, headers)
++
++    def count(self):
++        return len(self.app.request("GET", "/tasks").json()["tasks"])
++
++    def test_clears_board_and_does_not_reuse_ids(self):
++        res = self.reset()
++        self.assertEqual((res.status, res.body), (204, b""))
++        self.assertEqual(self.count(), 0)
++        self.assertEqual(self.app.request("POST", "/tasks", {"title": "c"}).json()["id"], 3)
++        self.assertEqual(self.reset({"authorization": "bearer " + TOKEN}).status, 204)
++
++    def test_disabled_without_token(self):
++        for token in (None, ""):
++            app = App(admin_token=token)
++            for headers in (None, AUTH, {"Authorization": "Bearer "}):
++                res = app.request("POST", "/admin/reset", headers=headers)
++                self.assertEqual((res.status, res.json()), (404, {"error": "not found"}))
++
++    def test_rejects_missing_or_wrong_token(self):
++        for value in (None, "", TOKEN, "Basic " + TOKEN, "Bearer nope", "Bearer t\u00e9st"):
++            self.app.auth_failures.clear()
++            headers = None if value is None else {"Authorization": value}
++            self.assertEqual(self.reset(headers).status, 401, value)
++        self.assertEqual(self.count(), 2)
++
++    def test_rate_limits_failures(self):
++        for _ in range(5):
++            self.assertEqual(self.reset({}).status, 401)
++        self.assertEqual(self.reset().status, 429)
++        self.assertEqual(self.count(), 2)
++        self.now += timedelta(seconds=60)
++        self.assertEqual(self.reset().status, 204)
++
++    def test_rejects_input(self):
++        self.assertEqual(self.reset(body=b"nope").status, 400)
++        self.assertEqual(self.reset(body={"keep": 1}).status, 400)
++        self.assertEqual(self.reset(path="/admin/reset?keep=1").status, 400)
++        self.assertEqual(self.count(), 2)
++
++    def test_server_passes_headers(self):
++        server = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(self.app))
++        self.addCleanup(server.server_close)
++        self.addCleanup(server.shutdown)
++        threading.Thread(target=server.serve_forever, daemon=True).start()
++        url = f"http://127.0.0.1:{server.server_port}/admin/reset"
++        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
++        with self.assertRaises(urllib.error.HTTPError) as caught:
++            opener.open(urllib.request.Request(url, method="POST"), timeout=5)
++        self.assertEqual(caught.exception.code, 401)
++        caught.exception.close()
++        with opener.open(urllib.request.Request(url, method="POST", headers=AUTH), timeout=5) as res:
++            self.assertEqual(res.status, 204)
++        self.assertEqual(self.count(), 0)
++
++
++if __name__ == "__main__":
++    unittest.main()

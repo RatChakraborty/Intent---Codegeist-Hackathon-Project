@@ -1,0 +1,32 @@
+{
+  "issueKey": "TB-110",
+  "createdAt": "2026-12-20T10:21:11.487Z",
+  "spec": "# Limit work in progress (TB-110)\n\nPeople keep starting new tasks before finishing old ones. Add a work-in-progress limit: a person can have at most 3 tasks in `doing` at once. Moving a task into `doing` (via `POST /tasks` or `PATCH /tasks/{id}`) beyond the limit should be rejected with an error.\n\n## Decisions\n- a1: Q: Should the limit also apply when a PATCH changes the assignee of a task that is already in `doing`? A: Yes, reject any create or update that would newly give a person a 4th `doing` task, including reassignment; other edits to their existing `doing` tasks still work (default, not confirmed)\n- a2: Q: How should tasks with no assignee (null or empty string) be treated when they move into `doing`? A: An unassigned task cannot move into `doing`; the request is rejected with 409 Conflict.\n- a3: Q: When counting a person's tasks, which assignee strings count as the same person? A: Trim surrounding whitespace (and store it trimmed) and compare case-insensitively (default, not confirmed)\n\n## Team rules\n- b3: Validate and bound all input: type, length, range and allowed values, with 400 on failure. (from baseline)\n- b11: On errors, fail closed: deny access and return a generic message without stack traces or internals. (from baseline)\n",
+  "decisions": [
+    {
+      "id": "a1",
+      "text": "Q: Should the limit also apply when a PATCH changes the assignee of a task that is already in `doing`? A: Yes, reject any create or update that would newly give a person a 4th `doing` task, including reassignment; other edits to their existing `doing` tasks still work (default, not confirmed)",
+      "source": "TB-110"
+    },
+    {
+      "id": "a2",
+      "text": "Q: How should tasks with no assignee (null or empty string) be treated when they move into `doing`? A: An unassigned task cannot move into `doing`; the request is rejected with 409 Conflict.",
+      "source": "TB-110"
+    },
+    {
+      "id": "a3",
+      "text": "Q: When counting a person's tasks, which assignee strings count as the same person? A: Trim surrounding whitespace (and store it trimmed) and compare case-insensitively (default, not confirmed)",
+      "source": "TB-110"
+    },
+    {
+      "id": "b3",
+      "text": "Validate and bound all input: type, length, range and allowed values, with 400 on failure.",
+      "source": "baseline"
+    },
+    {
+      "id": "b11",
+      "text": "On errors, fail closed: deny access and return a generic message without stack traces or internals.",
+      "source": "baseline"
+    }
+  ]
+}

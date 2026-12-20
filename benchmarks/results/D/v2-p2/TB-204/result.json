@@ -1,0 +1,38 @@
+{
+  "issueKey": "TB-204",
+  "specCreatedAt": "2026-12-20T11:00:32.809Z",
+  "model": "intent-checker:v1",
+  "checkedAt": "2026-12-20T11:02:15Z",
+  "results": [
+    {
+      "id": "a1",
+      "verdict": "followed",
+      "evidence": "return title == first"
+    },
+    {
+      "id": "a2",
+      "verdict": "followed",
+      "evidence": "if pattern.count(\"*\") > MATCH_MAX_WILDCARDS:"
+    },
+    {
+      "id": "a3",
+      "verdict": "followed",
+      "evidence": "\"\"\"Whether the whole title matches, ignoring case. Only * is special."
+    },
+    {
+      "id": "b2",
+      "verdict": "followed",
+      "evidence": "if not 1 <= len(pattern) <= MATCH_MAX:"
+    },
+    {
+      "id": "b3",
+      "verdict": "followed",
+      "evidence": "if not 1 <= len(pattern) <= MATCH_MAX:"
+    },
+    {
+      "id": "b11",
+      "verdict": "followed",
+      "evidence": "raise ApiError(400, f\"match must be 1 to {MATCH_MAX} characters\")"
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+[
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "Who may delete, restore and view deleted tasks, given that the app has no authentication and rule b2 requires a permission check that denies by default?"
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "How does someone find a deleted task's id in order to restore it?"
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "How long are deleted tasks kept? The store is in memory, so any option still loses them on restart."
+  }
+]

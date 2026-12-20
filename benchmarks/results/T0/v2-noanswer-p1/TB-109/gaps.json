@@ -1,0 +1,48 @@
+{
+  "gaps": [
+    {
+      "question": "Which format should a non-null `due` string be accepted in?",
+      "options": [
+        "Only a real calendar date written exactly as `YYYY-MM-DD` (e.g. `2027-03-31`); reject times, other ISO forms, surrounding spaces and impossible dates such as `2027-02-30`",
+        "A `YYYY-MM-DD` date or a UTC datetime such as `2027-03-31T17:00:00Z`, each stored as sent"
+      ],
+      "why": "This decides the parser, what reporting has to handle and which requests now get a 400; Python 3.10+ `fromisoformat` also accepts different forms depending on the version.",
+      "recommended": 0
+    },
+    {
+      "question": "What date range should be allowed, including dates in the past?",
+      "options": [
+        "Past and future dates, limited to years 2000 through 2100",
+        "Only today (UTC, from the app clock) or later, up to year 2100, checked whenever `due` is sent",
+        "Any valid calendar date, years 0001 through 9999"
+      ],
+      "why": "It decides whether overdue or backfilled tasks can be saved and whether typos like year `0207` or `9999` reach reporting.",
+      "recommended": 0
+    }
+  ],
+  "applied": [
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b3",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Validate and bound all input: type, length, range and allowed values, with 400 on failure."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b11",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "On errors, fail closed: deny access and return a generic message without stack traces or internals."
+    }
+  ],
+  "cost": 0.0226246
+}

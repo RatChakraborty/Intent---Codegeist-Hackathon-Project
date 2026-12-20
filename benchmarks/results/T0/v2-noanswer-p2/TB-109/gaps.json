@@ -1,0 +1,49 @@
+{
+  "gaps": [
+    {
+      "question": "Which format should `due` accept on POST and PATCH?",
+      "options": [
+        "Only a real calendar date in exact `YYYY-MM-DD` form; reject times, other ISO forms, surrounding whitespace and impossible dates such as 2027-02-30",
+        "A date `YYYY-MM-DD` or a UTC datetime like `2027-03-10T09:00:00Z`, stored as sent",
+        "A date or an ISO 8601 datetime with any offset, converted to UTC before storing"
+      ],
+      "why": "The ticket only says to reject bad values, and this choice sets the parser, the stored value and what reporting has to handle.",
+      "recommended": 0
+    },
+    {
+      "question": "Should a correctly formatted `due` be limited by range, for example when it is in the past?",
+      "options": [
+        "Accept any real date, past or future, so overdue tasks can be recorded and resent",
+        "Reject dates before today (UTC, from the app clock) whenever `due` is sent on POST or PATCH",
+        "Accept past dates but reject years outside a fixed window, such as 2000 to 2100"
+      ],
+      "why": "It decides whether values like 0001-01-01 or yesterday get a 400 or end up in reports.",
+      "recommended": 2
+    }
+  ],
+  "applied": [
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b3",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Validate and bound all input: type, length, range and allowed values, with 400 on failure."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b11",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "On errors, fail closed: deny access and return a generic message without stack traces or internals."
+    }
+  ],
+  "cost": 0.0220546
+}

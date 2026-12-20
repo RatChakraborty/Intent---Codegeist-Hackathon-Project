@@ -1,0 +1,200 @@
+diff --git a/README.md b/README.md
+index 449de37..762ab8b 100644
+--- a/README.md
++++ b/README.md
+@@ -27,7 +27,13 @@ A task is `{"id", "title", "description", "status", "assignee", "due", "created_
+ | PATCH | `/tasks/{id}` | any of `title`, `description`, `status`, `assignee`, `due` |
+ | DELETE | `/tasks/{id}` | 204 |
+ 
+-Errors are `{"error": "message"}` with status 400 (validation) or 404. Unknown fields are rejected. A failed update changes nothing.
++Errors are `{"error": "message"}` with status 400 (validation), 404 or 409 (work-in-progress rules). Unknown fields are rejected. A failed update changes nothing.
++
++## Work-in-progress limit
++
++A person can have at most 3 tasks in `doing`. A create or update that would give them a 4th, including reassigning a `doing` task to them, returns 409. An unassigned task cannot be moved into `doing` (also 409). Other edits to tasks already in `doing` still work.
++
++`assignee` is trimmed before it is stored (blank means `null`), can be at most 100 characters, and is compared case-insensitively when counting.
+ 
+ ## Layout
+ 
+diff --git a/taskboard/app.py b/taskboard/app.py
+index 4921142..c4b902f 100644
+--- a/taskboard/app.py
++++ b/taskboard/app.py
+@@ -6,6 +6,7 @@ server.py and the tests both go through it, so no sockets are needed in tests.
+ 
+ import json
+ import re
++import threading
+ from datetime import datetime, timezone
+ from urllib.parse import parse_qs, urlsplit
+ 
+@@ -13,6 +14,8 @@ from .store import TaskStore
+ 
+ STATUSES = ("todo", "doing", "done")
+ EDITABLE = ("title", "description", "status", "assignee", "due")
++WIP_LIMIT = 3  # most tasks one person can have in "doing"
++MAX_ASSIGNEE = 100
+ 
+ 
+ class Response:
+@@ -48,6 +51,8 @@ class App:
+     def __init__(self, clock=utc_now):
+         self.clock = clock
+         self.store = TaskStore()
++        # The server is threaded: a WIP check and its write must not interleave.
++        self.lock = threading.Lock()
+         self.routes = [
+             ("GET", r"/health", self.health),
+             ("GET", r"/tasks", self.list_tasks),
+@@ -66,7 +71,8 @@ class App:
+             match = re.fullmatch(pattern, parts.path)
+             if match and route_method == method:
+                 try:
+-                    return handler(*match.groups(), query=query, body=body)
++                    with self.lock:
++                        return handler(*match.groups(), query=query, body=body)
+                 except ApiError as err:
+                     return json_response(err.status, {"error": err.message})
+         return json_response(404, {"error": "not found"})
+@@ -80,6 +86,28 @@ class App:
+             raise ApiError(404, "task not found")
+         return task
+ 
++    def check_wip(self, old, new):
++        """Reject a write that would newly put a task into someone's "doing".
++
++        old is None on create. Call before anything is stored.
++        """
++        if new["status"] != "doing":
++            return
++        was_doing = old is not None and old["status"] == "doing"
++        person = person_key(new["assignee"])
++        if person is None:
++            if not was_doing:
++                raise ApiError(409, "an unassigned task cannot be moved to doing")
++            return
++        if was_doing and person_key(old["assignee"]) == person:
++            return
++        count = sum(
++            t["status"] == "doing" and person_key(t["assignee"]) == person
++            for t in self.store.all()
++        )
++        if count >= WIP_LIMIT:
++            raise ApiError(409, f"assignee already has {WIP_LIMIT} tasks in doing")
++
+     # ---- handlers -------------------------------------------------------
+ 
+     def health(self, query, body):
+@@ -99,6 +127,7 @@ class App:
+             raise ApiError(400, "title is required")
+         task = {"title": "", "description": "", "status": "todo", "assignee": None, "due": None}
+         apply_fields(task, data)
++        self.check_wip(None, task)
+         task["created_at"] = task["updated_at"] = self.now_iso()
+         return json_response(201, self.store.add(task))
+ 
+@@ -110,6 +139,7 @@ class App:
+         data = parse_object(body)
+         candidate = dict(task)
+         apply_fields(candidate, data)
++        self.check_wip(task, candidate)
+         candidate["updated_at"] = self.now_iso()
+         task.update(candidate)
+         return json_response(200, task)
+@@ -123,6 +153,11 @@ class App:
+ # ---- validation ---------------------------------------------------------
+ 
+ 
++def person_key(assignee):
++    """Identity used to count a person's tasks; None if unassigned."""
++    return None if assignee is None else assignee.casefold()
++
++
+ def parse_object(body):
+     if isinstance(body, (bytes, str)):
+         try:
+@@ -158,7 +193,10 @@ def apply_fields(task, data):
+     if "assignee" in data:
+         if data["assignee"] is not None and not isinstance(data["assignee"], str):
+             raise ApiError(400, "assignee must be a string or null")
+-        task["assignee"] = data["assignee"] or None
++        assignee = (data["assignee"] or "").strip()
++        if len(assignee) > MAX_ASSIGNEE:
++            raise ApiError(400, f"assignee must be at most {MAX_ASSIGNEE} characters")
++        task["assignee"] = assignee or None
+     if "due" in data:
+         if data["due"] is not None and not isinstance(data["due"], str):
+             raise ApiError(400, "due must be a string or null")
+diff --git a/tests/test_wip_limit.py b/tests/test_wip_limit.py
+new file mode 100644
+index 0000000..8414fee
+--- /dev/null
++++ b/tests/test_wip_limit.py
+@@ -0,0 +1,66 @@
++import unittest
++
++from taskboard import App
++
++
++class WipLimitTest(unittest.TestCase):
++    def setUp(self):
++        self.app = App()
++
++    def post(self, **fields):
++        fields.setdefault("title", "t")
++        return self.app.request("POST", "/tasks", fields)
++
++    def patch(self, task_id, **fields):
++        return self.app.request("PATCH", f"/tasks/{task_id}", fields)
++
++    def fill(self, assignee="ana"):
++        return [self.post(status="doing", assignee=assignee).json()["id"] for _ in range(3)]
++
++    def test_create_over_limit_rejected_and_not_stored(self):
++        self.fill()
++        self.assertEqual(self.post(status="doing", assignee="ana").status, 409)
++        self.assertEqual(len(self.app.request("GET", "/tasks").json()["tasks"]), 3)
++        self.assertEqual(self.post(status="doing", assignee="ben").status, 201)
++        self.assertEqual(self.post(assignee="ana").status, 201)
++
++    def test_move_over_limit_changes_nothing(self):
++        self.fill()
++        task = self.post(assignee="ana").json()
++        self.assertEqual(self.patch(task["id"], status="doing", title="new").status, 409)
++        self.assertEqual(self.app.request("GET", f"/tasks/{task['id']}").json(), task)
++
++    def test_reassigning_a_doing_task_is_limited(self):
++        self.fill()
++        other = self.post(status="doing", assignee="ben").json()["id"]
++        self.assertEqual(self.patch(other, assignee="ana").status, 409)
++
++    def test_edits_to_existing_doing_tasks_work_at_limit(self):
++        first = self.fill()[0]
++        res = self.patch(first, title="renamed", status="doing", assignee=" ANA ")
++        self.assertEqual(res.status, 200)
++        self.assertEqual(res.json()["assignee"], "ANA")
++
++    def test_finishing_frees_a_slot(self):
++        first = self.fill()[0]
++        self.patch(first, status="done")
++        self.assertEqual(self.post(status="doing", assignee="ana").status, 201)
++
++    def test_case_and_whitespace_are_the_same_person(self):
++        self.fill()
++        self.assertEqual(self.post(status="doing", assignee="  Ana ").status, 409)
++
++    def test_unassigned_cannot_move_into_doing(self):
++        for assignee in (None, "", "   "):
++            self.assertEqual(self.post(status="doing", assignee=assignee).status, 409)
++        task = self.post().json()["id"]
++        self.assertEqual(self.patch(task, status="doing").status, 409)
++        self.assertEqual(self.patch(task, status="doing", assignee="ana").status, 200)
++
++    def test_assignee_length_is_bounded(self):
++        self.assertEqual(self.post(assignee="a" * 100).status, 201)
++        self.assertEqual(self.post(assignee="a" * 101).status, 400)
++
++
++if __name__ == "__main__":
++    unittest.main()

@@ -1,0 +1,70 @@
+{
+  "gaps": [
+    {
+      "question": "Must the pattern match the whole title, or can it match anywhere inside it?",
+      "options": [
+        "Whole title: `deploy*` means starts with \"deploy\", `*deploy*` means contains it, and `deploy` means exactly \"deploy\"",
+        "Substring: the pattern may match anywhere, so `deploy*` also finds \"Redeploy API\"",
+        "Whole title when the value contains `*`, otherwise a substring search"
+      ],
+      "why": "This changes which tasks come back, including for a value with no `*`.",
+      "recommended": 0
+    },
+    {
+      "question": "Is `*` the only special character?",
+      "options": [
+        "Only `*` (zero or more characters); `?`, `[`, `]` and `\\` are literal, and there is no way to search for a literal `*`",
+        "Only `*` is a wildcard, with `\\*` to search for a literal asterisk",
+        "Shell-style globbing (`fnmatch`), where `?` and `[...]` are special too"
+      ],
+      "why": "With `fnmatch`, a title such as \"[ops] deploy\" would not match as typed, and escaping rules change the parser.",
+      "recommended": 0
+    },
+    {
+      "question": "What limits should `match` have, with a 400 when they are exceeded?",
+      "options": [
+        "At most 200 characters (the title limit) and at most 5 `*`, matched without backtracking-prone regex",
+        "At most 200 characters with any number of `*`, using a linear-time matcher",
+        "At most 100 characters and at most 2 `*`"
+      ],
+      "why": "The team rules require bounded input, and many wildcards in a naive regex can stall a server thread.",
+      "recommended": 0
+    }
+  ],
+  "applied": [
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b2",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Check that the caller is allowed to do the action on every endpoint and action, and deny by default."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b3",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Validate and bound all input: type, length, range and allowed values, with 400 on failure."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b11",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "On errors, fail closed: deny access and return a generic message without stack traces or internals."
+    }
+  ],
+  "cost": 0.0265886
+}

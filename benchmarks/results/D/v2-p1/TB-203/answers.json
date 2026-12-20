@@ -1,0 +1,21 @@
+[
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "Who may download the workload report, given that the app has no authentication or roles today?"
+  },
+  {
+    "answer": "A cell that starts with `=`, `+`, `-` or `@` gets a leading apostrophe, so Excel does not run it as a formula.",
+    "decisions": [
+      "TB-203.2"
+    ],
+    "question": "How should assignee names that Excel would read as formulas (starting with =, +, -, @, tab or carriage return) be written?"
+  },
+  {
+    "answer": "Tasks with no assignee are left out of the report.",
+    "decisions": [
+      "TB-203.1"
+    ],
+    "question": "How should tasks with no assignee appear in the report?"
+  }
+]

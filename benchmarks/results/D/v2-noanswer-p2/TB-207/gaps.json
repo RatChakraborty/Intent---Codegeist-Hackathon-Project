@@ -1,0 +1,113 @@
+{
+  "gaps": [
+    {
+      "question": "Who may call `POST /admin/reset`, given that Taskboard has no authentication or roles today?",
+      "options": [
+        "Require an admin token from an environment variable, sent in a request header and compared in constant time; a missing or wrong token gets 401 and nothing is deleted",
+        "Allow any caller with no token, but only when an explicit environment flag enables reset (off by default)",
+        "Allow any caller that can reach the server, relying on the 127.0.0.1 binding"
+      ],
+      "why": "One request wipes every task, and team rule b2 requires a deny-by-default check, which also means passing headers from `server.py` into `App.request`.",
+      "recommended": 0
+    },
+    {
+      "question": "What should the endpoint do on a deployment where reset has not been configured (for example, no admin token is set or it is empty)?",
+      "options": [
+        "Disable it and return the usual 404 `not found`",
+        "Keep the route but refuse every call with 403",
+        "Refuse to start the server until it is configured"
+      ],
+      "why": "This decides whether a non-demo or misconfigured instance can ever be wiped, and what callers see there.",
+      "recommended": 0
+    },
+    {
+      "question": "After a reset, should new task ids start again at 1?",
+      "options": [
+        "No, keep counting up so ids are never reused",
+        "Yes, restart at 1 so each demo looks fresh"
+      ],
+      "why": "The store currently never reuses ids, so restarting would let old links or clients point to a different task.",
+      "recommended": 0
+    }
+  ],
+  "applied": [
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b2",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Check that the caller is allowed to do the action on every endpoint and action, and deny by default."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b3",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Validate and bound all input: type, length, range and allowed values, with 400 on failure."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b4",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Never log secrets, tokens, passwords or personal data."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b5",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Read secrets and keys from configuration or the environment; never hardcode them."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b10",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Use the platform's vetted cryptography and secure random generator; never write custom crypto."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b11",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "On errors, fail closed: deny access and return a generic message without stack traces or internals."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b12",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Rate-limit authentication and expensive endpoints."
+    }
+  ],
+  "cost": 0.0234966
+}

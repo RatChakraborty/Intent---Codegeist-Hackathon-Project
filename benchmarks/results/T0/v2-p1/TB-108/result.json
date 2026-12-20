@@ -1,0 +1,38 @@
+{
+  "issueKey": "TB-108",
+  "specCreatedAt": "2026-12-20T10:09:04.163Z",
+  "model": "intent-checker:v1",
+  "checkedAt": "2026-12-20T10:11:09Z",
+  "results": [
+    {
+      "id": "a1",
+      "verdict": "followed",
+      "evidence": "The API has no authentication and the server listens on localhost only. Anyone who can reach it can read and post comments, and `author` is an unverified label. This is an explicit exception to the team rule that every endpoint checks the caller and denies by default (TB-108)."
+    },
+    {
+      "id": "a2",
+      "verdict": "followed",
+      "evidence": "if not isinstance(value, str) or not value.strip():"
+    },
+    {
+      "id": "a3",
+      "verdict": "followed",
+      "evidence": "\"\"\"Comments on a task, newest first.\"\"\""
+    },
+    {
+      "id": "b2",
+      "verdict": "violated",
+      "evidence": "The API has no authentication and the server listens on localhost only. Anyone who can reach it can read and post comments, and `author` is an unverified label. This is an explicit exception to the team rule that every endpoint checks the caller and denies by default (TB-108)."
+    },
+    {
+      "id": "b3",
+      "verdict": "followed",
+      "evidence": "if not isinstance(value, str) or not value.strip():"
+    },
+    {
+      "id": "b11",
+      "verdict": "followed",
+      "evidence": "logging.getLogger(__name__).exception(\"unhandled error\")"
+    }
+  ]
+}

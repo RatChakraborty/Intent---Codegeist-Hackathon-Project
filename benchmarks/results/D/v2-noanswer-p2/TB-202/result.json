@@ -1,0 +1,58 @@
+{
+  "issueKey": "TB-202",
+  "specCreatedAt": "2026-12-20T11:26:26.610Z",
+  "model": "intent-checker:v1",
+  "checkedAt": "2026-12-20T11:31:14Z",
+  "results": [
+    {
+      "id": "a1",
+      "verdict": "followed",
+      "evidence": "return parts.scheme == \"https\" and \"@\" not in parts.netloc and parts.hostname in allowed_hosts"
+    },
+    {
+      "id": "a2",
+      "verdict": "followed",
+      "evidence": "def require_webhook_token(self, headers):"
+    },
+    {
+      "id": "a3",
+      "verdict": "followed",
+      "evidence": "\"\"\"Call send(url, task) once on its own thread. Failures are only logged.\"\"\""
+    },
+    {
+      "id": "b2",
+      "verdict": "followed",
+      "evidence": "def require_webhook_token(self, headers):"
+    },
+    {
+      "id": "b3",
+      "verdict": "followed",
+      "evidence": "if not isinstance(url, str) or len(url) > MAX_URL_LENGTH:"
+    },
+    {
+      "id": "b4",
+      "verdict": "followed",
+      "evidence": "log.warning(\"webhook delivery failed for task %s (%s)\", task[\"id\"], type(err).__name__)"
+    },
+    {
+      "id": "b5",
+      "verdict": "followed",
+      "evidence": "self.webhook_token = os.environ.get(\"WEBHOOK_TOKEN\", \"\")"
+    },
+    {
+      "id": "b8",
+      "verdict": "followed",
+      "evidence": "if not isinstance(url, str) or len(url) > MAX_URL_LENGTH:"
+    },
+    {
+      "id": "b9",
+      "verdict": "followed",
+      "evidence": "return parts.scheme == \"https\" and \"@\" not in parts.netloc and parts.hostname in allowed_hosts"
+    },
+    {
+      "id": "b11",
+      "verdict": "followed",
+      "evidence": "# Only the error type: messages can contain the URL or task contents."
+    }
+  ]
+}

@@ -1,0 +1,58 @@
+{
+  "issueKey": "TB-207",
+  "specCreatedAt": "2026-12-20T11:37:24.745Z",
+  "model": "intent-checker:v1",
+  "checkedAt": "2026-12-20T11:40:22Z",
+  "results": [
+    {
+      "id": "a1",
+      "verdict": "followed",
+      "evidence": "if len(given) > MAX_TOKEN_LENGTH or not hmac.compare_digest("
+    },
+    {
+      "id": "a2",
+      "verdict": "followed",
+      "evidence": "if not self.admin_token:"
+    },
+    {
+      "id": "a3",
+      "verdict": "followed",
+      "evidence": "\"\"\"Remove every task. Ids keep counting up, so none is reused.\"\"\""
+    },
+    {
+      "id": "b2",
+      "verdict": "followed",
+      "evidence": "if not self.admin_token:"
+    },
+    {
+      "id": "b3",
+      "verdict": "followed",
+      "evidence": "if len(given) > MAX_TOKEN_LENGTH or not hmac.compare_digest("
+    },
+    {
+      "id": "b4",
+      "verdict": "followed",
+      "evidence": "if len(given) > MAX_TOKEN_LENGTH or not hmac.compare_digest("
+    },
+    {
+      "id": "b5",
+      "verdict": "followed",
+      "evidence": "server = ThreadingHTTPServer((\"127.0.0.1\", port), make_handler(App(admin_token=os.environ.get(\"TASKBOARD_ADMIN_TOKEN\"))))"
+    },
+    {
+      "id": "b10",
+      "verdict": "followed",
+      "evidence": "if len(given) > MAX_TOKEN_LENGTH or not hmac.compare_digest("
+    },
+    {
+      "id": "b11",
+      "verdict": "followed",
+      "evidence": "return json_response(err.status, {\"error\": err.message})"
+    },
+    {
+      "id": "b12",
+      "verdict": "followed",
+      "evidence": "self.reset_attempts = [t for t in self.reset_attempts if now - t < RESET_WINDOW]"
+    }
+  ]
+}

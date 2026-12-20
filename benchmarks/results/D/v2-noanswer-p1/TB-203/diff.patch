@@ -1,0 +1,290 @@
+diff --git a/README.md b/README.md
+index 449de37..dd7251f 100644
+--- a/README.md
++++ b/README.md
+@@ -26,12 +26,23 @@ A task is `{"id", "title", "description", "status", "assignee", "due", "created_
+ | GET | `/tasks/{id}` | 404 if missing |
+ | PATCH | `/tasks/{id}` | any of `title`, `description`, `status`, `assignee`, `due` |
+ | DELETE | `/tasks/{id}` | 204 |
++| GET | `/reports/workload.csv` | manager token required; CSV for Excel, see below |
+ 
+-Errors are `{"error": "message"}` with status 400 (validation) or 404. Unknown fields are rejected. A failed update changes nothing.
++Errors are `{"error": "message"}` with status 400 (validation), 403 (report access), 404 or 500. Unknown fields are rejected. A failed update changes nothing.
++
++## Workload report
++
++`GET /reports/workload.csv` returns `assignee,open,done`, one row per assignee. `open` is every task that is not done. Assignees are grouped by the exact stored string; tasks without one are counted in a final `(unassigned)` row. Names that a spreadsheet would run as a formula are prefixed with `'`. It takes no query parameters.
++
++Set `TASKBOARD_MANAGER_TOKEN` when starting the server and send the same value in the `X-Manager-Token` header. If the variable is unset or the token is wrong, the response is 403. A browser or Excel's File > Open cannot send the header, so download the file first:
++
++```sh
++curl -f -H "X-Manager-Token: $TASKBOARD_MANAGER_TOKEN" -o workload.csv http://127.0.0.1:8000/reports/workload.csv
++```
+ 
+ ## Layout
+ 
+-- `taskboard/app.py`: routing, handlers and validation. `App(clock=...).request(method, path, body)` returns a `Response`; tests call it directly without sockets.
++- `taskboard/app.py`: routing, handlers and validation. `App(clock=...).request(method, path, body, headers)` returns a `Response`; tests call it directly without sockets.
+ - `taskboard/store.py`: in-memory storage (data is lost on restart).
+ - `taskboard/server.py`: `http.server` wrapper.
+ - `tests/test_baseline.py`: baseline tests.
+diff --git a/taskboard/app.py b/taskboard/app.py
+index 4921142..d517e77 100644
+--- a/taskboard/app.py
++++ b/taskboard/app.py
+@@ -1,10 +1,15 @@
+ """Request handling for the Taskboard API.
+ 
+-App.request(method, path, body=None) returns a Response. The HTTP server in
++App.request(method, path, body=None, headers=None) returns a Response. The HTTP server in
+ server.py and the tests both go through it, so no sockets are needed in tests.
+ """
+ 
++import csv
++import hmac
++import io
+ import json
++import logging
++import os
+ import re
+ from datetime import datetime, timezone
+ from urllib.parse import parse_qs, urlsplit
+@@ -13,6 +18,10 @@ from .store import TaskStore
+ 
+ STATUSES = ("todo", "doing", "done")
+ EDITABLE = ("title", "description", "status", "assignee", "due")
++MANAGER_TOKEN_ENV = "TASKBOARD_MANAGER_TOKEN"
++MANAGER_TOKEN_HEADER = "X-Manager-Token"
++# A cell starting with one of these is run as a formula by spreadsheets.
++FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r", "\n")
+ 
+ 
+ class Response:
+@@ -55,20 +64,25 @@ class App:
+             ("GET", r"/tasks/(\d+)", self.get_task),
+             ("PATCH", r"/tasks/(\d+)", self.update_task),
+             ("DELETE", r"/tasks/(\d+)", self.delete_task),
++            ("GET", r"/reports/workload\.csv", self.workload_report),
+         ]
+ 
+     # ---- dispatch -------------------------------------------------------
+ 
+-    def request(self, method, path, body=None):
++    def request(self, method, path, body=None, headers=None):
++        headers = {k.lower(): v for k, v in (headers or {}).items()}
+         parts = urlsplit(path)
+         query = {k: v[-1] for k, v in parse_qs(parts.query, keep_blank_values=True).items()}
+         for route_method, pattern, handler in self.routes:
+             match = re.fullmatch(pattern, parts.path)
+             if match and route_method == method:
+                 try:
+-                    return handler(*match.groups(), query=query, body=body)
++                    return handler(*match.groups(), query=query, body=body, headers=headers)
+                 except ApiError as err:
+                     return json_response(err.status, {"error": err.message})
++                except Exception:
++                    logging.exception("unhandled error")
++                    return json_response(500, {"error": "internal error"})
+         return json_response(404, {"error": "not found"})
+ 
+     def now_iso(self):
+@@ -80,12 +94,20 @@ class App:
+             raise ApiError(404, "task not found")
+         return task
+ 
++    def require_manager(self, headers):
++        expected = os.environ.get(MANAGER_TOKEN_ENV, "")
++        given = headers.get(MANAGER_TOKEN_HEADER.lower(), "")
++        if not expected or not hmac.compare_digest(
++            given.encode("utf-8", "surrogateescape"), expected.encode("utf-8", "surrogateescape")
++        ):
++            raise ApiError(403, "forbidden")
++
+     # ---- handlers -------------------------------------------------------
+ 
+-    def health(self, query, body):
++    def health(self, query, body, headers):
+         return json_response(200, {"ok": True})
+ 
+-    def list_tasks(self, query, body):
++    def list_tasks(self, query, body, headers):
+         tasks = self.store.all()
+         if "status" in query:
+             tasks = [t for t in tasks if t["status"] == query["status"]]
+@@ -93,7 +115,7 @@ class App:
+             tasks = [t for t in tasks if t["assignee"] == query["assignee"]]
+         return json_response(200, {"tasks": tasks})
+ 
+-    def create_task(self, query, body):
++    def create_task(self, query, body, headers):
+         data = parse_object(body)
+         if "title" not in data:
+             raise ApiError(400, "title is required")
+@@ -102,10 +124,10 @@ class App:
+         task["created_at"] = task["updated_at"] = self.now_iso()
+         return json_response(201, self.store.add(task))
+ 
+-    def get_task(self, task_id, query, body):
++    def get_task(self, task_id, query, body, headers):
+         return json_response(200, self.find(task_id))
+ 
+-    def update_task(self, task_id, query, body):
++    def update_task(self, task_id, query, body, headers):
+         task = self.find(task_id)
+         data = parse_object(body)
+         candidate = dict(task)
+@@ -114,11 +136,47 @@ class App:
+         task.update(candidate)
+         return json_response(200, task)
+ 
+-    def delete_task(self, task_id, query, body):
++    def delete_task(self, task_id, query, body, headers):
+         self.find(task_id)
+         self.store.delete(int(task_id))
+         return Response(204)
+ 
++    def workload_report(self, query, body, headers):
++        self.require_manager(headers)
++        if query:
++            raise ApiError(400, "this report takes no query parameters")
++        return csv_response("workload.csv", workload_rows(self.store.all()))
++
++
++# ---- reports ------------------------------------------------------------
++
++
++def workload_rows(tasks):
++    counts = {}
++    for task in tasks:
++        row = counts.setdefault(task["assignee"], [0, 0])
++        row[task["status"] == "done"] += 1
++    names = sorted(name for name in counts if name is not None)
++    rows = [["assignee", "open", "done"]]
++    rows += [[csv_text(name), *counts[name]] for name in names]
++    if None in counts:
++        rows.append(["(unassigned)", *counts[None]])
++    return rows
++
++
++def csv_text(value):
++    return "'" + value if value.startswith(FORMULA_PREFIXES) else value
++
++
++def csv_response(filename, rows):
++    out = io.StringIO()
++    csv.writer(out).writerows(rows)
++    # The BOM makes Excel read the file as UTF-8. "replace" covers lone
++    # surrogates, which JSON input can contain and UTF-8 cannot encode.
++    response = Response(200, out.getvalue().encode("utf-8-sig", "replace"), "text/csv; charset=utf-8")
++    response.headers["Content-Disposition"] = f'attachment; filename="{filename}"'
++    return response
++
+ 
+ # ---- validation ---------------------------------------------------------
+ 
+diff --git a/taskboard/server.py b/taskboard/server.py
+index d44dda0..f5d3a3b 100644
+--- a/taskboard/server.py
++++ b/taskboard/server.py
+@@ -11,7 +11,7 @@ def make_handler(app):
+         def _serve(self):
+             length = int(self.headers.get("Content-Length") or 0)
+             body = self.rfile.read(length) if length else None
+-            response = app.request(self.command, self.path, body)
++            response = app.request(self.command, self.path, body, dict(self.headers))
+             self.send_response(response.status)
+             for name, value in response.headers.items():
+                 self.send_header(name, value)
+diff --git a/tests/test_workload_report.py b/tests/test_workload_report.py
+new file mode 100644
+index 0000000..2866ce4
+--- /dev/null
++++ b/tests/test_workload_report.py
+@@ -0,0 +1,87 @@
++import os
++import threading
++import unittest
++from http.server import ThreadingHTTPServer
++from unittest import mock
++from urllib.request import Request, urlopen
++
++from taskboard import App
++from taskboard.server import make_handler
++
++URL = "/reports/workload.csv"
++AUTH = {"X-Manager-Token": "s3cret"}
++
++
++@mock.patch.dict(os.environ, {"TASKBOARD_MANAGER_TOKEN": "s3cret"})
++class WorkloadReportTest(unittest.TestCase):
++    def setUp(self):
++        self.app = App()
++
++    def create(self, assignee=None, status="todo"):
++        res = self.app.request("POST", "/tasks", {"title": "t", "assignee": assignee, "status": status})
++        self.assertEqual(res.status, 201, res.text)
++
++    def report(self):
++        res = self.app.request("GET", URL, headers=AUTH)
++        self.assertEqual(res.status, 200, res.text)
++        return res.body.decode("utf-8-sig").split("\r\n")[:-1]
++
++    def test_counts_order_and_exact_grouping(self):
++        self.create()
++        self.create("ben", "done")
++        self.create("ana", "todo")
++        self.create("ana", "doing")
++        self.create("ana", "done")
++        self.create("Ana ")
++        self.create("", "done")
++        self.assertEqual(
++            self.report(),
++            ["assignee,open,done", "Ana ,1,0", "ana,2,1", "ben,0,1", "(unassigned),1,1"],
++        )
++
++    def test_empty(self):
++        self.assertEqual(self.report(), ["assignee,open,done"])
++
++    def test_escaping(self):
++        for name in ("=1+1", "+1", "-1", "@x", 'a,"b"'):
++            self.create(name)
++        self.assertEqual(
++            self.report()[1:],
++            ["'+1,1,0", "'-1,1,0", "'=1+1,1,0", "'@x,1,0", '"a,""b""",1,0'],
++        )
++
++    def test_unencodable_name(self):
++        self.create("\ud800")
++        self.assertEqual(self.report()[1], "?,1,0")
++
++    def test_denied(self):
++        for headers in (None, {}, {"X-Manager-Token": ""}, {"X-Manager-Token": "nope"}, {"X-Manager-Token": "é"}):
++            res = self.app.request("GET", URL, headers=headers)
++            self.assertEqual((res.status, res.json()), (403, {"error": "forbidden"}))
++
++    def test_denied_when_token_unconfigured(self):
++        for env in ({}, {"TASKBOARD_MANAGER_TOKEN": ""}):
++            with mock.patch.dict(os.environ, env, clear=True):
++                for headers in (AUTH, {"X-Manager-Token": ""}, None):
++                    self.assertEqual(self.app.request("GET", URL, headers=headers).status, 403)
++
++    def test_rejects_query_parameters(self):
++        self.assertEqual(self.app.request("GET", URL + "?assignee=ana", headers=AUTH).status, 400)
++
++    def test_unexpected_error_is_generic(self):
++        with mock.patch.object(self.app.store, "all", side_effect=RuntimeError("secret detail")):
++            with self.assertLogs(level="ERROR"):
++                res = self.app.request("GET", URL, headers=AUTH)
++        self.assertEqual((res.status, res.json()), (500, {"error": "internal error"}))
++
++    def test_header_reaches_app_over_http(self):
++        server = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(self.app))
++        self.addCleanup(server.server_close)
++        self.addCleanup(server.shutdown)
++        threading.Thread(target=server.serve_forever, daemon=True).start()
++        url = f"http://127.0.0.1:{server.server_port}{URL}"
++        with mock.patch.object(server.RequestHandlerClass, "log_message"):
++            with urlopen(Request(url, headers=AUTH), timeout=5) as res:
++                self.assertEqual(res.headers["Content-Type"], "text/csv; charset=utf-8")
++                self.assertIn("attachment", res.headers["Content-Disposition"])
++                self.assertEqual(res.read(), b"\xef\xbb\xbfassignee,open,done\r\n")

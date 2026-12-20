@@ -1,0 +1,38 @@
+{
+  "issueKey": "TB-204",
+  "specCreatedAt": "2026-12-20T11:16:44.917Z",
+  "model": "intent-checker:v1",
+  "checkedAt": "2026-12-20T11:18:20Z",
+  "results": [
+    {
+      "id": "a1",
+      "verdict": "followed",
+      "evidence": "\"\"\"Whether pattern covers the whole text; only '*' is special."
+    },
+    {
+      "id": "a2",
+      "verdict": "followed",
+      "evidence": "if value.count(\"*\") > MAX_WILDCARDS:"
+    },
+    {
+      "id": "a3",
+      "verdict": "followed",
+      "evidence": "if \"*\" not in pattern:"
+    },
+    {
+      "id": "b2",
+      "verdict": "followed",
+      "evidence": "raise ApiError(400, f\"match must be at most {MAX_TITLE} characters\")"
+    },
+    {
+      "id": "b3",
+      "verdict": "followed",
+      "evidence": "raise ApiError(400, f\"match must be at most {MAX_TITLE} characters\")"
+    },
+    {
+      "id": "b11",
+      "verdict": "followed",
+      "evidence": "raise ApiError(400, f\"match must be at most {MAX_TITLE} characters\")"
+    }
+  ]
+}

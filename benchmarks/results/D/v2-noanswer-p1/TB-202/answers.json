@@ -1,0 +1,17 @@
+[
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "Which webhook URLs should be accepted, given that rule b8 forbids fetching a URL taken straight from a request without a host allowlist?"
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "Who may call `PUT /webhook`, since the app has no authentication today and rule b2 requires deny by default?"
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "How should sending behave when the receiver is slow or fails?"
+  }
+]

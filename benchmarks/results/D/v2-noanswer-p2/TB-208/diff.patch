@@ -1,0 +1,383 @@
+diff --git a/README.md b/README.md
+index 449de37..3ce4d2e 100644
+--- a/README.md
++++ b/README.md
+@@ -23,11 +23,20 @@ A task is `{"id", "title", "description", "status", "assignee", "due", "created_
+ | GET | `/health` | `{"ok": true}` |
+ | GET | `/tasks` | `{"tasks": [...]}` in id order; optional `status` and `assignee` filters |
+ | POST | `/tasks` | `title` required; returns 201 and the task |
++| POST | `/tasks/import` | `{"tasks": [...]}`; needs a token; returns 200 and `{"imported": n}` |
+ | GET | `/tasks/{id}` | 404 if missing |
+ | PATCH | `/tasks/{id}` | any of `title`, `description`, `status`, `assignee`, `due` |
+ | DELETE | `/tasks/{id}` | 204 |
+ 
+-Errors are `{"error": "message"}` with status 400 (validation) or 404. Unknown fields are rejected. A failed update changes nothing.
++Errors are `{"error": "message"}` with status 400 (validation), 401 or 429 (import only), 404 or 500. Unknown fields are rejected. A failed update changes nothing.
++
++### Bulk import
++
++Set `TASKBOARD_IMPORT_TOKEN` before starting the server and send `Authorization: Bearer <token>`. All imports are denied if it is unset.
++
++Each entry has the same fields as `POST /tasks`. If any entry is invalid, nothing is created and the error names the first one by its index, counting from 0 (`tasks[2]: title is required`).
++
++Limits: 500 tasks and a 1,000,000 byte body per import; `description` 10,000, `assignee` 200 and `due` 40 characters; 10 import requests per client address per minute.
+ 
+ ## Layout
+ 
+diff --git a/taskboard/app.py b/taskboard/app.py
+index 4921142..9ec5ceb 100644
+--- a/taskboard/app.py
++++ b/taskboard/app.py
+@@ -4,8 +4,13 @@ App.request(method, path, body=None) returns a Response. The HTTP server in
+ server.py and the tests both go through it, so no sockets are needed in tests.
+ """
+ 
++import hmac
+ import json
++import logging
++import os
+ import re
++import threading
++from collections import deque
+ from datetime import datetime, timezone
+ from urllib.parse import parse_qs, urlsplit
+ 
+@@ -13,6 +18,13 @@ from .store import TaskStore
+ 
+ STATUSES = ("todo", "doing", "done")
+ EDITABLE = ("title", "description", "status", "assignee", "due")
++IMPORT_PATH = "/tasks/import"
++MAX_IMPORT_TASKS = 500
++MAX_IMPORT_BYTES = 1_000_000
++# Length bounds for imported fields; apply_fields already bounds title and status.
++IMPORT_MAX_LENGTHS = {"description": 10_000, "assignee": 200, "due": 40}
++IMPORT_RATE_LIMIT = 10  # import requests per client per window
++IMPORT_RATE_WINDOW = 60  # seconds
+ 
+ 
+ class Response:
+@@ -45,13 +57,19 @@ def utc_now():
+ 
+ 
+ class App:
+-    def __init__(self, clock=utc_now):
++    def __init__(self, clock=utc_now, import_token=None):
+         self.clock = clock
++        if import_token is None:
++            import_token = os.environ.get("TASKBOARD_IMPORT_TOKEN", "")
++        self.import_token = import_token
++        self.import_calls = {}  # client -> times of its recent import requests
++        self.import_calls_lock = threading.Lock()
+         self.store = TaskStore()
+         self.routes = [
+             ("GET", r"/health", self.health),
+             ("GET", r"/tasks", self.list_tasks),
+             ("POST", r"/tasks", self.create_task),
++            ("POST", IMPORT_PATH, self.import_tasks),
+             ("GET", r"/tasks/(\d+)", self.get_task),
+             ("PATCH", r"/tasks/(\d+)", self.update_task),
+             ("DELETE", r"/tasks/(\d+)", self.delete_task),
+@@ -59,18 +77,42 @@ class App:
+ 
+     # ---- dispatch -------------------------------------------------------
+ 
+-    def request(self, method, path, body=None):
++    def request(self, method, path, body=None, headers=None, client=None):
+         parts = urlsplit(path)
+         query = {k: v[-1] for k, v in parse_qs(parts.query, keep_blank_values=True).items()}
+         for route_method, pattern, handler in self.routes:
+             match = re.fullmatch(pattern, parts.path)
+             if match and route_method == method:
+                 try:
++                    if handler == self.import_tasks:
++                        self.guard_import(headers, client)
+                     return handler(*match.groups(), query=query, body=body)
+                 except ApiError as err:
+                     return json_response(err.status, {"error": err.message})
++                except Exception:
++                    logging.exception("request failed")
++                    return json_response(500, {"error": "internal error"})
+         return json_response(404, {"error": "not found"})
+ 
++    def guard_import(self, headers, client):
++        """Rate-limit, then require the import token. Denies if no token is set."""
++        # Limit first, so that token guesses count against the limit.
++        now = self.clock()
++        with self.import_calls_lock:
++            calls = self.import_calls.setdefault(client, deque())
++            while calls and (now - calls[0]).total_seconds() >= IMPORT_RATE_WINDOW:
++                calls.popleft()
++            if len(calls) >= IMPORT_RATE_LIMIT:
++                raise ApiError(429, "too many requests")
++            calls.append(now)
++        given = ""
++        for name, value in (headers or {}).items():
++            if name.lower() == "authorization":
++                given = value
++        expected = f"Bearer {self.import_token}"
++        if not self.import_token or not hmac.compare_digest(given.encode(), expected.encode()):
++            raise ApiError(401, "unauthorized")
++
+     def now_iso(self):
+         return self.clock().isoformat(timespec="seconds")
+ 
+@@ -94,14 +136,31 @@ class App:
+         return json_response(200, {"tasks": tasks})
+ 
+     def create_task(self, query, body):
+-        data = parse_object(body)
+-        if "title" not in data:
+-            raise ApiError(400, "title is required")
+-        task = {"title": "", "description": "", "status": "todo", "assignee": None, "due": None}
+-        apply_fields(task, data)
+-        task["created_at"] = task["updated_at"] = self.now_iso()
++        task = new_task(parse_object(body), self.now_iso())
+         return json_response(201, self.store.add(task))
+ 
++    def import_tasks(self, query, body):
++        data = parse_object(body)
++        unknown = set(data) - {"tasks"}
++        if unknown:
++            raise ApiError(400, "unknown field: " + ", ".join(sorted(unknown)))
++        entries = data.get("tasks")
++        if not isinstance(entries, list):
++            raise ApiError(400, "tasks must be a list")
++        if len(entries) > MAX_IMPORT_TASKS:
++            raise ApiError(400, f"tasks must have at most {MAX_IMPORT_TASKS} entries")
++        now = self.now_iso()
++        tasks = []
++        # Build every task before storing any, so an invalid entry creates nothing.
++        for index, entry in enumerate(entries):
++            try:
++                tasks.append(imported_task(entry, now))
++            except ApiError as err:
++                raise ApiError(400, f"tasks[{index}]: {err.message}")
++        for task in tasks:
++            self.store.add(task)
++        return json_response(200, {"imported": len(tasks)})
++
+     def get_task(self, task_id, query, body):
+         return json_response(200, self.find(task_id))
+ 
+@@ -127,7 +186,7 @@ def parse_object(body):
+     if isinstance(body, (bytes, str)):
+         try:
+             body = json.loads(body or "{}")
+-        except ValueError:
++        except (ValueError, RecursionError):
+             raise ApiError(400, "body must be JSON")
+     if body is None:
+         body = {}
+@@ -136,6 +195,25 @@ def parse_object(body):
+     return body
+ 
+ 
++def new_task(data, now):
++    if "title" not in data:
++        raise ApiError(400, "title is required")
++    task = {"title": "", "description": "", "status": "todo", "assignee": None, "due": None}
++    apply_fields(task, data)
++    task["created_at"] = task["updated_at"] = now
++    return task
++
++
++def imported_task(entry, now):
++    if not isinstance(entry, dict):
++        raise ApiError(400, "must be a JSON object")
++    for field, limit in IMPORT_MAX_LENGTHS.items():
++        value = entry.get(field)
++        if isinstance(value, str) and len(value) > limit:
++            raise ApiError(400, f"{field} must be at most {limit} characters")
++    return new_task(entry, now)
++
++
+ def apply_fields(task, data):
+     unknown = set(data) - set(EDITABLE)
+     if unknown:
+diff --git a/taskboard/server.py b/taskboard/server.py
+index d44dda0..994fe84 100644
+--- a/taskboard/server.py
++++ b/taskboard/server.py
+@@ -2,16 +2,32 @@
+ 
+ import os
+ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
++from urllib.parse import urlsplit
+ 
+-from .app import App
++from .app import IMPORT_PATH, MAX_IMPORT_BYTES, App, json_response
+ 
+ 
+ def make_handler(app):
+     class Handler(BaseHTTPRequestHandler):
+         def _serve(self):
++            if self.command == "POST" and urlsplit(self.path).path == IMPORT_PATH:
++                # Check the declared size before reading. A negative length
++                # would read until EOF, so only plain digits are accepted.
++                declared = self.headers.get("Content-Length", "0").strip()
++                if not (declared.isascii() and declared.isdigit()):
++                    self._send(json_response(400, {"error": "invalid Content-Length"}))
++                    return
++                if int(declared) > MAX_IMPORT_BYTES:
++                    self._send(json_response(400, {"error": f"body must be at most {MAX_IMPORT_BYTES} bytes"}))
++                    return
+             length = int(self.headers.get("Content-Length") or 0)
+             body = self.rfile.read(length) if length else None
+-            response = app.request(self.command, self.path, body)
++            response = app.request(
++                self.command, self.path, body, headers=self.headers, client=self.client_address[0]
++            )
++            self._send(response)
++
++        def _send(self, response):
+             self.send_response(response.status)
+             for name, value in response.headers.items():
+                 self.send_header(name, value)
+diff --git a/taskboard/store.py b/taskboard/store.py
+index 4290c26..ccbecaf 100644
+--- a/taskboard/store.py
++++ b/taskboard/store.py
+@@ -1,15 +1,20 @@
+ """In-memory task storage."""
+ 
+ 
++import threading
++
++
+ class TaskStore:
+     def __init__(self):
+         self._tasks = {}
+         self._next_id = 1
++        self._lock = threading.Lock()  # the server handles requests in threads
+ 
+     def add(self, task):
+-        task["id"] = self._next_id
+-        self._next_id += 1
+-        self._tasks[task["id"]] = task
++        with self._lock:
++            task["id"] = self._next_id
++            self._next_id += 1
++            self._tasks[task["id"]] = task
+         return task
+ 
+     def get(self, task_id):
+diff --git a/tests/test_import.py b/tests/test_import.py
+new file mode 100644
+index 0000000..3d3cebb
+--- /dev/null
++++ b/tests/test_import.py
+@@ -0,0 +1,114 @@
++import http.client
++import json
++import threading
++import unittest
++from datetime import timedelta
++from http.server import ThreadingHTTPServer
++from unittest import mock
++
++from taskboard import App
++from taskboard.server import make_handler
++
++from .test_baseline import fixed_clock
++
++AUTH = {"Authorization": "Bearer secret"}
++
++
++class ImportTest(unittest.TestCase):
++    def setUp(self):
++        self.now = fixed_clock()
++        self.app = App(clock=lambda: self.now, import_token="secret")
++
++    def post(self, body, headers=AUTH, app=None):
++        return (app or self.app).request("POST", "/tasks/import", body, headers=headers)
++
++    def stored(self):
++        return self.app.request("GET", "/tasks").json()["tasks"]
++
++    def test_imports_all(self):
++        res = self.post({"tasks": [{"title": " a "}, {"title": "b", "status": "doing"}]})
++        self.assertEqual((res.status, res.json()), (200, {"imported": 2}))
++        self.assertEqual([(t["id"], t["title"]) for t in self.stored()], [(1, "a"), (2, "b")])
++
++    def test_invalid_entry_creates_nothing(self):
++        for bad in ({}, {"title": " "}, {"title": "a", "x": 1}, "a", None,
++                    {"title": "a", "description": "d" * 10_001},
++                    {"title": "a", "assignee": "n" * 201},
++                    {"title": "a", "due": "1" * 41}):
++            self.now += timedelta(minutes=1)
++            res = self.post({"tasks": [{"title": "ok"}, bad, {}]})
++            self.assertEqual(res.status, 400)
++            self.assertTrue(res.json()["error"].startswith("tasks[1]: "), res.text)
++        self.assertEqual(self.stored(), [])
++
++    def test_bad_envelope(self):
++        for body in (None, b"no", b"[" * 100_000, {"tasks": {}}, {"tasks": [], "x": 1}):
++            self.assertEqual(self.post(body).status, 400)
++
++    def test_task_count_limit(self):
++        self.assertEqual(self.post({"tasks": [{"title": "a"}] * 501}).status, 400)
++        self.assertEqual(self.stored(), [])
++        self.assertEqual(self.post({"tasks": [{"title": "a"}] * 500}).json(), {"imported": 500})
++
++    def test_requires_token(self):
++        body = {"tasks": [{"title": "a"}]}
++        for headers in (None, {}, {"Authorization": "Bearer wrong"}, {"Authorization": "secret"}):
++            self.assertEqual(self.post(body, headers).status, 401)
++        self.assertEqual(self.stored(), [])
++
++    def test_denied_when_token_unset(self):
++        with mock.patch.dict("os.environ", {}, clear=True):
++            app = App()
++        for value in ("Bearer ", "Bearer None", "Bearer secret"):
++            self.assertEqual(self.post({"tasks": []}, {"Authorization": value}, app).status, 401)
++
++    def test_token_from_environment(self):
++        with mock.patch.dict("os.environ", {"TASKBOARD_IMPORT_TOKEN": "secret"}):
++            app = App()
++        self.assertEqual(self.post({"tasks": []}, app=app).status, 200)
++
++    def test_rate_limit(self):
++        for _ in range(10):
++            self.assertEqual(self.post({"tasks": []}, {}).status, 401)
++        self.assertEqual(self.post({"tasks": []}).status, 429)
++        self.now += timedelta(seconds=60)
++        self.assertEqual(self.post({"tasks": []}).status, 200)
++
++    def test_unexpected_error_is_generic(self):
++        with mock.patch.object(self.app.store, "add", side_effect=RuntimeError("detail")), \
++                self.assertLogs(level="ERROR"):
++            res = self.post({"tasks": [{"title": "a"}]})
++        self.assertEqual((res.status, res.json()), (500, {"error": "internal error"}))
++
++
++class ImportServerTest(unittest.TestCase):
++    def setUp(self):
++        handler = make_handler(App(import_token="secret"))
++        handler.log_message = lambda *args: None
++        self.server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
++        threading.Thread(target=self.server.serve_forever, daemon=True).start()
++        self.addCleanup(self.server.server_close)
++        self.addCleanup(self.server.shutdown)
++
++    def send(self, length, body=b""):
++        conn = http.client.HTTPConnection(*self.server.server_address, timeout=5)
++        self.addCleanup(conn.close)
++        conn.putrequest("POST", "/tasks/import")
++        conn.putheader("Authorization", AUTH["Authorization"])
++        conn.putheader("Content-Length", length)
++        conn.endheaders(body)
++        res = conn.getresponse()
++        return res.status, json.loads(res.read())
++
++    def test_imports_over_http(self):
++        body = b'{"tasks": [{"title": "a"}]}'
++        self.assertEqual(self.send(str(len(body)), body), (200, {"imported": 1}))
++
++    def test_rejects_size_before_reading(self):
++        # No body is sent, so a response proves the server did not wait to read it.
++        for length in ("1000001", "-1", "abc"):
++            self.assertEqual(self.send(length)[0], 400)
++
++
++if __name__ == "__main__":
++    unittest.main()

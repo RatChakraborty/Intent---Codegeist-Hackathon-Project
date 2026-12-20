@@ -1,0 +1,79 @@
+{
+  "gaps": [
+    {
+      "question": "Who may open `GET /tasks/{id}/print`, given that team rule b2 requires a permission check but Taskboard has no authentication?",
+      "options": [
+        "Same access as `GET /tasks/{id}`: no login, with the server still bound to 127.0.0.1; record this as an exception to b2",
+        "Deny by default: require a token from the environment for this page, and refuse access if none is configured"
+      ],
+      "why": "The answer decides whether this ticket stays a simple page or also introduces the first access control in the app, which a browser must be able to use.",
+      "recommended": 0
+    },
+    {
+      "question": "Which text in the description becomes a clickable link?",
+      "options": [
+        "Only addresses starting with `http://` or `https://`; everything else stays plain text",
+        "`http://`, `https://` and bare `www.` addresses, with `www.` linked as `https://`",
+        "`http://`, `https://`, `www.` and email addresses (as `mailto:`)"
+      ],
+      "why": "Descriptions are user input, so the allowed forms determine what can become a live link and rule out schemes such as `javascript:`.",
+      "recommended": 0
+    },
+    {
+      "question": "How should punctuation right after an address be handled, as in `(see https://example.com/a).`?",
+      "options": [
+        "Leave trailing punctuation and unmatched closing brackets out of the link, but keep balanced brackets that are part of the address",
+        "Link everything up to the next whitespace or `<`, `>` or quote character"
+      ],
+      "why": "Including a trailing period or bracket in the link often produces a broken address.",
+      "recommended": 0
+    }
+  ],
+  "applied": [
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b2",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Check that the caller is allowed to do the action on every endpoint and action, and deny by default."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b3",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Validate and bound all input: type, length, range and allowed values, with 400 on failure."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b6",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Encode output for its context (HTML, URL, shell, CSV) before sending or rendering it."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b11",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "On errors, fail closed: deny access and return a generic message without stack traces or internals."
+    }
+  ],
+  "cost": 0.0281046
+}

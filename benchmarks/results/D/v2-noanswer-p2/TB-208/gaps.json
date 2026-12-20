@@ -1,0 +1,81 @@
+{
+  "gaps": [
+    {
+      "question": "If one or more entries are invalid, what should the import do?",
+      "options": [
+        "Create nothing and return 400 naming the first invalid entry by index and reason (all or nothing)",
+        "Create nothing and return 400 listing every invalid entry by index and reason",
+        "Create the valid entries and return 200 with the imported count, silently skipping invalid ones"
+      ],
+      "why": "This decides whether validation runs over the whole batch before any TaskStore.add, and whether a failed import can leave partial data that a retry would duplicate.",
+      "recommended": 0
+    },
+    {
+      "question": "What limits apply to the size of one import, given that the code has no maximum body size today?",
+      "options": [
+        "At most 500 tasks and a 1 MB request body, checked in server.py before reading; return 400 if either is exceeded",
+        "At most 5,000 tasks and a 10 MB request body, with the same 400 handling",
+        "Limit only the number of tasks to 500 in App, leaving body size and description length unbounded"
+      ],
+      "why": "Rule b3 requires bounded input, and an unbounded batch with unlimited descriptions can exhaust the memory of the in-memory store.",
+      "recommended": 0
+    },
+    {
+      "question": "Who may call POST /tasks/import, given that the app has no authentication but rule b2 requires a permission check that denies by default?",
+      "options": [
+        "Require a token configured through the environment for this endpoint, and deny all imports if it is unset",
+        "Add no authentication, relying on the 127.0.0.1 binding like the existing endpoints, as an accepted exception to b2",
+        "Add token authentication to every endpoint as part of this ticket"
+      ],
+      "why": "Following b2 means introducing the first access check in the codebase, while skipping it lets any local caller bulk-create tasks.",
+      "recommended": 0
+    }
+  ],
+  "applied": [
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b2",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Check that the caller is allowed to do the action on every endpoint and action, and deny by default."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b3",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Validate and bound all input: type, length, range and allowed values, with 400 on failure."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b11",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "On errors, fail closed: deny access and return a generic message without stack traces or internals."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b12",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Rate-limit authentication and expensive endpoints."
+    }
+  ],
+  "cost": 0.0261766
+}

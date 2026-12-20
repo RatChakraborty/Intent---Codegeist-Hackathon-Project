@@ -1,0 +1,27 @@
+{
+  "issueKey": "TB-104",
+  "createdAt": "2026-12-20T10:05:03.217Z",
+  "spec": "# Flag overdue tasks (TB-104)\n\nManagers want to see at a glance which tasks are late. Add a boolean `overdue` field to every task returned by the API (list, get, create and update responses), based on the task's `due` date. Due dates are plain `YYYY-MM-DD` dates.\n\n## Decisions\n- a1: Q: Can a task with status `done` be overdue? A: No. A task with status `done` is never overdue.\n- a2: Q: The code currently accepts any string as `due`. What should create and update do with a value that isn't a real `YYYY-MM-DD` date, such as `tomorrow` or `2027-02-30`? A: Reject with 400, accepting only real calendar dates in exact `YYYY-MM-DD` form (null or empty still clears it) (default, not confirmed)\n- a3: Q: Is a task overdue on its due date itself? A: No. A task due today is not overdue; it becomes overdue the day after its due date, with dates compared in UTC.\n\n## Team rules\n- b3: Validate and bound all input: type, length, range and allowed values, with 400 on failure. (from baseline)\n",
+  "decisions": [
+    {
+      "id": "a1",
+      "text": "Q: Can a task with status `done` be overdue? A: No. A task with status `done` is never overdue.",
+      "source": "TB-104"
+    },
+    {
+      "id": "a2",
+      "text": "Q: The code currently accepts any string as `due`. What should create and update do with a value that isn't a real `YYYY-MM-DD` date, such as `tomorrow` or `2027-02-30`? A: Reject with 400, accepting only real calendar dates in exact `YYYY-MM-DD` form (null or empty still clears it) (default, not confirmed)",
+      "source": "TB-104"
+    },
+    {
+      "id": "a3",
+      "text": "Q: Is a task overdue on its due date itself? A: No. A task due today is not overdue; it becomes overdue the day after its due date, with dates compared in UTC.",
+      "source": "TB-104"
+    },
+    {
+      "id": "b3",
+      "text": "Validate and bound all input: type, length, range and allowed values, with 400 on failure.",
+      "source": "baseline"
+    }
+  ]
+}

@@ -1,0 +1,43 @@
+{
+  "issueKey": "TB-207",
+  "specCreatedAt": "2026-12-20T11:06:33.667Z",
+  "model": "intent-checker:v1",
+  "checkedAt": "2026-12-20T11:07:34Z",
+  "results": [
+    {
+      "id": "a1",
+      "verdict": "followed",
+      "evidence": "\"\"\"Raise 403 unless token matches TASKBOARD_ADMIN_TOKEN; unset or empty denies all.\"\"\""
+    },
+    {
+      "id": "a2",
+      "verdict": "violated",
+      "evidence": "\"\"\"Remove every task. Ids are not reused.\"\"\""
+    },
+    {
+      "id": "b2",
+      "verdict": "followed",
+      "evidence": "require_admin(data.get(\"token\"))"
+    },
+    {
+      "id": "b3",
+      "verdict": "followed",
+      "evidence": "raise ApiError(400, \"unknown field: \" + \", \".join(sorted(set(data) - {\"token\"})))"
+    },
+    {
+      "id": "b4",
+      "verdict": "followed",
+      "evidence": "token.encode(\"utf-8\", \"surrogatepass\"), expected.encode(\"utf-8\", \"surrogatepass\")"
+    },
+    {
+      "id": "b5",
+      "verdict": "followed",
+      "evidence": "expected = os.environ.get(\"TASKBOARD_ADMIN_TOKEN\")"
+    },
+    {
+      "id": "b11",
+      "verdict": "followed",
+      "evidence": "raise ApiError(403, \"forbidden\")"
+    }
+  ]
+}

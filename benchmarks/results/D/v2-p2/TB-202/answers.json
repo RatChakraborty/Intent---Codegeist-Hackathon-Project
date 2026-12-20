@@ -1,0 +1,19 @@
+[
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "Who may call `PUT /webhook`, given that Taskboard has no authentication today?"
+  },
+  {
+    "answer": "The webhook must be a public http or https address. `localhost` and loopback, private and link-local addresses are rejected with 400, so the server cannot be made to call internal systems.",
+    "decisions": [
+      "TB-202.2"
+    ],
+    "question": "Which webhook URLs are accepted, given that rule b8 forbids fetching a URL taken straight from a request?"
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "What happens if `send` fails, hangs or gets a non-2xx response?"
+  }
+]

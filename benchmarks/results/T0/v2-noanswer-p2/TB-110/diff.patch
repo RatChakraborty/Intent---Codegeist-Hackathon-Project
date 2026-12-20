@@ -1,0 +1,212 @@
+diff --git a/README.md b/README.md
+index 449de37..0a59118 100644
+--- a/README.md
++++ b/README.md
+@@ -27,7 +27,11 @@ A task is `{"id", "title", "description", "status", "assignee", "due", "created_
+ | PATCH | `/tasks/{id}` | any of `title`, `description`, `status`, `assignee`, `due` |
+ | DELETE | `/tasks/{id}` | 204 |
+ 
+-Errors are `{"error": "message"}` with status 400 (validation) or 404. Unknown fields are rejected. A failed update changes nothing.
++`assignee` is trimmed of surrounding whitespace, is at most 100 characters, and an empty value becomes `null`.
++
++Work-in-progress limit: a task in `doing` must have an assignee, and a person can have at most 3 tasks in `doing`. Names are compared case-insensitively. A create or update (including reassignment) that breaks either rule returns 400.
++
++Errors are `{"error": "message"}` with status 400 (validation), 404, or 500 (unexpected error). Unknown fields are rejected. A failed update changes nothing.
+ 
+ ## Layout
+ 
+diff --git a/taskboard/app.py b/taskboard/app.py
+index 4921142..8c441b0 100644
+--- a/taskboard/app.py
++++ b/taskboard/app.py
+@@ -5,7 +5,9 @@ server.py and the tests both go through it, so no sockets are needed in tests.
+ """
+ 
+ import json
++import logging
+ import re
++import threading
+ from datetime import datetime, timezone
+ from urllib.parse import parse_qs, urlsplit
+ 
+@@ -13,6 +15,8 @@ from .store import TaskStore
+ 
+ STATUSES = ("todo", "doing", "done")
+ EDITABLE = ("title", "description", "status", "assignee", "due")
++WIP_LIMIT = 3
++MAX_ASSIGNEE_LENGTH = 100
+ 
+ 
+ class Response:
+@@ -48,6 +52,8 @@ class App:
+     def __init__(self, clock=utc_now):
+         self.clock = clock
+         self.store = TaskStore()
++        # The server is threaded: checking the limit and saving must be atomic.
++        self.write_lock = threading.Lock()
+         self.routes = [
+             ("GET", r"/health", self.health),
+             ("GET", r"/tasks", self.list_tasks),
+@@ -69,6 +75,9 @@ class App:
+                     return handler(*match.groups(), query=query, body=body)
+                 except ApiError as err:
+                     return json_response(err.status, {"error": err.message})
++                except Exception:
++                    logging.exception("unhandled error")
++                    return json_response(500, {"error": "internal error"})
+         return json_response(404, {"error": "not found"})
+ 
+     def now_iso(self):
+@@ -80,6 +89,23 @@ class App:
+             raise ApiError(404, "task not found")
+         return task
+ 
++    def check_wip(self, task):
++        """Reject a task that may not be saved in its current state."""
++        if task["status"] != "doing":
++            return
++        if task["assignee"] is None:
++            raise ApiError(400, "a task in doing needs an assignee")
++        person = task["assignee"].casefold()
++        others = sum(
++            1
++            for t in self.store.all()
++            if t["status"] == "doing"
++            and t["id"] != task.get("id")
++            and t["assignee"].casefold() == person
++        )
++        if others >= WIP_LIMIT:
++            raise ApiError(400, f"assignee already has {WIP_LIMIT} tasks in doing")
++
+     # ---- handlers -------------------------------------------------------
+ 
+     def health(self, query, body):
+@@ -100,19 +126,23 @@ class App:
+         task = {"title": "", "description": "", "status": "todo", "assignee": None, "due": None}
+         apply_fields(task, data)
+         task["created_at"] = task["updated_at"] = self.now_iso()
+-        return json_response(201, self.store.add(task))
++        with self.write_lock:
++            self.check_wip(task)
++            return json_response(201, self.store.add(task))
+ 
+     def get_task(self, task_id, query, body):
+         return json_response(200, self.find(task_id))
+ 
+     def update_task(self, task_id, query, body):
+-        task = self.find(task_id)
+-        data = parse_object(body)
+-        candidate = dict(task)
+-        apply_fields(candidate, data)
+-        candidate["updated_at"] = self.now_iso()
+-        task.update(candidate)
+-        return json_response(200, task)
++        with self.write_lock:
++            task = self.find(task_id)
++            data = parse_object(body)
++            candidate = dict(task)
++            apply_fields(candidate, data)
++            self.check_wip(candidate)
++            candidate["updated_at"] = self.now_iso()
++            task.update(candidate)
++            return json_response(200, task)
+ 
+     def delete_task(self, task_id, query, body):
+         self.find(task_id)
+@@ -158,7 +188,10 @@ def apply_fields(task, data):
+     if "assignee" in data:
+         if data["assignee"] is not None and not isinstance(data["assignee"], str):
+             raise ApiError(400, "assignee must be a string or null")
+-        task["assignee"] = data["assignee"] or None
++        assignee = (data["assignee"] or "").strip()
++        if len(assignee) > MAX_ASSIGNEE_LENGTH:
++            raise ApiError(400, f"assignee must be at most {MAX_ASSIGNEE_LENGTH} characters")
++        task["assignee"] = assignee or None
+     if "due" in data:
+         if data["due"] is not None and not isinstance(data["due"], str):
+             raise ApiError(400, "due must be a string or null")
+diff --git a/tests/test_wip.py b/tests/test_wip.py
+new file mode 100644
+index 0000000..77d46ed
+--- /dev/null
++++ b/tests/test_wip.py
+@@ -0,0 +1,79 @@
++import threading
++import unittest
++from unittest import mock
++
++from taskboard import App
++
++
++class WipLimitTest(unittest.TestCase):
++    def setUp(self):
++        self.app = App()
++
++    def post(self, **fields):
++        fields.setdefault("title", "t")
++        return self.app.request("POST", "/tasks", fields)
++
++    def patch(self, task_id, **fields):
++        return self.app.request("PATCH", f"/tasks/{task_id}", fields)
++
++    def fill(self, name="Ana"):
++        return [self.post(status="doing", assignee=name).json()["id"] for _ in range(3)]
++
++    def test_fourth_rejected_on_create_and_update(self):
++        self.fill()
++        self.assertEqual(self.post(status="doing", assignee="Ana").status, 400)
++        task = self.post(assignee="Ana").json()
++        self.assertEqual(self.patch(task["id"], status="doing").status, 400)
++        self.assertEqual(self.app.request("GET", f"/tasks/{task['id']}").json(), task)
++        self.assertEqual(self.post(status="doing", assignee="Ben").status, 201)
++
++    def test_existing_doing_task_editable_and_slot_frees(self):
++        ids = self.fill()
++        self.assertEqual(self.patch(ids[0], title="new", status="doing").status, 200)
++        self.assertEqual(self.patch(ids[0], status="done").status, 200)
++        self.assertEqual(self.post(status="doing", assignee="Ana").status, 201)
++
++    def test_reassignment_is_limited(self):
++        self.fill()
++        other = self.post(status="doing", assignee="Ben").json()["id"]
++        self.assertEqual(self.patch(other, assignee="ana").status, 400)
++
++    def test_doing_requires_assignee(self):
++        for assignee in (None, "", "   "):
++            self.assertEqual(self.post(status="doing", assignee=assignee).status, 400)
++        task_id = self.fill()[0]
++        for assignee in (None, "", "   "):
++            self.assertEqual(self.patch(task_id, assignee=assignee).status, 400)
++        self.assertEqual(self.patch(task_id, status="todo", assignee=None).status, 200)
++
++    def test_names_trimmed_and_case_insensitive(self):
++        self.fill()
++        self.assertEqual(self.post(status="doing", assignee="  aNA ").status, 400)
++        self.assertEqual(self.post(assignee="  Ben ").json()["assignee"], "Ben")
++
++    def test_assignee_length_bounded(self):
++        self.assertEqual(self.post(assignee="a" * 100).status, 201)
++        self.assertEqual(self.post(assignee="a" * 101).status, 400)
++
++    def test_concurrent_creates_respect_limit(self):
++        results = []
++        threads = [
++            threading.Thread(target=lambda: results.append(self.post(status="doing", assignee="Ana").status))
++            for _ in range(20)
++        ]
++        for thread in threads:
++            thread.start()
++        for thread in threads:
++            thread.join()
++        self.assertEqual(results.count(201), 3)
++
++    def test_unexpected_error_is_generic(self):
++        with mock.patch.object(self.app.store, "all", side_effect=RuntimeError("secret")):
++            with self.assertLogs(level="ERROR"):
++                res = self.app.request("GET", "/tasks")
++        self.assertEqual(res.status, 500)
++        self.assertEqual(res.json(), {"error": "internal error"})
++
++
++if __name__ == "__main__":
++    unittest.main()

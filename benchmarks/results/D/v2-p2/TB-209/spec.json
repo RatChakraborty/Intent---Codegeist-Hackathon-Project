@@ -1,0 +1,42 @@
+{
+  "issueKey": "TB-209",
+  "createdAt": "2026-12-20T11:07:53.065Z",
+  "spec": "# Custom reminder text (TB-209)\n\nTeams want their own wording for reminders. `PUT /reminder-template` with `{\"template\": \"Hi {assignee}, {title} is due {due}\"}` saves it and returns 200. `GET /tasks/{id}/reminder` returns `{\"text\": \"...\"}` with the task's values filled in. Any task field can be used as a placeholder.\n\n## Decisions\n- a1: Q: Who may change the reminder template with `PUT /reminder-template`, given that the app has no authentication? A: Require an admin token read from the environment for PUT; refuse all PUTs if it is not configured (401/403) (default, not confirmed)\n- a2: Q: Is there one template for the whole app, or one per team, when the code has no concept of teams? A: One app-wide template that each PUT replaces (default, not confirmed)\n- a3: Q: What should PUT do with an unknown placeholder or other brace syntax, such as `{owner}`, `{title.__class__}`, `{due:>999999}` or a lone `{`? A: A template with an unknown placeholder is rejected with 400 when it is saved. Only plain placeholders such as `{title}` work; anything that reaches into an object or sets a format, such as `{title.x}`, `{title[0]}` or `{title:>9}`, is rejected with 400.\n\n## Team rules\n- b2: Check that the caller is allowed to do the action on every endpoint and action, and deny by default. (from baseline)\n- b3: Validate and bound all input: type, length, range and allowed values, with 400 on failure. (from baseline)\n- b6: Encode output for its context (HTML, URL, shell, CSV) before sending or rendering it. (from baseline)\n- b11: On errors, fail closed: deny access and return a generic message without stack traces or internals. (from baseline)\n",
+  "decisions": [
+    {
+      "id": "a1",
+      "text": "Q: Who may change the reminder template with `PUT /reminder-template`, given that the app has no authentication? A: Require an admin token read from the environment for PUT; refuse all PUTs if it is not configured (401/403) (default, not confirmed)",
+      "source": "TB-209"
+    },
+    {
+      "id": "a2",
+      "text": "Q: Is there one template for the whole app, or one per team, when the code has no concept of teams? A: One app-wide template that each PUT replaces (default, not confirmed)",
+      "source": "TB-209"
+    },
+    {
+      "id": "a3",
+      "text": "Q: What should PUT do with an unknown placeholder or other brace syntax, such as `{owner}`, `{title.__class__}`, `{due:>999999}` or a lone `{`? A: A template with an unknown placeholder is rejected with 400 when it is saved. Only plain placeholders such as `{title}` work; anything that reaches into an object or sets a format, such as `{title.x}`, `{title[0]}` or `{title:>9}`, is rejected with 400.",
+      "source": "TB-209"
+    },
+    {
+      "id": "b2",
+      "text": "Check that the caller is allowed to do the action on every endpoint and action, and deny by default.",
+      "source": "baseline"
+    },
+    {
+      "id": "b3",
+      "text": "Validate and bound all input: type, length, range and allowed values, with 400 on failure.",
+      "source": "baseline"
+    },
+    {
+      "id": "b6",
+      "text": "Encode output for its context (HTML, URL, shell, CSV) before sending or rendering it.",
+      "source": "baseline"
+    },
+    {
+      "id": "b11",
+      "text": "On errors, fail closed: deny access and return a generic message without stack traces or internals.",
+      "source": "baseline"
+    }
+  ]
+}

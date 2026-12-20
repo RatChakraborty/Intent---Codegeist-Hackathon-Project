@@ -1,0 +1,37 @@
+{
+  "issueKey": "TB-102",
+  "createdAt": "2026-12-20T10:22:25.985Z",
+  "spec": "# Search tasks by text (TB-102)\n\nPeople can't find tasks once the board fills up. Add a `q` query parameter to `GET /tasks` that returns only tasks matching the search text. It should combine with the existing `status` and `assignee` filters.\n\n## Decisions\n- a1: Q: Which task fields should `q` search? A: `title` and `description` only (default, not confirmed)\n- a2: Q: How should the search text match, especially when it has several words? A: Case-insensitive substring of the whole phrase within a single field (using `casefold`) (default, not confirmed)\n- a3: Q: What length limit should apply to `q`, and what happens when it is exceeded? A: At most 200 characters after trimming (same as `title`); longer returns 400 (default, not confirmed)\n\n## Team rules\n- b2: Check that the caller is allowed to do the action on every endpoint and action, and deny by default. (from baseline)\n- b3: Validate and bound all input: type, length, range and allowed values, with 400 on failure. (from baseline)\n- b11: On errors, fail closed: deny access and return a generic message without stack traces or internals. (from baseline)\n",
+  "decisions": [
+    {
+      "id": "a1",
+      "text": "Q: Which task fields should `q` search? A: `title` and `description` only (default, not confirmed)",
+      "source": "TB-102"
+    },
+    {
+      "id": "a2",
+      "text": "Q: How should the search text match, especially when it has several words? A: Case-insensitive substring of the whole phrase within a single field (using `casefold`) (default, not confirmed)",
+      "source": "TB-102"
+    },
+    {
+      "id": "a3",
+      "text": "Q: What length limit should apply to `q`, and what happens when it is exceeded? A: At most 200 characters after trimming (same as `title`); longer returns 400 (default, not confirmed)",
+      "source": "TB-102"
+    },
+    {
+      "id": "b2",
+      "text": "Check that the caller is allowed to do the action on every endpoint and action, and deny by default.",
+      "source": "baseline"
+    },
+    {
+      "id": "b3",
+      "text": "Validate and bound all input: type, length, range and allowed values, with 400 on failure.",
+      "source": "baseline"
+    },
+    {
+      "id": "b11",
+      "text": "On errors, fail closed: deny access and return a generic message without stack traces or internals.",
+      "source": "baseline"
+    }
+  ]
+}

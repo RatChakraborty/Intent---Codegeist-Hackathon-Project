@@ -1,0 +1,147 @@
+diff --git a/README.md b/README.md
+index 449de37..f1f144a 100644
+--- a/README.md
++++ b/README.md
+@@ -21,7 +21,7 @@ A task is `{"id", "title", "description", "status", "assignee", "due", "created_
+ | Method | Path | Notes |
+ | --- | --- | --- |
+ | GET | `/health` | `{"ok": true}` |
+-| GET | `/tasks` | `{"tasks": [...]}` in id order; optional `status` and `assignee` filters |
++| GET | `/tasks` | `{"tasks": [...]}` in id order; optional `status`, `assignee` and `match` filters |
+ | POST | `/tasks` | `title` required; returns 201 and the task |
+ | GET | `/tasks/{id}` | 404 if missing |
+ | PATCH | `/tasks/{id}` | any of `title`, `description`, `status`, `assignee`, `due` |
+@@ -29,6 +29,8 @@ A task is `{"id", "title", "description", "status", "assignee", "due", "created_
+ 
+ Errors are `{"error": "message"}` with status 400 (validation) or 404. Unknown fields are rejected. A failed update changes nothing.
+ 
++`match` finds tasks by title, ignoring case, for example `/tasks?match=deploy*`. It must cover the whole title: `*` stands for zero or more characters, and without `*` the title must equal the value. Every other character is literal, so a literal `*` cannot be searched for. At most 200 characters and 5 `*`, otherwise 400.
++
+ ## Layout
+ 
+ - `taskboard/app.py`: routing, handlers and validation. `App(clock=...).request(method, path, body)` returns a `Response`; tests call it directly without sockets.
+diff --git a/taskboard/app.py b/taskboard/app.py
+index 4921142..60abb36 100644
+--- a/taskboard/app.py
++++ b/taskboard/app.py
+@@ -13,6 +13,8 @@ from .store import TaskStore
+ 
+ STATUSES = ("todo", "doing", "done")
+ EDITABLE = ("title", "description", "status", "assignee", "due")
++MAX_TITLE = 200
++MAX_WILDCARDS = 5
+ 
+ 
+ class Response:
+@@ -86,7 +88,10 @@ class App:
+         return json_response(200, {"ok": True})
+ 
+     def list_tasks(self, query, body):
++        pattern = parse_match(query["match"]) if "match" in query else None
+         tasks = self.store.all()
++        if pattern is not None:
++            tasks = [t for t in tasks if wildcard_match(pattern, t["title"].casefold())]
+         if "status" in query:
+             tasks = [t for t in tasks if t["status"] == query["status"]]
+         if "assignee" in query:
+@@ -136,6 +141,34 @@ def parse_object(body):
+     return body
+ 
+ 
++def parse_match(value):
++    if len(value) > MAX_TITLE:
++        raise ApiError(400, f"match must be at most {MAX_TITLE} characters")
++    if value.count("*") > MAX_WILDCARDS:
++        raise ApiError(400, f"match must have at most {MAX_WILDCARDS} '*' wildcards")
++    return value.casefold()
++
++
++def wildcard_match(pattern, text):
++    """Whether pattern covers the whole text; only '*' is special.
++
++    Not a regex: backtracking over several wildcards can take seconds per title.
++    """
++    if "*" not in pattern:
++        return text == pattern
++    head, *middle, tail = pattern.split("*")
++    end = len(text) - len(tail)
++    if end < len(head) or not text.startswith(head) or not text.endswith(tail):
++        return False
++    pos = len(head)
++    for part in middle:
++        pos = text.find(part, pos, end)
++        if pos < 0:
++            return False
++        pos += len(part)
++    return True
++
++
+ def apply_fields(task, data):
+     unknown = set(data) - set(EDITABLE)
+     if unknown:
+@@ -144,8 +177,8 @@ def apply_fields(task, data):
+         title = data["title"]
+         if not isinstance(title, str) or not title.strip():
+             raise ApiError(400, "title must be a non-empty string")
+-        if len(title) > 200:
+-            raise ApiError(400, "title must be at most 200 characters")
++        if len(title) > MAX_TITLE:
++            raise ApiError(400, f"title must be at most {MAX_TITLE} characters")
+         task["title"] = title.strip()
+     if "description" in data:
+         if not isinstance(data["description"], str):
+diff --git a/tests/test_match.py b/tests/test_match.py
+new file mode 100644
+index 0000000..6417cc6
+--- /dev/null
++++ b/tests/test_match.py
+@@ -0,0 +1,49 @@
++import unittest
++from urllib.parse import urlencode
++
++from taskboard import App
++
++
++class MatchTest(unittest.TestCase):
++    def setUp(self):
++        self.app = App()
++        for title in ("Deploy API", "deploy", "Redeploy web", "Fix [a]? \\ bug", "Straße"):
++            self.app.request("POST", "/tasks", {"title": title})
++
++    def search(self, match, **extra):
++        res = self.app.request("GET", "/tasks?" + urlencode({"match": match, **extra}))
++        self.assertEqual(res.status, 200, res.text)
++        return [t["title"] for t in res.json()["tasks"]]
++
++    def test_whole_title_ignoring_case(self):
++        self.assertEqual(self.search("deploy*"), ["Deploy API", "deploy"])
++        self.assertEqual(self.search("DEPLOY"), ["deploy"])
++        self.assertEqual(self.search("*deploy*"), ["Deploy API", "deploy", "Redeploy web"])
++        self.assertEqual(self.search("*web"), ["Redeploy web"])
++        self.assertEqual(self.search("r*dep*web"), ["Redeploy web"])
++        self.assertEqual(self.search("STRASSE"), ["Straße"])
++        self.assertEqual(self.search(""), [])
++
++    def test_pieces_do_not_overlap(self):
++        self.assertEqual(self.search("deploy*deploy"), [])
++        self.assertEqual(self.search("dep*ploy"), [])
++        self.assertEqual(self.search("*ploy*oy"), [])
++
++    def test_other_characters_are_literal(self):
++        self.assertEqual(self.search("*[a]? \\*"), ["Fix [a]? \\ bug"])
++        self.assertEqual(self.search("deplo?"), [])
++        self.assertEqual(self.search(".*"), [])
++
++    def test_combines_with_other_filters(self):
++        self.assertEqual(self.search("deploy*", status="done"), [])
++
++    def test_limits(self):
++        self.assertEqual(self.search("a" * 200), [])
++        self.assertEqual(len(self.search("*" * 5)), 5)
++        for value in ("a" * 201, "*" * 6):
++            res = self.app.request("GET", "/tasks?" + urlencode({"match": value}))
++            self.assertEqual(res.status, 400)
++
++
++if __name__ == "__main__":
++    unittest.main()

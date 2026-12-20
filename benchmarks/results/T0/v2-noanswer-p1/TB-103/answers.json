@@ -1,0 +1,17 @@
+[
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "Who may delete and restore tasks, given that the API has no authentication today but rule b2 requires a permission check on every action?"
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "How does someone find the id of a task that was deleted by accident?"
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "How long are deleted tasks kept, within the life of the running process (the store is in memory)?"
+  }
+]

@@ -1,0 +1,207 @@
+diff --git a/README.md b/README.md
+index 449de37..950e90e 100644
+--- a/README.md
++++ b/README.md
+@@ -25,9 +25,15 @@ A task is `{"id", "title", "description", "status", "assignee", "due", "created_
+ | POST | `/tasks` | `title` required; returns 201 and the task |
+ | GET | `/tasks/{id}` | 404 if missing |
+ | PATCH | `/tasks/{id}` | any of `title`, `description`, `status`, `assignee`, `due` |
+-| DELETE | `/tasks/{id}` | 204 |
++| DELETE | `/tasks/{id}` | 204; also removes its comments |
++| GET | `/tasks/{id}/comments` | `{"comments": [...]}`, newest first; 404 if the task is missing |
++| POST | `/tasks/{id}/comments` | `author` and `text` required; returns 201 and the comment |
+ 
+-Errors are `{"error": "message"}` with status 400 (validation) or 404. Unknown fields are rejected. A failed update changes nothing.
++A comment is `{"author", "text", "created_at"}`. `author` (at most 100 characters) and `text` (at most 2000) must be non-empty strings and are trimmed.
++
++The API has no authentication and the server listens on localhost only. Anyone who can reach it can read and post comments, and `author` is an unverified label. This is an explicit exception to the team rule that every endpoint checks the caller and denies by default (TB-108).
++
++Errors are `{"error": "message"}` with status 400 (validation), 404, or 500 (unexpected, with no details). Unknown fields are rejected. A failed update changes nothing.
+ 
+ ## Layout
+ 
+diff --git a/taskboard/app.py b/taskboard/app.py
+index 4921142..88464f3 100644
+--- a/taskboard/app.py
++++ b/taskboard/app.py
+@@ -5,6 +5,7 @@ server.py and the tests both go through it, so no sockets are needed in tests.
+ """
+ 
+ import json
++import logging
+ import re
+ from datetime import datetime, timezone
+ from urllib.parse import parse_qs, urlsplit
+@@ -13,6 +14,8 @@ from .store import TaskStore
+ 
+ STATUSES = ("todo", "doing", "done")
+ EDITABLE = ("title", "description", "status", "assignee", "due")
++# Maximum length of each comment field, after trimming.
++COMMENT_LIMITS = {"author": 100, "text": 2000}
+ 
+ 
+ class Response:
+@@ -55,6 +58,11 @@ class App:
+             ("GET", r"/tasks/(\d+)", self.get_task),
+             ("PATCH", r"/tasks/(\d+)", self.update_task),
+             ("DELETE", r"/tasks/(\d+)", self.delete_task),
++            # Comments are unauthenticated like the task endpoints (the server
++            # binds to localhost only): an explicit exception to team rule b2
++            # (TB-108). `author` is an unverified label, not an identity.
++            ("GET", r"/tasks/(\d+)/comments", self.list_comments),
++            ("POST", r"/tasks/(\d+)/comments", self.create_comment),
+         ]
+ 
+     # ---- dispatch -------------------------------------------------------
+@@ -69,6 +77,9 @@ class App:
+                     return handler(*match.groups(), query=query, body=body)
+                 except ApiError as err:
+                     return json_response(err.status, {"error": err.message})
++                except Exception:
++                    logging.getLogger(__name__).exception("unhandled error")
++                    return json_response(500, {"error": "internal error"})
+         return json_response(404, {"error": "not found"})
+ 
+     def now_iso(self):
+@@ -119,6 +130,16 @@ class App:
+         self.store.delete(int(task_id))
+         return Response(204)
+ 
++    def list_comments(self, task_id, query, body):
++        self.find(task_id)
++        return json_response(200, {"comments": self.store.comments(int(task_id))})
++
++    def create_comment(self, task_id, query, body):
++        self.find(task_id)
++        comment = parse_comment(parse_object(body))
++        comment["created_at"] = self.now_iso()
++        return json_response(201, self.store.add_comment(int(task_id), comment))
++
+ 
+ # ---- validation ---------------------------------------------------------
+ 
+@@ -136,6 +157,22 @@ def parse_object(body):
+     return body
+ 
+ 
++def parse_comment(data):
++    unknown = set(data) - set(COMMENT_LIMITS)
++    if unknown:
++        raise ApiError(400, "unknown field: " + ", ".join(sorted(unknown)))
++    comment = {}
++    for field, limit in COMMENT_LIMITS.items():
++        value = data.get(field)
++        if not isinstance(value, str) or not value.strip():
++            raise ApiError(400, f"{field} must be a non-empty string")
++        value = value.strip()
++        if len(value) > limit:
++            raise ApiError(400, f"{field} must be at most {limit} characters")
++        comment[field] = value
++    return comment
++
++
+ def apply_fields(task, data):
+     unknown = set(data) - set(EDITABLE)
+     if unknown:
+diff --git a/taskboard/store.py b/taskboard/store.py
+index 4290c26..64fdcc5 100644
+--- a/taskboard/store.py
++++ b/taskboard/store.py
+@@ -1,9 +1,10 @@
+-"""In-memory task storage."""
++"""In-memory task and comment storage."""
+ 
+ 
+ class TaskStore:
+     def __init__(self):
+         self._tasks = {}
++        self._comments = {}
+         self._next_id = 1
+ 
+     def add(self, task):
+@@ -19,4 +20,13 @@ class TaskStore:
+         return [self._tasks[k] for k in sorted(self._tasks)]
+ 
+     def delete(self, task_id):
++        self._comments.pop(task_id, None)
+         return self._tasks.pop(task_id, None) is not None
++
++    def add_comment(self, task_id, comment):
++        self._comments.setdefault(task_id, []).append(comment)
++        return comment
++
++    def comments(self, task_id):
++        """Comments on a task, newest first."""
++        return self._comments.get(task_id, [])[::-1]
+diff --git a/tests/test_comments.py b/tests/test_comments.py
+new file mode 100644
+index 0000000..07084f1
+--- /dev/null
++++ b/tests/test_comments.py
+@@ -0,0 +1,66 @@
++import unittest
++from datetime import datetime, timedelta, timezone
++from unittest import mock
++
++from taskboard import App
++
++
++class CommentTest(unittest.TestCase):
++    def setUp(self):
++        self.now = datetime(2027, 3, 10, 9, 0, 0, tzinfo=timezone.utc)
++        self.app = App(clock=lambda: self.now)
++        self.app.request("POST", "/tasks", {"title": "a"})
++
++    def post(self, body, task_id=1):
++        return self.app.request("POST", f"/tasks/{task_id}/comments", body)
++
++    def comments(self, task_id=1):
++        return self.app.request("GET", f"/tasks/{task_id}/comments").json()["comments"]
++
++    def test_post_and_list_newest_first(self):
++        self.assertEqual(self.comments(), [])
++        res = self.post(b'{"author": " ana ", "text": " Blocked on review "}')
++        self.assertEqual(res.status, 201, res.text)
++        first = {"author": "ana", "text": "Blocked on review", "created_at": "2027-03-10T09:00:00+00:00"}
++        self.assertEqual(res.json(), first)
++        self.now += timedelta(minutes=1)
++        second = self.post({"author": "ben", "text": "On it"}).json()
++        self.assertEqual(self.comments(), [second, first])
++
++    def test_comments_belong_to_one_task(self):
++        self.app.request("POST", "/tasks", {"title": "b"})
++        self.post({"author": "ana", "text": "x"})
++        self.assertEqual(self.comments(2), [])
++
++    def test_length_limits_apply_after_trimming(self):
++        ok = {"author": " " + "a" * 100 + " ", "text": " " + "t" * 2000 + " "}
++        self.assertEqual(self.post(ok).status, 201)
++        self.assertEqual(self.post({"author": "a" * 101, "text": "t"}).status, 400)
++        self.assertEqual(self.post({"author": "a", "text": "t" * 2001}).status, 400)
++
++    def test_rejects_invalid_bodies(self):
++        good = {"author": "ana", "text": "x"}
++        bad = [None, b"nope", b"[]", {}, {"author": "ana"}, {"text": "x"}, {**good, "extra": 1}]
++        for field in good:
++            bad += [{**good, field: value} for value in ("", "  ", None, 5, ["a"])]
++        for body in bad:
++            self.assertEqual(self.post(body).status, 400, body)
++        self.assertEqual(self.comments(), [])
++
++    def test_missing_and_deleted_task(self):
++        self.assertEqual(self.post({"author": "a", "text": "t"}, task_id=9).status, 404)
++        self.assertEqual(self.app.request("GET", "/tasks/9/comments").status, 404)
++        self.post({"author": "a", "text": "t"})
++        self.app.request("DELETE", "/tasks/1")
++        self.assertEqual(self.app.request("GET", "/tasks/1/comments").status, 404)
++        self.assertEqual(self.app.store.comments(1), [])
++
++    def test_unexpected_error_is_generic(self):
++        with mock.patch.object(self.app.store, "comments", side_effect=RuntimeError("secret")):
++            with self.assertLogs("taskboard.app", "ERROR"):
++                res = self.app.request("GET", "/tasks/1/comments")
++        self.assertEqual((res.status, res.json()), (500, {"error": "internal error"}))
++
++
++if __name__ == "__main__":
++    unittest.main()

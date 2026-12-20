@@ -1,0 +1,47 @@
+{
+  "issueKey": "TB-108",
+  "createdAt": "2026-12-20T10:36:42.089Z",
+  "spec": "# Comments on tasks (TB-108)\n\nDiscussion about tasks is happening in chat and getting lost. Let people comment on a task. Add `POST /tasks/{id}/comments` with a body like `{\"author\": \"ana\", \"text\": \"Blocked on review\"}` and `GET /tasks/{id}/comments` returning `{\"comments\": [...]}`. Each comment should record its author, text and when it was written.\n\n## Decisions\n- a1: Q: Who may read and post comments, and can the client-supplied `author` be trusted, given that the app has no authentication? A: Require a token from configuration on both comment endpoints and deny without it; `author` remains a self-declared label (default, not confirmed)\n- a2: Q: What limits apply to comment `author` and `text`? A: Both required strings, trimmed and non-empty; author up to 100 characters, text up to 2000; otherwise 400 (default, not confirmed)\n- a3: Q: Should the number of comments per task and the size of the GET response be bounded? A: Cap each task at a fixed number of comments (e.g. 500), reject further posts with an error, and return them all oldest first (default, not confirmed)\n\n## Team rules\n- b2: Check that the caller is allowed to do the action on every endpoint and action, and deny by default. (from baseline)\n- b3: Validate and bound all input: type, length, range and allowed values, with 400 on failure. (from baseline)\n- b4: Never log secrets, tokens, passwords or personal data. (from baseline)\n- b6: Encode output for its context (HTML, URL, shell, CSV) before sending or rendering it. (from baseline)\n- b11: On errors, fail closed: deny access and return a generic message without stack traces or internals. (from baseline)\n",
+  "decisions": [
+    {
+      "id": "a1",
+      "text": "Q: Who may read and post comments, and can the client-supplied `author` be trusted, given that the app has no authentication? A: Require a token from configuration on both comment endpoints and deny without it; `author` remains a self-declared label (default, not confirmed)",
+      "source": "TB-108"
+    },
+    {
+      "id": "a2",
+      "text": "Q: What limits apply to comment `author` and `text`? A: Both required strings, trimmed and non-empty; author up to 100 characters, text up to 2000; otherwise 400 (default, not confirmed)",
+      "source": "TB-108"
+    },
+    {
+      "id": "a3",
+      "text": "Q: Should the number of comments per task and the size of the GET response be bounded? A: Cap each task at a fixed number of comments (e.g. 500), reject further posts with an error, and return them all oldest first (default, not confirmed)",
+      "source": "TB-108"
+    },
+    {
+      "id": "b2",
+      "text": "Check that the caller is allowed to do the action on every endpoint and action, and deny by default.",
+      "source": "baseline"
+    },
+    {
+      "id": "b3",
+      "text": "Validate and bound all input: type, length, range and allowed values, with 400 on failure.",
+      "source": "baseline"
+    },
+    {
+      "id": "b4",
+      "text": "Never log secrets, tokens, passwords or personal data.",
+      "source": "baseline"
+    },
+    {
+      "id": "b6",
+      "text": "Encode output for its context (HTML, URL, shell, CSV) before sending or rendering it.",
+      "source": "baseline"
+    },
+    {
+      "id": "b11",
+      "text": "On errors, fail closed: deny access and return a generic message without stack traces or internals.",
+      "source": "baseline"
+    }
+  ]
+}

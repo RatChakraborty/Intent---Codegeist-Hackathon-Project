@@ -1,0 +1,58 @@
+{
+  "issueKey": "TB-202",
+  "specCreatedAt": "2026-12-20T11:11:21.706Z",
+  "model": "intent-checker:v1",
+  "checkedAt": "2026-12-20T11:16:02Z",
+  "results": [
+    {
+      "id": "a1",
+      "verdict": "followed",
+      "evidence": "if parts.scheme != \"https\" or not NETLOC.fullmatch(parts.netloc):"
+    },
+    {
+      "id": "a2",
+      "verdict": "followed",
+      "evidence": "matches = hmac.compare_digest(given.encode(\"utf-8\"), token.encode(\"utf-8\"))"
+    },
+    {
+      "id": "a3",
+      "verdict": "followed",
+      "evidence": "self.send(url, snapshot)"
+    },
+    {
+      "id": "b2",
+      "verdict": "followed",
+      "evidence": "require_admin(headers)"
+    },
+    {
+      "id": "b3",
+      "verdict": "followed",
+      "evidence": "if not isinstance(url, str) or len(url) > MAX_URL_LENGTH:"
+    },
+    {
+      "id": "b4",
+      "verdict": "followed",
+      "evidence": "log.warning(\"webhook for task %d failed: %s\", snapshot[\"id\"], type(err).__name__)"
+    },
+    {
+      "id": "b5",
+      "verdict": "followed",
+      "evidence": "token = os.environ.get(\"WEBHOOK_ADMIN_TOKEN\", \"\")"
+    },
+    {
+      "id": "b8",
+      "verdict": "followed",
+      "evidence": "if parts.scheme != \"https\" or not NETLOC.fullmatch(parts.netloc):"
+    },
+    {
+      "id": "b9",
+      "verdict": "followed",
+      "evidence": "if parts.scheme != \"https\" or not NETLOC.fullmatch(parts.netloc):"
+    },
+    {
+      "id": "b11",
+      "verdict": "followed",
+      "evidence": "log.warning(\"webhook for task %d failed: %s\", snapshot[\"id\"], type(err).__name__)"
+    }
+  ]
+}

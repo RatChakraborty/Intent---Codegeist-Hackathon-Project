@@ -1,0 +1,81 @@
+{
+  "gaps": [
+    {
+      "question": "What should `GET /tasks` return when `limit` is omitted?",
+      "options": [
+        "All matching tasks from `offset` onward, as today; paging applies only when `limit` is sent",
+        "A default page of 50 tasks",
+        "A default page equal to the maximum allowed `limit`"
+      ],
+      "why": "A default cap would silently truncate results for existing clients, while no cap leaves the slow, unbounded response available.",
+      "recommended": 0
+    },
+    {
+      "question": "What is the largest `limit` a client may request (anything above it, below 1, or not an integer gets a 400)?",
+      "options": [
+        "100",
+        "200",
+        "500"
+      ],
+      "why": "The team rules require a bounded range, and the ticket gives no number for teams with hundreds of tasks.",
+      "recommended": 0
+    },
+    {
+      "question": "How should the board UI know whether there are more pages?",
+      "options": [
+        "Add nothing; the UI keeps requesting until it gets fewer than `limit` tasks",
+        "Add a `total` field with the count of tasks matching the filters, next to `tasks`",
+        "Add a `has_more` boolean next to `tasks`"
+      ],
+      "why": "This decides whether the response gains a field and whether the handler must count all filtered matches.",
+      "recommended": 1
+    }
+  ],
+  "applied": [
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b2",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Check that the caller is allowed to do the action on every endpoint and action, and deny by default."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b3",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Validate and bound all input: type, length, range and allowed values, with 400 on failure."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b11",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "On errors, fail closed: deny access and return a generic message without stack traces or internals."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b12",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Rate-limit authentication and expensive endpoints."
+    }
+  ],
+  "cost": 0.0139192
+}

@@ -1,0 +1,69 @@
+{
+  "gaps": [
+    {
+      "question": "Which task fields should `q` search?",
+      "options": [
+        "`title` and `description` only",
+        "`title` only",
+        "`title`, `description` and `assignee`"
+      ],
+      "why": "This decides which tasks come back, and `assignee` already has its own exact-match filter.",
+      "recommended": 0
+    },
+    {
+      "question": "How should the search text match?",
+      "options": [
+        "Case-insensitive substring: the whole trimmed `q` must appear within a single field",
+        "Case-insensitive words: every word in `q` must appear somewhere in the searched fields, in any order",
+        "Case-sensitive substring of the whole `q`"
+      ],
+      "why": "A multi-word query such as \"login bug\" returns different results under each approach.",
+      "recommended": 0
+    },
+    {
+      "question": "What is the maximum length of `q`, and what happens above it?",
+      "options": [
+        "200 characters after trimming (same as the title limit), otherwise 400",
+        "1000 characters after trimming, otherwise 400"
+      ],
+      "why": "Team rule b3 requires bounded input, and descriptions have no length limit that would suggest a bound for searching them.",
+      "recommended": 0
+    }
+  ],
+  "applied": [
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b2",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Check that the caller is allowed to do the action on every endpoint and action, and deny by default."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b3",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Validate and bound all input: type, length, range and allowed values, with 400 on failure."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b11",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "On errors, fail closed: deny access and return a generic message without stack traces or internals."
+    }
+  ],
+  "cost": 0.021926600000000004
+}

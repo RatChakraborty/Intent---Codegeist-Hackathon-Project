@@ -1,0 +1,58 @@
+{
+  "gaps": [
+    {
+      "question": "How should the limit treat a task in `doing` with no assignee (null, or an empty string that is normalized to null)?",
+      "options": [
+        "Require an assignee for `doing`: reject creating or updating a task so that it is in `doing` without one, including clearing the assignee of a `doing` task",
+        "Allow unassigned `doing` tasks with no limit",
+        "Treat all unassigned tasks as one group, limited to 3"
+      ],
+      "why": "The limit is per person, so unlimited unassigned `doing` tasks would let people bypass it, while requiring an assignee changes what requests are accepted today.",
+      "recommended": 0
+    },
+    {
+      "question": "Should the limit also apply when a task already in `doing` is reassigned with `PATCH` to a person who already has 3 `doing` tasks?",
+      "options": [
+        "Yes, reject any create or update that would give a person a fourth `doing` task, including reassignment",
+        "No, check only when the status changes into `doing`"
+      ],
+      "why": "The ticket only mentions moving tasks into `doing`, so reassignment could otherwise push someone past the limit.",
+      "recommended": 0
+    },
+    {
+      "question": "When counting, which `assignee` strings refer to the same person?",
+      "options": [
+        "Trim surrounding whitespace on save and compare case-insensitively, keeping the entered capitalization",
+        "Trim surrounding whitespace on save, but keep comparison case-sensitive",
+        "Exact string match, as the `assignee` filter does today"
+      ],
+      "why": "`assignee` is free text, so with exact matching, `alice`, `Alice` and `alice ` would each get their own limit of 3.",
+      "recommended": 0
+    }
+  ],
+  "applied": [
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b3",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Validate and bound all input: type, length, range and allowed values, with 400 on failure."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b11",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "On errors, fail closed: deny access and return a generic message without stack traces or internals."
+    }
+  ],
+  "cost": 0.0256526
+}

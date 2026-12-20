@@ -1,0 +1,17 @@
+[
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "Which task fields should `q` search?"
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "How should the search text match, especially when it has several words?"
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "What length limit should apply to `q`, and what happens when it is exceeded?"
+  }
+]

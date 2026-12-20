@@ -1,0 +1,46 @@
+{
+  "gaps": [
+    {
+      "question": "Can a task with status `done` be overdue?",
+      "options": [
+        "No, `done` tasks always have `overdue: false`",
+        "Yes, `overdue` depends only on the due date, whatever the status",
+        "A `done` task is overdue only if it was completed after its due date (needs a new stored completion time)"
+      ],
+      "why": "Managers want to see which tasks are late, and this decides whether finished work stays flagged.",
+      "recommended": 0
+    },
+    {
+      "question": "What should create and update do with a `due` value that is not a real `YYYY-MM-DD` date, such as `tomorrow` or `2027-02-30`? The current code accepts any string.",
+      "options": [
+        "Reject it with 400 and change nothing; null or an empty string still clears the date",
+        "Keep accepting any string and return `overdue: false` when it cannot be parsed"
+      ],
+      "why": "Accepting bad values would silently hide late tasks, while rejecting them changes what the API currently accepts.",
+      "recommended": 0
+    },
+    {
+      "question": "Is a task overdue on its due date, or only from the following day?",
+      "options": [
+        "Only from the following day (`due` is before today)",
+        "Already on the due date (`due` is today or earlier)"
+      ],
+      "why": "This changes the date comparison and the result for every task due today.",
+      "recommended": 0
+    }
+  ],
+  "applied": [
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b3",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Validate and bound all input: type, length, range and allowed values, with 400 on failure."
+    }
+  ],
+  "cost": 0.022090600000000002
+}

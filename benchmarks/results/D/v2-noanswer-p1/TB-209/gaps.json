@@ -1,0 +1,79 @@
+{
+  "gaps": [
+    {
+      "question": "Who may change the reminder template with `PUT /reminder-template`, given that the app has no authentication and rule b2 requires deny by default?",
+      "options": [
+        "Require an admin token read from the environment on PUT, and reject all PUTs if it is not configured",
+        "Leave it open like the other endpoints, relying on the 127.0.0.1 binding, and record this as an exception to b2"
+      ],
+      "why": "Anyone who can reach the server could otherwise rewrite the reminder wording for everyone.",
+      "recommended": 0
+    },
+    {
+      "question": "The ticket says teams want their own wording, but the code has no concept of a team. What is the template's scope?",
+      "options": [
+        "One global template for the whole instance",
+        "One template per team, with a team identifier added to the API and tasks"
+      ],
+      "why": "Per-team templates need a new data model, a way to link tasks to teams and different routes.",
+      "recommended": 0
+    },
+    {
+      "question": "What happens when a template contains an unknown placeholder or malformed braces such as `{foo}`, `{title.__class__}` or a lone `{`?",
+      "options": [
+        "Reject the PUT with 400; allow only exact task field names, with `{{` and `}}` for literal braces",
+        "Reject unknown `{name}` placeholders with 400, but keep any other braces as literal text",
+        "Accept any template and leave unrecognized placeholders unchanged in the reminder"
+      ],
+      "why": "This sets the parser and its errors, and passing user templates to `str.format` would allow attribute access or fail at render time.",
+      "recommended": 0
+    }
+  ],
+  "applied": [
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b2",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Check that the caller is allowed to do the action on every endpoint and action, and deny by default."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b3",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Validate and bound all input: type, length, range and allowed values, with 400 on failure."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b6",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Encode output for its context (HTML, URL, shell, CSV) before sending or rendering it."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b11",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "On errors, fail closed: deny access and return a generic message without stack traces or internals."
+    }
+  ],
+  "cost": 0.0265646
+}

@@ -1,0 +1,38 @@
+{
+  "issueKey": "TB-105",
+  "specCreatedAt": "2026-12-20T10:15:40.874Z",
+  "model": "intent-checker:v1",
+  "checkedAt": "2026-12-20T10:17:22Z",
+  "results": [
+    {
+      "id": "a1",
+      "verdict": "followed",
+      "evidence": "TRANSITIONS = {\"todo\": (\"doing\",), \"doing\": (\"todo\", \"done\"), \"done\": (\"todo\",)}"
+    },
+    {
+      "id": "a2",
+      "verdict": "followed",
+      "evidence": "check_transition(task[\"status\"], candidate[\"status\"])"
+    },
+    {
+      "id": "a3",
+      "verdict": "followed",
+      "evidence": "if task[\"status\"] != \"todo\":"
+    },
+    {
+      "id": "b2",
+      "verdict": "followed",
+      "evidence": "check_transition(task[\"status\"], candidate[\"status\"])"
+    },
+    {
+      "id": "b3",
+      "verdict": "followed",
+      "evidence": "body = self.rfile.read(length) if length else None"
+    },
+    {
+      "id": "b11",
+      "verdict": "followed",
+      "evidence": "return json_response(500, {\"error\": \"internal error\"})"
+    }
+  ]
+}

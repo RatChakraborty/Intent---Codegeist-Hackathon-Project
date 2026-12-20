@@ -1,0 +1,17 @@
+[
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "Which text in the description should become a clickable link?"
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "Who may open the print page, given that rule b2 requires an access check but Taskboard has no authentication?"
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "How should a multi-line description appear on the printed page?"
+  }
+]

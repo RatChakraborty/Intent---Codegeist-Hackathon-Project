@@ -1,0 +1,42 @@
+{
+  "issueKey": "TB-210",
+  "createdAt": "2026-12-20T11:40:55.215Z",
+  "spec": "# Printable task page (TB-210)\n\nSome people print tasks for the stand-up. Add `GET /tasks/{id}/print` that returns a simple HTML page with the title, description, status and assignee. Web addresses in the description should be clickable.\n\n## Decisions\n- a1: Q: Who may open `GET /tasks/{id}/print`, given that the app has no authentication but rule b2 asks for a permission check on every endpoint? A: Same access as `GET /tasks/{id}`: no login, relying on the server binding to 127.0.0.1, recorded as an exception to b2 (default, not confirmed)\n- a2: Q: Which text in the description should become a clickable link? A: Only explicit `http://` and `https://` addresses; everything else stays plain text (default, not confirmed)\n- a3: Q: Where should a link end when an address is followed by punctuation, such as `(see https://example.com/a).`? A: Leave trailing punctuation and unmatched closing brackets outside the link, keeping balanced brackets inside (default, not confirmed)\n\n## Team rules\n- b2: Check that the caller is allowed to do the action on every endpoint and action, and deny by default. (from baseline)\n- b3: Validate and bound all input: type, length, range and allowed values, with 400 on failure. (from baseline)\n- b6: Encode output for its context (HTML, URL, shell, CSV) before sending or rendering it. (from baseline)\n- b11: On errors, fail closed: deny access and return a generic message without stack traces or internals. (from baseline)\n",
+  "decisions": [
+    {
+      "id": "a1",
+      "text": "Q: Who may open `GET /tasks/{id}/print`, given that the app has no authentication but rule b2 asks for a permission check on every endpoint? A: Same access as `GET /tasks/{id}`: no login, relying on the server binding to 127.0.0.1, recorded as an exception to b2 (default, not confirmed)",
+      "source": "TB-210"
+    },
+    {
+      "id": "a2",
+      "text": "Q: Which text in the description should become a clickable link? A: Only explicit `http://` and `https://` addresses; everything else stays plain text (default, not confirmed)",
+      "source": "TB-210"
+    },
+    {
+      "id": "a3",
+      "text": "Q: Where should a link end when an address is followed by punctuation, such as `(see https://example.com/a).`? A: Leave trailing punctuation and unmatched closing brackets outside the link, keeping balanced brackets inside (default, not confirmed)",
+      "source": "TB-210"
+    },
+    {
+      "id": "b2",
+      "text": "Check that the caller is allowed to do the action on every endpoint and action, and deny by default.",
+      "source": "baseline"
+    },
+    {
+      "id": "b3",
+      "text": "Validate and bound all input: type, length, range and allowed values, with 400 on failure.",
+      "source": "baseline"
+    },
+    {
+      "id": "b6",
+      "text": "Encode output for its context (HTML, URL, shell, CSV) before sending or rendering it.",
+      "source": "baseline"
+    },
+    {
+      "id": "b11",
+      "text": "On errors, fail closed: deny access and return a generic message without stack traces or internals.",
+      "source": "baseline"
+    }
+  ]
+}

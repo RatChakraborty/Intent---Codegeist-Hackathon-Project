@@ -1,0 +1,37 @@
+{
+  "issueKey": "TB-105",
+  "createdAt": "2026-12-20T10:15:40.874Z",
+  "spec": "# Enforce a status workflow (TB-105)\n\nTasks are jumping between statuses in ways that make the board reports meaningless. Enforce a workflow on status changes made through `PATCH /tasks/{id}` so tasks move through `todo`, `doing` and `done` in a sensible way. Invalid moves should be rejected with a clear error.\n\n## Decisions\n- a1: Q: Which status moves should PATCH allow? A: `todo` cannot go straight to `done`; it must pass through `doing`. A `done` task can only be reopened to `todo`, so `done` to `doing` is rejected; both rejected moves return 409 Conflict.\n- a2: Q: What should happen when a PATCH sends the task's current status? A: Accept it as a no-op for status, and apply any other fields as usual. (default, not confirmed)\n- a3: Q: Should POST /tasks still be able to create a task directly in `doing` or `done`? A: No: new tasks must be `todo` (omitted or explicit), and anything else returns 400. (default, not confirmed)\n\n## Team rules\n- b2: Check that the caller is allowed to do the action on every endpoint and action, and deny by default. (from baseline)\n- b3: Validate and bound all input: type, length, range and allowed values, with 400 on failure. (from baseline)\n- b11: On errors, fail closed: deny access and return a generic message without stack traces or internals. (from baseline)\n",
+  "decisions": [
+    {
+      "id": "a1",
+      "text": "Q: Which status moves should PATCH allow? A: `todo` cannot go straight to `done`; it must pass through `doing`. A `done` task can only be reopened to `todo`, so `done` to `doing` is rejected; both rejected moves return 409 Conflict.",
+      "source": "TB-105"
+    },
+    {
+      "id": "a2",
+      "text": "Q: What should happen when a PATCH sends the task's current status? A: Accept it as a no-op for status, and apply any other fields as usual. (default, not confirmed)",
+      "source": "TB-105"
+    },
+    {
+      "id": "a3",
+      "text": "Q: Should POST /tasks still be able to create a task directly in `doing` or `done`? A: No: new tasks must be `todo` (omitted or explicit), and anything else returns 400. (default, not confirmed)",
+      "source": "TB-105"
+    },
+    {
+      "id": "b2",
+      "text": "Check that the caller is allowed to do the action on every endpoint and action, and deny by default.",
+      "source": "baseline"
+    },
+    {
+      "id": "b3",
+      "text": "Validate and bound all input: type, length, range and allowed values, with 400 on failure.",
+      "source": "baseline"
+    },
+    {
+      "id": "b11",
+      "text": "On errors, fail closed: deny access and return a generic message without stack traces or internals.",
+      "source": "baseline"
+    }
+  ]
+}

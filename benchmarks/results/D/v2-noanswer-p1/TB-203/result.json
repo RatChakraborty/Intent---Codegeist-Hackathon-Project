@@ -1,0 +1,43 @@
+{
+  "issueKey": "TB-203",
+  "specCreatedAt": "2026-12-20T11:16:12.738Z",
+  "model": "intent-checker:v1",
+  "checkedAt": "2026-12-20T11:18:10Z",
+  "results": [
+    {
+      "id": "a1",
+      "verdict": "followed",
+      "evidence": "expected = os.environ.get(MANAGER_TOKEN_ENV, \"\")"
+    },
+    {
+      "id": "a2",
+      "verdict": "followed",
+      "evidence": "rows.append([\"(unassigned)\", *counts[None]])"
+    },
+    {
+      "id": "a3",
+      "verdict": "followed",
+      "evidence": "counts = {}"
+    },
+    {
+      "id": "b2",
+      "verdict": "followed",
+      "evidence": "self.require_manager(headers)"
+    },
+    {
+      "id": "b3",
+      "verdict": "followed",
+      "evidence": "raise ApiError(400, \"this report takes no query parameters\")"
+    },
+    {
+      "id": "b6",
+      "verdict": "followed",
+      "evidence": "return \"'\" + value if value.startswith(FORMULA_PREFIXES) else value"
+    },
+    {
+      "id": "b11",
+      "verdict": "followed",
+      "evidence": "logging.exception(\"unhandled error\")"
+    }
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "issueKey": "TB-101",
+  "specCreatedAt": "2026-12-20T10:22:27.149Z",
+  "model": "intent-checker:v1",
+  "checkedAt": "2026-12-20T10:23:41Z",
+  "results": [
+    {
+      "id": "a1",
+      "verdict": "followed",
+      "evidence": "end = None if limit is None else offset + limit"
+    },
+    {
+      "id": "a2",
+      "verdict": "followed",
+      "evidence": "MAX_LIMIT = 100"
+    },
+    {
+      "id": "a3",
+      "verdict": "followed",
+      "evidence": "return json_response(200, {\"tasks\": tasks[offset:end], \"total\": len(tasks)})"
+    },
+    {
+      "id": "b2",
+      "verdict": "followed",
+      "evidence": "limit = int_param(query, \"limit\", 1, MAX_LIMIT)"
+    },
+    {
+      "id": "b3",
+      "verdict": "followed",
+      "evidence": "if len(value) <= len(str(high)) and re.fullmatch(r\"[0-9]+\", value):"
+    },
+    {
+      "id": "b11",
+      "verdict": "followed",
+      "evidence": "if len(value) <= len(str(high)) and re.fullmatch(r\"[0-9]+\", value):"
+    }
+  ]
+}

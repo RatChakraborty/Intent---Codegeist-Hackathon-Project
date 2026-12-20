@@ -1,0 +1,91 @@
+{
+  "gaps": [
+    {
+      "question": "Who may read and post comments, and can the client-supplied `author` be trusted, given that the app has no authentication?",
+      "options": [
+        "Keep the API open like the existing task endpoints (localhost only), store `author` as an unverified label, and record this as an explicit exception to rule b2",
+        "Require a token from configuration on both comment endpoints and deny without it; `author` remains a self-declared label",
+        "Add per-user tokens and derive `author` from the caller, rejecting `author` in the body"
+      ],
+      "why": "Rule b2 requires deny-by-default permission checks, but the code has none and the ticket's body lets any caller post under any name.",
+      "recommended": 1
+    },
+    {
+      "question": "What limits apply to comment `author` and `text`?",
+      "options": [
+        "Both required strings, trimmed and non-empty; author up to 100 characters, text up to 2000; otherwise 400",
+        "Both required strings, trimmed and non-empty; author up to 200 characters (like `title`), text up to 10000; otherwise 400"
+      ],
+      "why": "Rule b3 requires bounded input but gives no numbers, and the existing `description` field has no length limit to copy.",
+      "recommended": 0
+    },
+    {
+      "question": "Should the number of comments per task and the size of the GET response be bounded?",
+      "options": [
+        "Cap each task at a fixed number of comments (e.g. 500), reject further posts with an error, and return them all oldest first",
+        "Allow unlimited comments but paginate GET with `limit` and `offset` (default and maximum 100)",
+        "No cap or pagination; return every comment, matching `GET /tasks`"
+      ],
+      "why": "Comments are held in memory, so unlimited posting can grow memory use and response size without bound.",
+      "recommended": 0
+    }
+  ],
+  "applied": [
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b2",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Check that the caller is allowed to do the action on every endpoint and action, and deny by default."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b3",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Validate and bound all input: type, length, range and allowed values, with 400 on failure."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b4",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Never log secrets, tokens, passwords or personal data."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b6",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Encode output for its context (HTML, URL, shell, CSV) before sending or rendering it."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b11",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "On errors, fail closed: deny access and return a generic message without stack traces or internals."
+    }
+  ],
+  "cost": 0.0254246
+}

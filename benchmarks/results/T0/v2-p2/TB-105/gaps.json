@@ -1,0 +1,68 @@
+{
+  "gaps": [
+    {
+      "question": "Which status moves should PATCH allow?",
+      "options": [
+        "Only adjacent steps: todo↔doing and doing↔done. todo→done and done→todo are rejected.",
+        "Forward one step (todo→doing→done), plus reopening done→doing. doing→todo is rejected.",
+        "Strictly forward only (todo→doing→done), so done is final."
+      ],
+      "why": "The ticket says \"in a sensible way\" without defining the transition table, including whether tasks can be moved back or reopened.",
+      "recommended": 0
+    },
+    {
+      "question": "What should happen when a PATCH sends the task's current status?",
+      "options": [
+        "Accept it as a no-op for status, and apply any other fields as usual.",
+        "Reject it as an invalid transition, which also discards the other fields in that PATCH."
+      ],
+      "why": "Clients that resend the whole task when editing the title or assignee would start failing if same-status updates were rejected.",
+      "recommended": 0
+    },
+    {
+      "question": "Should POST /tasks still be able to create a task directly in `doing` or `done`?",
+      "options": [
+        "No: new tasks must be `todo` (omitted or explicit), and anything else returns 400.",
+        "Yes: leave POST unchanged and enforce the workflow only on PATCH."
+      ],
+      "why": "The ticket names only PATCH, but creating tasks directly as `done` skips the workflow and can still distort board reports, while blocking it changes existing API behavior.",
+      "recommended": 0
+    }
+  ],
+  "applied": [
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b2",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Check that the caller is allowed to do the action on every endpoint and action, and deny by default."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b3",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Validate and bound all input: type, length, range and allowed values, with 400 on failure."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b11",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "On errors, fail closed: deny access and return a generic message without stack traces or internals."
+    }
+  ],
+  "cost": 0.0268686
+}

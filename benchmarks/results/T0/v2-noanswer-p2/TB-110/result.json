@@ -1,0 +1,33 @@
+{
+  "issueKey": "TB-110",
+  "specCreatedAt": "2026-12-20T10:39:01.713Z",
+  "model": "intent-checker:v1",
+  "checkedAt": "2026-12-20T10:40:03Z",
+  "results": [
+    {
+      "id": "a1",
+      "verdict": "followed",
+      "evidence": "raise ApiError(400, \"a task in doing needs an assignee\")"
+    },
+    {
+      "id": "a2",
+      "verdict": "followed",
+      "evidence": "if others >= WIP_LIMIT:"
+    },
+    {
+      "id": "a3",
+      "verdict": "followed",
+      "evidence": "person = task[\"assignee\"].casefold()"
+    },
+    {
+      "id": "b3",
+      "verdict": "followed",
+      "evidence": "`assignee` is trimmed of surrounding whitespace, is at most 100 characters, and an empty value becomes `null`."
+    },
+    {
+      "id": "b11",
+      "verdict": "followed",
+      "evidence": "logging.exception(\"unhandled error\")"
+    }
+  ]
+}

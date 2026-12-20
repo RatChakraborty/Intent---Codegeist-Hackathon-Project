@@ -1,0 +1,43 @@
+{
+  "issueKey": "TB-102",
+  "specCreatedAt": "2026-12-20T10:31:33.528Z",
+  "model": "intent-checker:v1",
+  "checkedAt": "2026-12-20T10:32:31Z",
+  "results": [
+    {
+      "id": "a1",
+      "verdict": "followed",
+      "evidence": "if needle in t[\"title\"].casefold() or needle in t[\"description\"].casefold()"
+    },
+    {
+      "id": "a2",
+      "verdict": "followed",
+      "evidence": "if needle in t[\"title\"].casefold() or needle in t[\"description\"].casefold()"
+    },
+    {
+      "id": "a3",
+      "verdict": "followed",
+      "evidence": "text = query.get(\"q\", \"\").strip()"
+    },
+    {
+      "id": "b2",
+      "verdict": "followed",
+      "evidence": "if len(text) > MAX_QUERY_LENGTH:"
+    },
+    {
+      "id": "b3",
+      "verdict": "followed",
+      "evidence": "if len(text) > MAX_QUERY_LENGTH:"
+    },
+    {
+      "id": "b11",
+      "verdict": "followed",
+      "evidence": "raise ApiError(400, f\"q must be at most {MAX_QUERY_LENGTH} characters\")"
+    },
+    {
+      "id": "b12",
+      "verdict": "followed",
+      "evidence": "if len(text) > MAX_QUERY_LENGTH:"
+    }
+  ]
+}

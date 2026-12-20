@@ -1,0 +1,43 @@
+{
+  "issueKey": "TB-203",
+  "specCreatedAt": "2026-12-20T10:45:39.561Z",
+  "model": "intent-checker:v1",
+  "checkedAt": "2026-12-20T10:47:35Z",
+  "results": [
+    {
+      "id": "a1",
+      "verdict": "followed",
+      "evidence": "def require_manager(self, headers):"
+    },
+    {
+      "id": "a2",
+      "verdict": "followed",
+      "evidence": "return \"'\" + value if value.startswith(FORMULA_PREFIXES) else value"
+    },
+    {
+      "id": "a3",
+      "verdict": "followed",
+      "evidence": "if task[\"assignee\"] is None:"
+    },
+    {
+      "id": "b2",
+      "verdict": "followed",
+      "evidence": "def require_manager(self, headers):"
+    },
+    {
+      "id": "b3",
+      "verdict": "followed",
+      "evidence": "if query:"
+    },
+    {
+      "id": "b6",
+      "verdict": "followed",
+      "evidence": "writer = csv.writer(out)"
+    },
+    {
+      "id": "b11",
+      "verdict": "followed",
+      "evidence": "logging.exception(\"unhandled error\")"
+    }
+  ]
+}

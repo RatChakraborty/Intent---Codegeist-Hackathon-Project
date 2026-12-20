@@ -1,0 +1,92 @@
+{
+  "gaps": [
+    {
+      "question": "Who may call GET and PUT /settings/calendar, given that the app has no authentication or roles today?",
+      "options": [
+        "Require an admin token read from the environment on both endpoints; deny all requests if it is not configured",
+        "Require one token for GET and a separate admin token for PUT",
+        "Leave both open and rely on the server binding to 127.0.0.1, as an explicit exception to rule b2"
+      ],
+      "why": "Rule b2 requires a deny-by-default check, and an open PUT lets any local caller replace the sync URL and key.",
+      "recommended": 0
+    },
+    {
+      "question": "What should GET (and the PUT response) return for api_key?",
+      "options": [
+        "Never return it; return url and a boolean api_key_set",
+        "Return a masked value showing only the last 4 characters",
+        "Return the full key"
+      ],
+      "why": "The settings screen needs to show the configuration, but returning the full secret exposes it to anyone who can read the response.",
+      "recommended": 0
+    },
+    {
+      "question": "Which url values should PUT accept, given that a later sync will send requests and the key to it?",
+      "options": [
+        "https only, host on a configured allowlist (empty allowlist rejects all), no embedded credentials, max 2048 characters",
+        "Any https URL with a host, no embedded credentials, max 2048 characters; enforce the host allowlist when syncing is built",
+        "Any http or https URL up to 2048 characters"
+      ],
+      "why": "This decides which requests get a 400 and whether an unsafe destination can be stored and later receive the API key (rule b8).",
+      "recommended": 0
+    }
+  ],
+  "applied": [
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b2",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Check that the caller is allowed to do the action on every endpoint and action, and deny by default."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b3",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Validate and bound all input: type, length, range and allowed values, with 400 on failure."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b4",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Never log secrets, tokens, passwords or personal data."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b8",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Fetch outbound URLs only from an allowlist of hosts; never fetch a URL taken straight from a request."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b11",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "On errors, fail closed: deny access and return a generic message without stack traces or internals."
+    }
+  ],
+  "cost": 0.024886600000000002
+}

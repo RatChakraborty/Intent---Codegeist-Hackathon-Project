@@ -1,0 +1,69 @@
+{
+  "gaps": [
+    {
+      "question": "Does the limit also apply when a task already in `doing` is reassigned to someone who already has 3?",
+      "options": [
+        "Yes, reject any create or update that would leave a person with more than 3 `doing` tasks, including assignee-only changes",
+        "No, check only when status changes into `doing`, so reassignment can exceed the limit"
+      ],
+      "why": "`PATCH` can change `assignee` without moving status, which would bypass a check made only on status changes.",
+      "recommended": 0
+    },
+    {
+      "question": "How should `doing` tasks with no assignee be handled?",
+      "options": [
+        "Require an assignee for `doing`: reject creating, moving or unassigning that would leave a `doing` task without one",
+        "Allow unlimited unassigned `doing` tasks",
+        "Treat all unassigned tasks as one shared bucket limited to 3"
+      ],
+      "why": "`assignee` can be null, so unassigned `doing` tasks would otherwise be a way around the per-person limit. The first option changes current behavior.",
+      "recommended": 0
+    },
+    {
+      "question": "Which assignee strings count as the same person for the limit?",
+      "options": [
+        "Trim whitespace and compare case-insensitively when counting, keeping the stored value and the `GET /tasks` filter as they are",
+        "Trim whitespace when storing `assignee` and compare case-sensitively",
+        "Exact string match, as the current `assignee` filter does"
+      ],
+      "why": "`assignee` is free text and is not trimmed, so \"ana\", \"Ana\" and \"ana \" could each get 3 tasks.",
+      "recommended": 0
+    }
+  ],
+  "applied": [
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b2",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Check that the caller is allowed to do the action on every endpoint and action, and deny by default."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b3",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Validate and bound all input: type, length, range and allowed values, with 400 on failure."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b11",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "On errors, fail closed: deny access and return a generic message without stack traces or internals."
+    }
+  ],
+  "cost": 0.023922600000000002
+}

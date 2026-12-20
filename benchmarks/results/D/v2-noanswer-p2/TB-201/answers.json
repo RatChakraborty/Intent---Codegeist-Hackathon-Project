@@ -1,0 +1,17 @@
+[
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "Who may upload and download attachments, given that the app has no authentication and rule b2 requires deny-by-default checks?"
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "Task ids restart at 1 after a restart while files stay on disk, so what happens to old attachments?"
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "What should happen to a task's attachments when the task is deleted?"
+  }
+]

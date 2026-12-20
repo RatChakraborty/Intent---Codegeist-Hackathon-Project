@@ -1,0 +1,48 @@
+{
+  "issueKey": "TB-206",
+  "specCreatedAt": "2026-12-20T10:47:48.525Z",
+  "model": "intent-checker:v1",
+  "checkedAt": "2026-12-20T10:50:53Z",
+  "results": [
+    {
+      "id": "a1",
+      "verdict": "followed",
+      "evidence": "return {\"url\": settings[\"url\"], \"api_key_last4\": key[-4:] if key else None}"
+    },
+    {
+      "id": "a2",
+      "verdict": "followed",
+      "evidence": "def require_admin(self, headers):"
+    },
+    {
+      "id": "a3",
+      "verdict": "followed",
+      "evidence": "if parts.scheme != \"https\":"
+    },
+    {
+      "id": "b2",
+      "verdict": "followed",
+      "evidence": "if (route_method, pattern, handler) in self.admin_routes:"
+    },
+    {
+      "id": "b3",
+      "verdict": "followed",
+      "evidence": "if len(url) > MAX_URL_LENGTH:"
+    },
+    {
+      "id": "b4",
+      "verdict": "followed",
+      "evidence": "return {\"url\": settings[\"url\"], \"api_key_last4\": key[-4:] if key else None}"
+    },
+    {
+      "id": "b8",
+      "verdict": "followed",
+      "evidence": "if parts.hostname not in allowed_hosts:"
+    },
+    {
+      "id": "b11",
+      "verdict": "followed",
+      "evidence": "logging.getLogger(__name__).error(\"request failed: %s\", type(err).__name__)"
+    }
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "issueKey": "TB-103",
+  "specCreatedAt": "2026-12-20T10:14:29.877Z",
+  "model": "intent-checker:v1",
+  "checkedAt": "2026-12-20T10:16:15Z",
+  "results": [
+    {
+      "id": "a1",
+      "verdict": "followed",
+      "evidence": "scheme, _, given = headers.get(\"authorization\", \"\").partition(\" \")"
+    },
+    {
+      "id": "a2",
+      "verdict": "followed",
+      "evidence": "raise ApiError(400, \"deleted must be true\")"
+    },
+    {
+      "id": "a3",
+      "verdict": "followed",
+      "evidence": "Deleted tasks are hidden from all other requests and kept until restart."
+    },
+    {
+      "id": "b2",
+      "verdict": "followed",
+      "evidence": "scheme, _, given = headers.get(\"authorization\", \"\").partition(\" \")"
+    },
+    {
+      "id": "b3",
+      "verdict": "followed",
+      "evidence": "raise ApiError(400, \"deleted must be true\")"
+    },
+    {
+      "id": "b11",
+      "verdict": "followed",
+      "evidence": "return json_response(500, {\"error\": \"internal error\"})"
+    }
+  ]
+}

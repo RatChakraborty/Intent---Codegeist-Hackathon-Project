@@ -1,0 +1,19 @@
+[
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "Who may call `GET /tasks/export.csv`, given that the app has no authentication today and rule b2 requires deny by default?"
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "How should text cells that a spreadsheet could run as a formula (starting with `=`, `+`, `-`, `@`, tab or CR) be written?"
+  },
+  {
+    "answer": "The columns are exactly `id,title,status,assignee,due`, in that order, with no description or timestamps.",
+    "decisions": [
+      "TB-107.2"
+    ],
+    "question": "Which task fields should the CSV contain?"
+  }
+]

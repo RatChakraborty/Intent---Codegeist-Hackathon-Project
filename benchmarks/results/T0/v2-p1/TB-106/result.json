@@ -1,0 +1,38 @@
+{
+  "issueKey": "TB-106",
+  "specCreatedAt": "2026-12-20T10:06:48.925Z",
+  "model": "intent-checker:v1",
+  "checkedAt": "2026-12-20T10:08:44Z",
+  "results": [
+    {
+      "id": "a1",
+      "verdict": "followed",
+      "evidence": "def require_token(headers):"
+    },
+    {
+      "id": "a2",
+      "verdict": "followed",
+      "evidence": "if any(task is None for task in tasks):"
+    },
+    {
+      "id": "a3",
+      "verdict": "followed",
+      "evidence": "if not isinstance(ids, list) or not 1 <= len(ids) <= MAX_BULK_IDS:"
+    },
+    {
+      "id": "b2",
+      "verdict": "violated",
+      "evidence": "def require_token(headers):"
+    },
+    {
+      "id": "b3",
+      "verdict": "followed",
+      "evidence": "if not isinstance(ids, list) or not 1 <= len(ids) <= MAX_BULK_IDS:"
+    },
+    {
+      "id": "b11",
+      "verdict": "followed",
+      "evidence": "return json_response(500, {\"error\": \"internal error\"})"
+    }
+  ]
+}

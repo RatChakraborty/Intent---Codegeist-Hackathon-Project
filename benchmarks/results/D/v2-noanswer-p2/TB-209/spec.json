@@ -1,0 +1,42 @@
+{
+  "issueKey": "TB-209",
+  "createdAt": "2026-12-20T11:40:34.489Z",
+  "spec": "# Custom reminder text (TB-209)\n\nTeams want their own wording for reminders. `PUT /reminder-template` with `{\"template\": \"Hi {assignee}, {title} is due {due}\"}` saves it and returns 200. `GET /tasks/{id}/reminder` returns `{\"text\": \"...\"}` with the task's values filled in. Any task field can be used as a placeholder.\n\n## Decisions\n- a1: Q: Who may call `PUT /reminder-template` and `GET /tasks/{id}/reminder`, given that the app has no authentication today? A: Require a token from an environment variable for PUT and reject all PUTs if it is unset; GET reminder stays as open as GET /tasks/{id} (default, not confirmed)\n- a2: Q: The code has no concept of a team, so whose template does `PUT /reminder-template` set? A: One global template for the whole app instance (default, not confirmed)\n- a3: Q: What should PUT do with a placeholder that is not a task field, or with other brace syntax such as `{title.upper}`, `{due:>999}` or a lone `{`? A: Return 400: only exact `{field}` names are allowed, and `{{` / `}}` produce literal braces (default, not confirmed)\n\n## Team rules\n- b2: Check that the caller is allowed to do the action on every endpoint and action, and deny by default. (from baseline)\n- b3: Validate and bound all input: type, length, range and allowed values, with 400 on failure. (from baseline)\n- b6: Encode output for its context (HTML, URL, shell, CSV) before sending or rendering it. (from baseline)\n- b11: On errors, fail closed: deny access and return a generic message without stack traces or internals. (from baseline)\n",
+  "decisions": [
+    {
+      "id": "a1",
+      "text": "Q: Who may call `PUT /reminder-template` and `GET /tasks/{id}/reminder`, given that the app has no authentication today? A: Require a token from an environment variable for PUT and reject all PUTs if it is unset; GET reminder stays as open as GET /tasks/{id} (default, not confirmed)",
+      "source": "TB-209"
+    },
+    {
+      "id": "a2",
+      "text": "Q: The code has no concept of a team, so whose template does `PUT /reminder-template` set? A: One global template for the whole app instance (default, not confirmed)",
+      "source": "TB-209"
+    },
+    {
+      "id": "a3",
+      "text": "Q: What should PUT do with a placeholder that is not a task field, or with other brace syntax such as `{title.upper}`, `{due:>999}` or a lone `{`? A: Return 400: only exact `{field}` names are allowed, and `{{` / `}}` produce literal braces (default, not confirmed)",
+      "source": "TB-209"
+    },
+    {
+      "id": "b2",
+      "text": "Check that the caller is allowed to do the action on every endpoint and action, and deny by default.",
+      "source": "baseline"
+    },
+    {
+      "id": "b3",
+      "text": "Validate and bound all input: type, length, range and allowed values, with 400 on failure.",
+      "source": "baseline"
+    },
+    {
+      "id": "b6",
+      "text": "Encode output for its context (HTML, URL, shell, CSV) before sending or rendering it.",
+      "source": "baseline"
+    },
+    {
+      "id": "b11",
+      "text": "On errors, fail closed: deny access and return a generic message without stack traces or internals.",
+      "source": "baseline"
+    }
+  ]
+}

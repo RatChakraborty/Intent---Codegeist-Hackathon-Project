@@ -1,0 +1,43 @@
+{
+  "issueKey": "TB-208",
+  "specCreatedAt": "2026-12-20T10:51:08.310Z",
+  "model": "intent-checker:v1",
+  "checkedAt": "2026-12-20T10:53:15Z",
+  "results": [
+    {
+      "id": "a1",
+      "verdict": "followed",
+      "evidence": "continue  # invalid entries are skipped"
+    },
+    {
+      "id": "a2",
+      "verdict": "followed",
+      "evidence": "if not expected or not hmac.compare_digest("
+    },
+    {
+      "id": "a3",
+      "verdict": "followed",
+      "evidence": "raise ApiError(400, f\"at most {MAX_IMPORT_TASKS} tasks per import\")"
+    },
+    {
+      "id": "b2",
+      "verdict": "followed",
+      "evidence": "def check_import_token(headers):"
+    },
+    {
+      "id": "b3",
+      "verdict": "followed",
+      "evidence": "if len(entries) > MAX_IMPORT_TASKS:"
+    },
+    {
+      "id": "b11",
+      "verdict": "followed",
+      "evidence": "logging.getLogger(__name__).exception(\"request failed\")"
+    },
+    {
+      "id": "b12",
+      "verdict": "followed",
+      "evidence": "def limit_imports(self):"
+    }
+  ]
+}

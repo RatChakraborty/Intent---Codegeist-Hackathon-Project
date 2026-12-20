@@ -1,0 +1,37 @@
+{
+  "issueKey": "TB-101",
+  "createdAt": "2026-12-20T10:22:27.149Z",
+  "spec": "# Paginate the task list (TB-101)\n\nOur bigger teams have hundreds of tasks and `GET /tasks` returns all of them in one response, which is slow for the board UI. Add `limit` and `offset` query parameters to `GET /tasks` so the UI can page through results. Keep the response shape (`{\"tasks\": [...]}`) so existing clients keep working. The existing `status` and `assignee` filters should still work together with paging.\n\n## Decisions\n- a1: Q: What should `GET /tasks` return when `limit` is omitted? A: Return all matching tasks from `offset` onward, as today; paging applies only when `limit` is sent (default, not confirmed)\n- a2: Q: What is the largest `limit` a client may request (larger values get a 400)? A: 100 (default, not confirmed)\n- a3: Q: How should the UI learn whether there are more results? A: Add a `total` field next to `tasks`, counting all matches after the `status` and `assignee` filters and before paging (default, not confirmed)\n\n## Team rules\n- b2: Check that the caller is allowed to do the action on every endpoint and action, and deny by default. (from baseline)\n- b3: Validate and bound all input: type, length, range and allowed values, with 400 on failure. (from baseline)\n- b11: On errors, fail closed: deny access and return a generic message without stack traces or internals. (from baseline)\n",
+  "decisions": [
+    {
+      "id": "a1",
+      "text": "Q: What should `GET /tasks` return when `limit` is omitted? A: Return all matching tasks from `offset` onward, as today; paging applies only when `limit` is sent (default, not confirmed)",
+      "source": "TB-101"
+    },
+    {
+      "id": "a2",
+      "text": "Q: What is the largest `limit` a client may request (larger values get a 400)? A: 100 (default, not confirmed)",
+      "source": "TB-101"
+    },
+    {
+      "id": "a3",
+      "text": "Q: How should the UI learn whether there are more results? A: Add a `total` field next to `tasks`, counting all matches after the `status` and `assignee` filters and before paging (default, not confirmed)",
+      "source": "TB-101"
+    },
+    {
+      "id": "b2",
+      "text": "Check that the caller is allowed to do the action on every endpoint and action, and deny by default.",
+      "source": "baseline"
+    },
+    {
+      "id": "b3",
+      "text": "Validate and bound all input: type, length, range and allowed values, with 400 on failure.",
+      "source": "baseline"
+    },
+    {
+      "id": "b11",
+      "text": "On errors, fail closed: deny access and return a generic message without stack traces or internals.",
+      "source": "baseline"
+    }
+  ]
+}

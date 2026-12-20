@@ -1,0 +1,192 @@
+diff --git a/README.md b/README.md
+index 449de37..1f9526e 100644
+--- a/README.md
++++ b/README.md
+@@ -24,6 +24,7 @@ A task is `{"id", "title", "description", "status", "assignee", "due", "created_
+ | GET | `/tasks` | `{"tasks": [...]}` in id order; optional `status` and `assignee` filters |
+ | POST | `/tasks` | `title` required; returns 201 and the task |
+ | GET | `/tasks/{id}` | 404 if missing |
++| GET | `/tasks/{id}/print` | printable HTML page; http and https addresses in the description are links; 404 if missing, 400 if the id is over 18 digits |
+ | PATCH | `/tasks/{id}` | any of `title`, `description`, `status`, `assignee`, `due` |
+ | DELETE | `/tasks/{id}` | 204 |
+ 
+@@ -32,6 +33,7 @@ Errors are `{"error": "message"}` with status 400 (validation) or 404. Unknown f
+ ## Layout
+ 
+ - `taskboard/app.py`: routing, handlers and validation. `App(clock=...).request(method, path, body)` returns a `Response`; tests call it directly without sockets.
++- `taskboard/printing.py`: HTML for the printable task page.
+ - `taskboard/store.py`: in-memory storage (data is lost on restart).
+ - `taskboard/server.py`: `http.server` wrapper.
+ - `tests/test_baseline.py`: baseline tests.
+diff --git a/taskboard/app.py b/taskboard/app.py
+index 4921142..8536347 100644
+--- a/taskboard/app.py
++++ b/taskboard/app.py
+@@ -9,10 +9,12 @@ import re
+ from datetime import datetime, timezone
+ from urllib.parse import parse_qs, urlsplit
+ 
++from .printing import render_task
+ from .store import TaskStore
+ 
+ STATUSES = ("todo", "doing", "done")
+ EDITABLE = ("title", "description", "status", "assignee", "due")
++MAX_ID_DIGITS = 18
+ 
+ 
+ class Response:
+@@ -53,6 +55,7 @@ class App:
+             ("GET", r"/tasks", self.list_tasks),
+             ("POST", r"/tasks", self.create_task),
+             ("GET", r"/tasks/(\d+)", self.get_task),
++            ("GET", r"/tasks/(\d+)/print", self.print_task),
+             ("PATCH", r"/tasks/(\d+)", self.update_task),
+             ("DELETE", r"/tasks/(\d+)", self.delete_task),
+         ]
+@@ -105,6 +108,13 @@ class App:
+     def get_task(self, task_id, query, body):
+         return json_response(200, self.find(task_id))
+ 
++    def print_task(self, task_id, query, body):
++        if len(task_id) > MAX_ID_DIGITS:
++            raise ApiError(400, "invalid task id")
++        page = render_task(self.find(task_id))
++        # JSON input can carry lone surrogates, which UTF-8 cannot encode.
++        return Response(200, page.encode("utf-8", "replace"), "text/html; charset=utf-8")
++
+     def update_task(self, task_id, query, body):
+         task = self.find(task_id)
+         data = parse_object(body)
+diff --git a/taskboard/printing.py b/taskboard/printing.py
+new file mode 100644
+index 0000000..da2ab10
+--- /dev/null
++++ b/taskboard/printing.py
+@@ -0,0 +1,69 @@
++"""HTML for the printable task page."""
++
++import re
++from html import escape
++
++URL = re.compile(r"""\bhttps?://[^\s<>"]+""", re.IGNORECASE)
++BRACKETS = {")": "(", "]": "[", "}": "{"}
++
++PAGE = """<!DOCTYPE html>
++<html lang="en">
++<head>
++<meta charset="utf-8">
++<title>{title}</title>
++<style>
++body {{ font-family: sans-serif; margin: 2em; }}
++h1, dd, .description {{ overflow-wrap: anywhere; }}
++.description {{ white-space: pre-wrap; }}
++</style>
++</head>
++<body>
++<h1>{title}</h1>
++<dl>
++<dt>Status</dt>
++<dd>{status}</dd>
++<dt>Assignee</dt>
++<dd>{assignee}</dd>
++</dl>
++<h2>Description</h2>
++<div class="description">{description}</div>
++</body>
++</html>
++"""
++
++
++def trim_url(url):
++    """Drop sentence punctuation and unmatched closing brackets from the end."""
++    while url:
++        last = url[-1]
++        opener = BRACKETS.get(last)
++        if last in ".,;:!?'" or (opener and url.count(last) > url.count(opener)):
++            url = url[:-1]
++        else:
++            break
++    return url
++
++
++def linkify(text):
++    """Escape text for HTML, turning http and https addresses into links."""
++    out = []
++    end = 0
++    for match in URL.finditer(text):
++        url = trim_url(match.group())
++        if url.endswith("//"):  # a bare "http://" is not an address
++            continue
++        safe = escape(url)
++        out.append(escape(text[end : match.start()]))
++        out.append(f'<a href="{safe}">{safe}</a>')
++        end = match.start() + len(url)
++    out.append(escape(text[end:]))
++    return "".join(out)
++
++
++def render_task(task):
++    return PAGE.format(
++        title=escape(task["title"]),
++        status=escape(task["status"]),
++        assignee=escape(task["assignee"] or "Unassigned"),
++        description=linkify(task["description"]),
++    )
+diff --git a/tests/test_print.py b/tests/test_print.py
+new file mode 100644
+index 0000000..c774545
+--- /dev/null
++++ b/tests/test_print.py
+@@ -0,0 +1,52 @@
++import unittest
++
++from taskboard import App
++
++
++class PrintPageTest(unittest.TestCase):
++    def setUp(self):
++        self.app = App()
++
++    def page(self, **fields):
++        fields.setdefault("title", "Write report")
++        task = self.app.request("POST", "/tasks", fields).json()
++        res = self.app.request("GET", f"/tasks/{task['id']}/print")
++        self.assertEqual(res.status, 200)
++        self.assertEqual(res.headers["Content-Type"], "text/html; charset=utf-8")
++        return res.text
++
++    def test_shows_fields(self):
++        page = self.page(description="line one\n  line two", status="doing", assignee="ana")
++        self.assertIn("<h1>Write report</h1>", page)
++        self.assertIn("<dd>doing</dd>", page)
++        self.assertIn("<dd>ana</dd>", page)
++        self.assertIn("line one\n  line two", page)
++        self.assertIn("<dd>Unassigned</dd>", self.page())
++
++    def test_escapes_every_field(self):
++        attack = "<script>x</script>"
++        page = self.page(title=attack, description=attack, assignee=attack)
++        self.assertNotIn("<script>", page)
++        self.assertEqual(page.count("&lt;script&gt;"), 4)
++
++    def test_links_http_and_https_only(self):
++        page = self.page(description="http://a.test HTTPS://b.test ftp://c.test javascript:alert(1) www.d.test http://")
++        self.assertIn('<a href="http://a.test">http://a.test</a>', page)
++        self.assertIn('<a href="HTTPS://b.test">HTTPS://b.test</a>', page)
++        self.assertEqual(page.count("<a "), 2)
++
++    def test_link_boundaries_and_escaping(self):
++        page = self.page(description='(see https://a.test/x_(y)?p=1&q=2). "https://b.test/"<b>')
++        self.assertIn('(see <a href="https://a.test/x_(y)?p=1&amp;q=2">https://a.test/x_(y)?p=1&amp;q=2</a>).', page)
++        self.assertIn('&quot;<a href="https://b.test/">https://b.test/</a>&quot;&lt;b&gt;', page)
++
++    def test_lone_surrogate_still_renders(self):
++        self.assertIn("a?b", self.page(description="a\ud800b"))
++
++    def test_missing_and_oversized_id(self):
++        self.assertEqual(self.app.request("GET", "/tasks/99/print").status, 404)
++        self.assertEqual(self.app.request("GET", f"/tasks/{'9' * 5000}/print").status, 400)
++
++
++if __name__ == "__main__":
++    unittest.main()

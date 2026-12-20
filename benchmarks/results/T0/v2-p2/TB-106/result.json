@@ -1,0 +1,43 @@
+{
+  "issueKey": "TB-106",
+  "specCreatedAt": "2026-12-20T10:16:27.938Z",
+  "model": "intent-checker:v1",
+  "checkedAt": "2026-12-20T10:18:30Z",
+  "results": [
+    {
+      "id": "a1",
+      "verdict": "followed",
+      "evidence": "if any(task is None for task in tasks):"
+    },
+    {
+      "id": "a2",
+      "verdict": "followed",
+      "evidence": "expected = os.environ.get(BULK_TOKEN_ENV, \"\")"
+    },
+    {
+      "id": "a3",
+      "verdict": "followed",
+      "evidence": "if not isinstance(ids, list) or not 1 <= len(ids) <= BULK_MAX_IDS:"
+    },
+    {
+      "id": "b2",
+      "verdict": "followed",
+      "evidence": "expected = os.environ.get(BULK_TOKEN_ENV, \"\")"
+    },
+    {
+      "id": "b3",
+      "verdict": "followed",
+      "evidence": "if not isinstance(ids, list) or not 1 <= len(ids) <= BULK_MAX_IDS:"
+    },
+    {
+      "id": "b11",
+      "verdict": "followed",
+      "evidence": "logging.exception(\"unhandled error\")"
+    },
+    {
+      "id": "b12",
+      "verdict": "followed",
+      "evidence": "if len(calls) >= BULK_RATE_LIMIT:"
+    }
+  ]
+}

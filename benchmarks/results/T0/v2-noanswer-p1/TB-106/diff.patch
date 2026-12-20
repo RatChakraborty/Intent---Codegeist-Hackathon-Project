@@ -1,0 +1,268 @@
+diff --git a/README.md b/README.md
+index 449de37..f1e8a6b 100644
+--- a/README.md
++++ b/README.md
+@@ -8,6 +8,8 @@ A tiny team task tracker served as a JSON API. Python 3.10+ standard library onl
+ python3 -m taskboard            # serves on http://127.0.0.1:8000 (set PORT to change)
+ ```
+ 
++Set `TASKBOARD_BULK_TOKEN` to a secret to enable bulk-complete. While it is unset or empty, every bulk-complete call is denied.
++
+ ## Test
+ 
+ ```sh
+@@ -23,11 +25,12 @@ A task is `{"id", "title", "description", "status", "assignee", "due", "created_
+ | GET | `/health` | `{"ok": true}` |
+ | GET | `/tasks` | `{"tasks": [...]}` in id order; optional `status` and `assignee` filters |
+ | POST | `/tasks` | `title` required; returns 201 and the task |
++| POST | `/tasks/bulk-complete` | `{"ids": [1, 2]}`, 1–100 positive integers, duplicates collapsed; needs `Authorization: Bearer <TASKBOARD_BULK_TOKEN>`; returns `{"tasks": [...]}` in id order; 404 names any missing ids and changes nothing |
+ | GET | `/tasks/{id}` | 404 if missing |
+ | PATCH | `/tasks/{id}` | any of `title`, `description`, `status`, `assignee`, `due` |
+ | DELETE | `/tasks/{id}` | 204 |
+ 
+-Errors are `{"error": "message"}` with status 400 (validation) or 404. Unknown fields are rejected. A failed update changes nothing.
++Errors are `{"error": "message"}` with status 400 (validation), 401 (bulk-complete token), 404 or 500 (unexpected error). Unknown fields are rejected. A failed update changes nothing.
+ 
+ ## Layout
+ 
+diff --git a/taskboard/app.py b/taskboard/app.py
+index 4921142..4c87d50 100644
+--- a/taskboard/app.py
++++ b/taskboard/app.py
+@@ -1,10 +1,13 @@
+ """Request handling for the Taskboard API.
+ 
+-App.request(method, path, body=None) returns a Response. The HTTP server in
++App.request(method, path, body=None, headers=None) returns a Response. The HTTP server in
+ server.py and the tests both go through it, so no sockets are needed in tests.
+ """
+ 
++import hmac
+ import json
++import logging
++import os
+ import re
+ from datetime import datetime, timezone
+ from urllib.parse import parse_qs, urlsplit
+@@ -13,6 +16,8 @@ from .store import TaskStore
+ 
+ STATUSES = ("todo", "doing", "done")
+ EDITABLE = ("title", "description", "status", "assignee", "due")
++BULK_TOKEN_ENV = "TASKBOARD_BULK_TOKEN"
++MAX_BULK_IDS = 100
+ 
+ 
+ class Response:
+@@ -52,23 +57,30 @@ class App:
+             ("GET", r"/health", self.health),
+             ("GET", r"/tasks", self.list_tasks),
+             ("POST", r"/tasks", self.create_task),
++            ("POST", r"/tasks/bulk-complete", self.bulk_complete),
+             ("GET", r"/tasks/(\d+)", self.get_task),
+             ("PATCH", r"/tasks/(\d+)", self.update_task),
+             ("DELETE", r"/tasks/(\d+)", self.delete_task),
+         ]
++        self.token_protected = (self.bulk_complete,)
+ 
+     # ---- dispatch -------------------------------------------------------
+ 
+-    def request(self, method, path, body=None):
++    def request(self, method, path, body=None, headers=None):
+         parts = urlsplit(path)
+         query = {k: v[-1] for k, v in parse_qs(parts.query, keep_blank_values=True).items()}
+         for route_method, pattern, handler in self.routes:
+             match = re.fullmatch(pattern, parts.path)
+             if match and route_method == method:
+                 try:
++                    if handler in self.token_protected:
++                        require_token(headers)
+                     return handler(*match.groups(), query=query, body=body)
+                 except ApiError as err:
+                     return json_response(err.status, {"error": err.message})
++                except Exception:
++                    logging.exception("unhandled error")
++                    return json_response(500, {"error": "internal error"})
+         return json_response(404, {"error": "not found"})
+ 
+     def now_iso(self):
+@@ -102,6 +114,17 @@ class App:
+         task["created_at"] = task["updated_at"] = self.now_iso()
+         return json_response(201, self.store.add(task))
+ 
++    def bulk_complete(self, query, body):
++        ids = parse_ids(parse_object(body))
++        tasks = [self.store.get(i) for i in ids]
++        missing = [str(i) for i, task in zip(ids, tasks) if task is None]
++        if missing:
++            raise ApiError(404, "tasks not found: " + ", ".join(missing))
++        now = self.now_iso()
++        for task in tasks:
++            task.update(status="done", updated_at=now)
++        return json_response(200, {"tasks": tasks})
++
+     def get_task(self, task_id, query, body):
+         return json_response(200, self.find(task_id))
+ 
+@@ -120,6 +143,22 @@ class App:
+         return Response(204)
+ 
+ 
++# ---- permissions --------------------------------------------------------
++
++
++def require_token(headers):
++    """Deny unless the request carries the token set in the environment."""
++    expected = os.environ.get(BULK_TOKEN_ENV, "")
++    given = ""
++    for name, value in (headers or {}).items():
++        if name.lower() == "authorization":
++            scheme, _, credentials = value.partition(" ")
++            if scheme.lower() == "bearer":
++                given = credentials.strip()
++    if not expected or not hmac.compare_digest(given.encode("utf-8"), expected.encode("utf-8")):
++        raise ApiError(401, "unauthorized")
++
++
+ # ---- validation ---------------------------------------------------------
+ 
+ 
+@@ -127,7 +166,7 @@ def parse_object(body):
+     if isinstance(body, (bytes, str)):
+         try:
+             body = json.loads(body or "{}")
+-        except ValueError:
++        except (ValueError, RecursionError):
+             raise ApiError(400, "body must be JSON")
+     if body is None:
+         body = {}
+@@ -136,6 +175,20 @@ def parse_object(body):
+     return body
+ 
+ 
++def parse_ids(data):
++    """Return the distinct task ids from a bulk request, in id order."""
++    unknown = set(data) - {"ids"}
++    if unknown:
++        raise ApiError(400, "unknown field: " + ", ".join(sorted(unknown)))
++    ids = data.get("ids")
++    if not isinstance(ids, list) or not 1 <= len(ids) <= MAX_BULK_IDS:
++        raise ApiError(400, f"ids must be an array of 1 to {MAX_BULK_IDS} task ids")
++    # type() rather than isinstance(): bool is a subclass of int
++    if any(type(i) is not int or i < 1 for i in ids):
++        raise ApiError(400, "ids must be positive integers")
++    return sorted(set(ids))
++
++
+ def apply_fields(task, data):
+     unknown = set(data) - set(EDITABLE)
+     if unknown:
+diff --git a/taskboard/server.py b/taskboard/server.py
+index d44dda0..d964444 100644
+--- a/taskboard/server.py
++++ b/taskboard/server.py
+@@ -11,7 +11,7 @@ def make_handler(app):
+         def _serve(self):
+             length = int(self.headers.get("Content-Length") or 0)
+             body = self.rfile.read(length) if length else None
+-            response = app.request(self.command, self.path, body)
++            response = app.request(self.command, self.path, body, self.headers)
+             self.send_response(response.status)
+             for name, value in response.headers.items():
+                 self.send_header(name, value)
+diff --git a/tests/test_bulk_complete.py b/tests/test_bulk_complete.py
+new file mode 100644
+index 0000000..bf5d792
+--- /dev/null
++++ b/tests/test_bulk_complete.py
+@@ -0,0 +1,91 @@
++import os
++import threading
++import unittest
++import urllib.error
++import urllib.request
++from http.server import ThreadingHTTPServer
++from unittest import mock
++
++from taskboard import App
++from taskboard.server import make_handler
++
++AUTH = {"Authorization": "Bearer s3cret"}
++URL = "/tasks/bulk-complete"
++
++
++class BulkCompleteTest(unittest.TestCase):
++    def setUp(self):
++        env = mock.patch.dict(os.environ, {"TASKBOARD_BULK_TOKEN": "s3cret"})
++        env.start()
++        self.addCleanup(env.stop)
++        self.app = App()
++        for title in ("a", "b", "c"):
++            self.app.request("POST", "/tasks", {"title": title})
++
++    def bulk(self, body, headers=AUTH):
++        return self.app.request("POST", URL, body, headers)
++
++    def statuses(self):
++        return [t["status"] for t in self.app.request("GET", "/tasks").json()["tasks"]]
++
++    def test_completes_and_collapses_duplicates(self):
++        res = self.bulk({"ids": [3, 1, 3]})
++        self.assertEqual(res.status, 200, res.text)
++        self.assertEqual([t["id"] for t in res.json()["tasks"]], [1, 3])
++        self.assertEqual(self.statuses(), ["done", "todo", "done"])
++
++    def test_missing_ids_change_nothing(self):
++        self.app.request("DELETE", "/tasks/2")
++        res = self.bulk({"ids": [1, 2, 9]})
++        self.assertEqual(res.status, 404)
++        self.assertEqual(res.json(), {"error": "tasks not found: 2, 9"})
++        self.assertEqual(self.statuses(), ["todo", "todo"])
++
++    def test_denies_bad_credentials(self):
++        for headers in (None, {}, {"Authorization": "s3cret"}, {"Authorization": "Bearer no"},
++                        {"Authorization": "Bearer é"}):
++            self.assertEqual(self.bulk({"ids": [1]}, headers).status, 401, headers)
++        self.assertEqual(self.statuses(), ["todo"] * 3)
++
++    def test_denies_when_token_unset_or_empty(self):
++        for value in (None, ""):
++            os.environ.pop("TASKBOARD_BULK_TOKEN", None)
++            if value is not None:
++                os.environ["TASKBOARD_BULK_TOKEN"] = value
++            for headers in (AUTH, {"Authorization": "Bearer "}, None):
++                self.assertEqual(self.bulk({"ids": [1]}, headers).status, 401)
++
++    def test_validation(self):
++        bad = [None, {}, {"ids": []}, {"ids": 1}, {"ids": "1"}, {"ids": [True]}, {"ids": ["1"]},
++               {"ids": [1.0]}, {"ids": [0]}, {"ids": [-1]}, {"ids": [1, None]},
++               {"ids": [1] * 101}, {"ids": [1], "x": 1}, b"not json", b"[1]", b"[" * 100000]
++        for body in bad:
++            self.assertEqual(self.bulk(body).status, 400, repr(body)[:60])
++        self.assertEqual(self.statuses(), ["todo"] * 3)
++        self.assertEqual(self.bulk({"ids": [1] * 100}).status, 200)
++
++    def test_unexpected_error_is_generic(self):
++        with mock.patch.object(self.app.store, "get", side_effect=RuntimeError("secret detail")):
++            with self.assertLogs(level="ERROR"):
++                res = self.bulk({"ids": [1]})
++        self.assertEqual((res.status, res.json()), (500, {"error": "internal error"}))
++
++    def test_over_http(self):
++        handler = make_handler(self.app)
++        handler.log_message = lambda *args: None
++        server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
++        self.addCleanup(server.server_close)
++        self.addCleanup(server.shutdown)
++        threading.Thread(target=server.serve_forever, daemon=True).start()
++        url = f"http://127.0.0.1:{server.server_port}{URL}"
++        req = urllib.request.Request(url, b'{"ids": [1]}', AUTH)
++        with urllib.request.urlopen(req, timeout=5) as res:
++            self.assertEqual(res.status, 200)
++        with self.assertRaises(urllib.error.HTTPError) as caught:
++            urllib.request.urlopen(urllib.request.Request(url, b'{"ids": [1]}'), timeout=5)
++        self.assertEqual(caught.exception.code, 401)
++        caught.exception.close()
++
++
++if __name__ == "__main__":
++    unittest.main()

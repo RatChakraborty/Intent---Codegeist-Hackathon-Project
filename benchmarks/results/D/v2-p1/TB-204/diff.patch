@@ -1,0 +1,153 @@
+diff --git a/README.md b/README.md
+index 449de37..b4d1247 100644
+--- a/README.md
++++ b/README.md
+@@ -21,12 +21,14 @@ A task is `{"id", "title", "description", "status", "assignee", "due", "created_
+ | Method | Path | Notes |
+ | --- | --- | --- |
+ | GET | `/health` | `{"ok": true}` |
+-| GET | `/tasks` | `{"tasks": [...]}` in id order; optional `status` and `assignee` filters |
++| GET | `/tasks` | `{"tasks": [...]}` in id order; optional `status`, `assignee` and `match` filters |
+ | POST | `/tasks` | `title` required; returns 201 and the task |
+ | GET | `/tasks/{id}` | 404 if missing |
+ | PATCH | `/tasks/{id}` | any of `title`, `description`, `status`, `assignee`, `due` |
+ | DELETE | `/tasks/{id}` | 204 |
+ 
++`match` finds tasks by title, ignoring case. The pattern must match the whole title, and `*` (any run of characters, including none) is the only special character: `match=deploy*`. It must be 1 to 205 characters with at most 5 `*`, otherwise 400.
++
+ Errors are `{"error": "message"}` with status 400 (validation) or 404. Unknown fields are rejected. A failed update changes nothing.
+ 
+ ## Layout
+diff --git a/taskboard/app.py b/taskboard/app.py
+index 4921142..099ab8d 100644
+--- a/taskboard/app.py
++++ b/taskboard/app.py
+@@ -13,6 +13,9 @@ from .store import TaskStore
+ 
+ STATUSES = ("todo", "doing", "done")
+ EDITABLE = ("title", "description", "status", "assignee", "due")
++MAX_TITLE = 200
++MAX_WILDCARDS = 5
++MAX_MATCH = MAX_TITLE + MAX_WILDCARDS  # a full title with every "*" allowed
+ 
+ 
+ class Response:
+@@ -91,6 +94,9 @@ class App:
+             tasks = [t for t in tasks if t["status"] == query["status"]]
+         if "assignee" in query:
+             tasks = [t for t in tasks if t["assignee"] == query["assignee"]]
++        if "match" in query:
++            pattern = parse_match(query["match"])
++            tasks = [t for t in tasks if wildcard_match(pattern, t["title"])]
+         return json_response(200, {"tasks": tasks})
+ 
+     def create_task(self, query, body):
+@@ -136,6 +142,37 @@ def parse_object(body):
+     return body
+ 
+ 
++def parse_match(value):
++    if not 1 <= len(value) <= MAX_MATCH:
++        raise ApiError(400, f"match must be 1 to {MAX_MATCH} characters")
++    if value.count("*") > MAX_WILDCARDS:
++        raise ApiError(400, f"match must contain at most {MAX_WILDCARDS} *")
++    return value
++
++
++def wildcard_match(pattern, title):
++    """Whether the whole title matches, ignoring case; only "*" is special.
++
++    Deliberately not a regular expression: each piece is searched for once,
++    left to right, so no pattern can cause catastrophic backtracking.
++    """
++    first, *rest = pattern.casefold().split("*")
++    title = title.casefold()
++    if not rest:
++        return title == first
++    *middle, last = rest
++    end = len(title) - len(last)
++    if end < len(first) or not title.startswith(first) or not title.endswith(last):
++        return False
++    position = len(first)
++    for piece in middle:
++        found = title.find(piece, position, end)
++        if found < 0:
++            return False
++        position = found + len(piece)
++    return True
++
++
+ def apply_fields(task, data):
+     unknown = set(data) - set(EDITABLE)
+     if unknown:
+@@ -144,8 +181,8 @@ def apply_fields(task, data):
+         title = data["title"]
+         if not isinstance(title, str) or not title.strip():
+             raise ApiError(400, "title must be a non-empty string")
+-        if len(title) > 200:
+-            raise ApiError(400, "title must be at most 200 characters")
++        if len(title) > MAX_TITLE:
++            raise ApiError(400, f"title must be at most {MAX_TITLE} characters")
+         task["title"] = title.strip()
+     if "description" in data:
+         if not isinstance(data["description"], str):
+diff --git a/tests/test_baseline.py b/tests/test_baseline.py
+index b72f6e9..8533b93 100644
+--- a/tests/test_baseline.py
++++ b/tests/test_baseline.py
+@@ -1,5 +1,6 @@
+ import unittest
+ from datetime import datetime, timezone
++from urllib.parse import urlencode
+ 
+ from taskboard import App
+ 
+@@ -55,6 +56,48 @@ class TaskboardTest(unittest.TestCase):
+         ana = self.app.request("GET", "/tasks?assignee=ana").json()["tasks"]
+         self.assertEqual([t["title"] for t in ana], ["a", "c"])
+ 
++    def matching(self, pattern):
++        res = self.app.request("GET", "/tasks?" + urlencode({"match": pattern}))
++        self.assertEqual(res.status, 200, res.text)
++        return [t["title"] for t in res.json()["tasks"]]
++
++    def test_match_whole_title_ignoring_case(self):
++        for title in ("Deploy", "deploy api", "Redeploy"):
++            self.create(title=title)
++        self.assertEqual(self.matching("DEPLOY"), ["Deploy"])
++        self.assertEqual(self.matching("deploy*"), ["Deploy", "deploy api"])
++        self.assertEqual(self.matching("*deploy"), ["Deploy", "Redeploy"])
++        self.assertEqual(self.matching("*ploy*"), ["Deploy", "deploy api", "Redeploy"])
++        self.assertEqual(self.matching("d*p*i"), ["deploy api"])
++        self.assertEqual(self.matching("*"), ["Deploy", "deploy api", "Redeploy"])
++
++    def test_match_pieces_do_not_overlap(self):
++        self.create(title="aba")
++        self.assertEqual(self.matching("ab*ba"), [])
++        self.assertEqual(self.matching("a*b*ba"), [])
++        self.assertEqual(self.matching("*ab*ba*"), [])
++        self.assertEqual(self.matching("a**a"), ["aba"])
++
++    def test_match_only_star_is_special(self):
++        self.create(title="fix [a.b]? (x+)")
++        self.create(title="fix aXb")
++        self.assertEqual(self.matching("fix [a.b]? (x+)"), ["fix [a.b]? (x+)"])
++        self.assertEqual(self.matching("fix a?b"), [])
++        self.assertEqual(self.matching("fix a.b"), [])
++
++    def test_match_combines_with_filters(self):
++        self.create(title="deploy a", status="doing")
++        self.create(title="deploy b")
++        res = self.app.request("GET", "/tasks?match=deploy*&status=doing")
++        self.assertEqual([t["title"] for t in res.json()["tasks"]], ["deploy a"])
++
++    def test_match_limits(self):
++        self.create(title="a" * 200)
++        self.assertEqual(len(self.matching("*" * 5 + "a" * 200)), 1)
++        for pattern in ("", "*" * 6, "a" * 206):
++            res = self.app.request("GET", "/tasks?" + urlencode({"match": pattern}))
++            self.assertEqual(res.status, 400, pattern)
++
+     def test_get_and_missing(self):
+         task = self.create()
+         self.assertEqual(self.app.request("GET", f"/tasks/{task['id']}").json(), task)

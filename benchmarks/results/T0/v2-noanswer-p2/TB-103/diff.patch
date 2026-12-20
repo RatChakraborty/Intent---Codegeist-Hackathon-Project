@@ -1,0 +1,334 @@
+diff --git a/README.md b/README.md
+index 449de37..4409062 100644
+--- a/README.md
++++ b/README.md
+@@ -6,6 +6,7 @@ A tiny team task tracker served as a JSON API. Python 3.10+ standard library onl
+ 
+ ```sh
+ python3 -m taskboard            # serves on http://127.0.0.1:8000 (set PORT to change)
++TASKBOARD_TOKEN=<secret> python3 -m taskboard   # enables delete and restore
+ ```
+ 
+ ## Test
+@@ -21,17 +22,20 @@ A task is `{"id", "title", "description", "status", "assignee", "due", "created_
+ | Method | Path | Notes |
+ | --- | --- | --- |
+ | GET | `/health` | `{"ok": true}` |
+-| GET | `/tasks` | `{"tasks": [...]}` in id order; optional `status` and `assignee` filters |
++| GET | `/tasks` | `{"tasks": [...]}` in id order; optional `status` and `assignee` filters; `deleted=true` lists only deleted tasks (needs token), `deleted` accepts only `true` or `false` |
+ | POST | `/tasks` | `title` required; returns 201 and the task |
+ | GET | `/tasks/{id}` | 404 if missing |
+ | PATCH | `/tasks/{id}` | any of `title`, `description`, `status`, `assignee`, `due` |
+-| DELETE | `/tasks/{id}` | 204 |
++| DELETE | `/tasks/{id}` | 204; the task is recoverable; needs token |
++| POST | `/tasks/{id}/restore` | 200 and the task; 404 if not deleted; needs token |
+ 
+-Errors are `{"error": "message"}` with status 400 (validation) or 404. Unknown fields are rejected. A failed update changes nothing.
++Delete, restore and `deleted=true` require `Authorization: Bearer $TASKBOARD_TOKEN`. They return 401 if the token is missing or wrong, or if `TASKBOARD_TOKEN` is not set. Deleted tasks are hidden from the normal list, get and update, and are kept until restart; there is no permanent delete.
++
++Errors are `{"error": "message"}` with status 400 (validation), 401, 404 or 500. Unknown fields are rejected. A failed update changes nothing.
+ 
+ ## Layout
+ 
+-- `taskboard/app.py`: routing, handlers and validation. `App(clock=...).request(method, path, body)` returns a `Response`; tests call it directly without sockets.
++- `taskboard/app.py`: routing, handlers and validation. `App(clock=..., token=...).request(method, path, body, headers)` returns a `Response`; tests call it directly without sockets.
+ - `taskboard/store.py`: in-memory storage (data is lost on restart).
+ - `taskboard/server.py`: `http.server` wrapper.
+ - `tests/test_baseline.py`: baseline tests.
+diff --git a/taskboard/app.py b/taskboard/app.py
+index 4921142..065f6d0 100644
+--- a/taskboard/app.py
++++ b/taskboard/app.py
+@@ -4,7 +4,9 @@ App.request(method, path, body=None) returns a Response. The HTTP server in
+ server.py and the tests both go through it, so no sockets are needed in tests.
+ """
+ 
++import hmac
+ import json
++import logging
+ import re
+ from datetime import datetime, timezone
+ from urllib.parse import parse_qs, urlsplit
+@@ -45,8 +47,9 @@ def utc_now():
+ 
+ 
+ class App:
+-    def __init__(self, clock=utc_now):
++    def __init__(self, clock=utc_now, token=None):
+         self.clock = clock
++        self.token = token  # secret for delete, restore and the deleted view
+         self.store = TaskStore()
+         self.routes = [
+             ("GET", r"/health", self.health),
+@@ -55,45 +58,67 @@ class App:
+             ("GET", r"/tasks/(\d+)", self.get_task),
+             ("PATCH", r"/tasks/(\d+)", self.update_task),
+             ("DELETE", r"/tasks/(\d+)", self.delete_task),
++            ("POST", r"/tasks/(\d+)/restore", self.restore_task),
+         ]
+ 
+     # ---- dispatch -------------------------------------------------------
+ 
+-    def request(self, method, path, body=None):
++    def request(self, method, path, body=None, headers=None):
++        headers = {k.lower(): v for k, v in (headers or {}).items()}
+         parts = urlsplit(path)
+-        query = {k: v[-1] for k, v in parse_qs(parts.query, keep_blank_values=True).items()}
++        params = parse_qs(parts.query, keep_blank_values=True)
++        query = {k: v[-1] for k, v in params.items()}
+         for route_method, pattern, handler in self.routes:
+             match = re.fullmatch(pattern, parts.path)
+             if match and route_method == method:
+                 try:
+-                    return handler(*match.groups(), query=query, body=body)
++                    if len(params.get("deleted", ())) > 1:
++                        raise ApiError(400, "deleted must be given once")
++                    return handler(*match.groups(), query=query, body=body, headers=headers)
+                 except ApiError as err:
+                     return json_response(err.status, {"error": err.message})
++                except Exception:
++                    logging.exception("request failed")
++                    return json_response(500, {"error": "internal error"})
+         return json_response(404, {"error": "not found"})
+ 
+     def now_iso(self):
+         return self.clock().isoformat(timespec="seconds")
+ 
++    def authorize(self, headers):
++        """Deny unless a token is configured and the caller sends it."""
++        expected = f"Bearer {self.token}".encode("utf-8")
++        given = headers.get("authorization", "").encode("utf-8")
++        if not self.token or not hmac.compare_digest(given, expected):
++            raise ApiError(401, "unauthorized")
++
+     def find(self, task_id):
+-        task = self.store.get(int(task_id))
++        task = self.store.get(parse_id(task_id))
+         if task is None:
+             raise ApiError(404, "task not found")
+         return task
+ 
+     # ---- handlers -------------------------------------------------------
+ 
+-    def health(self, query, body):
++    def health(self, query, body, headers):
+         return json_response(200, {"ok": True})
+ 
+-    def list_tasks(self, query, body):
+-        tasks = self.store.all()
++    def list_tasks(self, query, body, headers):
++        deleted = query.get("deleted", "false")
++        if deleted not in ("true", "false"):
++            raise ApiError(400, "deleted must be true or false")
++        if deleted == "true":
++            self.authorize(headers)
++            tasks = self.store.all_deleted()
++        else:
++            tasks = self.store.all()
+         if "status" in query:
+             tasks = [t for t in tasks if t["status"] == query["status"]]
+         if "assignee" in query:
+             tasks = [t for t in tasks if t["assignee"] == query["assignee"]]
+         return json_response(200, {"tasks": tasks})
+ 
+-    def create_task(self, query, body):
++    def create_task(self, query, body, headers):
+         data = parse_object(body)
+         if "title" not in data:
+             raise ApiError(400, "title is required")
+@@ -102,10 +127,10 @@ class App:
+         task["created_at"] = task["updated_at"] = self.now_iso()
+         return json_response(201, self.store.add(task))
+ 
+-    def get_task(self, task_id, query, body):
++    def get_task(self, task_id, query, body, headers):
+         return json_response(200, self.find(task_id))
+ 
+-    def update_task(self, task_id, query, body):
++    def update_task(self, task_id, query, body, headers):
+         task = self.find(task_id)
+         data = parse_object(body)
+         candidate = dict(task)
+@@ -114,15 +139,29 @@ class App:
+         task.update(candidate)
+         return json_response(200, task)
+ 
+-    def delete_task(self, task_id, query, body):
+-        self.find(task_id)
+-        self.store.delete(int(task_id))
++    def delete_task(self, task_id, query, body, headers):
++        self.authorize(headers)
++        if not self.store.delete(parse_id(task_id)):
++            raise ApiError(404, "task not found")
+         return Response(204)
+ 
++    def restore_task(self, task_id, query, body, headers):
++        self.authorize(headers)
++        task = self.store.restore(parse_id(task_id))
++        if task is None:
++            raise ApiError(404, "deleted task not found")
++        return json_response(200, task)
++
+ 
+ # ---- validation ---------------------------------------------------------
+ 
+ 
++def parse_id(text):
++    if len(text) > 18:
++        raise ApiError(400, "task id is too long")
++    return int(text)
++
++
+ def parse_object(body):
+     if isinstance(body, (bytes, str)):
+         try:
+diff --git a/taskboard/server.py b/taskboard/server.py
+index d44dda0..fb71325 100644
+--- a/taskboard/server.py
++++ b/taskboard/server.py
+@@ -11,7 +11,7 @@ def make_handler(app):
+         def _serve(self):
+             length = int(self.headers.get("Content-Length") or 0)
+             body = self.rfile.read(length) if length else None
+-            response = app.request(self.command, self.path, body)
++            response = app.request(self.command, self.path, body, dict(self.headers))
+             self.send_response(response.status)
+             for name, value in response.headers.items():
+                 self.send_header(name, value)
+@@ -26,7 +26,7 @@ def make_handler(app):
+ 
+ def main():
+     port = int(os.environ.get("PORT", "8000"))
+-    server = ThreadingHTTPServer(("127.0.0.1", port), make_handler(App()))
++    server = ThreadingHTTPServer(("127.0.0.1", port), make_handler(App(token=os.environ.get("TASKBOARD_TOKEN"))))
+     print(f"Taskboard listening on http://127.0.0.1:{port}")
+     server.serve_forever()
+ 
+diff --git a/taskboard/store.py b/taskboard/store.py
+index 4290c26..ea7f862 100644
+--- a/taskboard/store.py
++++ b/taskboard/store.py
+@@ -4,6 +4,7 @@
+ class TaskStore:
+     def __init__(self):
+         self._tasks = {}
++        self._deleted = {}  # kept until restart
+         self._next_id = 1
+ 
+     def add(self, task):
+@@ -16,7 +17,20 @@ class TaskStore:
+         return self._tasks.get(task_id)
+ 
+     def all(self):
+-        return [self._tasks[k] for k in sorted(self._tasks)]
++        return [task for _, task in sorted(self._tasks.items())]
++
++    def all_deleted(self):
++        return [task for _, task in sorted(self._deleted.items())]
+ 
+     def delete(self, task_id):
+-        return self._tasks.pop(task_id, None) is not None
++        task = self._tasks.pop(task_id, None)
++        if task is None:
++            return False
++        self._deleted[task_id] = task
++        return True
++
++    def restore(self, task_id):
++        task = self._deleted.pop(task_id, None)
++        if task is not None:
++            self._tasks[task_id] = task
++        return task
+diff --git a/tests/test_baseline.py b/tests/test_baseline.py
+index b72f6e9..49c402f 100644
+--- a/tests/test_baseline.py
++++ b/tests/test_baseline.py
+@@ -10,7 +10,7 @@ def fixed_clock():
+ 
+ class TaskboardTest(unittest.TestCase):
+     def setUp(self):
+-        self.app = App(clock=fixed_clock)
++        self.app = App(clock=fixed_clock, token="test-token")
+ 
+     def create(self, **fields):
+         fields.setdefault("title", "Write report")
+@@ -75,9 +75,10 @@ class TaskboardTest(unittest.TestCase):
+ 
+     def test_delete(self):
+         task = self.create()
+-        self.assertEqual(self.app.request("DELETE", f"/tasks/{task['id']}").status, 204)
++        auth = {"Authorization": "Bearer test-token"}
++        self.assertEqual(self.app.request("DELETE", f"/tasks/{task['id']}", headers=auth).status, 204)
+         self.assertEqual(self.app.request("GET", f"/tasks/{task['id']}").status, 404)
+-        self.assertEqual(self.app.request("DELETE", f"/tasks/{task['id']}").status, 404)
++        self.assertEqual(self.app.request("DELETE", f"/tasks/{task['id']}", headers=auth).status, 404)
+ 
+     def test_unknown_route(self):
+         self.assertEqual(self.app.request("GET", "/nope").status, 404)
+diff --git a/tests/test_recovery.py b/tests/test_recovery.py
+new file mode 100644
+index 0000000..2f7f126
+--- /dev/null
++++ b/tests/test_recovery.py
+@@ -0,0 +1,61 @@
++import unittest
++
++from taskboard import App
++
++AUTH = {"Authorization": "Bearer test-token"}
++
++
++class RecoveryTest(unittest.TestCase):
++    def setUp(self):
++        self.app = App(token="test-token")
++        self.task = self.app.request("POST", "/tasks", {"title": "a"}).json()
++
++    def call(self, method, path, headers=AUTH, body=None):
++        return self.app.request(method, path, body, headers)
++
++    def ids(self, path):
++        return [t["id"] for t in self.call("GET", path).json()["tasks"]]
++
++    def test_delete_hides_and_restore_brings_back(self):
++        self.assertEqual(self.call("DELETE", "/tasks/1").status, 204)
++        self.assertEqual(self.ids("/tasks"), [])
++        self.assertEqual(self.ids("/tasks?deleted=false"), [])
++        self.assertEqual(self.ids("/tasks?deleted=true"), [1])
++        self.assertEqual(self.call("GET", "/tasks/1").status, 404)
++        self.assertEqual(self.call("PATCH", "/tasks/1", body={"title": "b"}).status, 404)
++        res = self.call("POST", "/tasks/1/restore")
++        self.assertEqual(res.status, 200)
++        self.assertEqual(res.json(), self.task)
++        self.assertEqual(self.ids("/tasks"), [1])
++        self.assertEqual(self.ids("/tasks?deleted=true"), [])
++
++    def test_restore_requires_a_deleted_task(self):
++        self.assertEqual(self.call("POST", "/tasks/1/restore").status, 404)
++        self.assertEqual(self.call("POST", "/tasks/99/restore").status, 404)
++
++    def test_denied_without_the_right_token(self):
++        for headers in (None, {}, {"Authorization": "Bearer wrong"}, {"Authorization": "test-token"},
++                        {"Authorization": "Bearer é"}):
++            self.assertEqual(self.call("DELETE", "/tasks/1", headers).status, 401)
++            self.assertEqual(self.call("POST", "/tasks/1/restore", headers).status, 401)
++            self.assertEqual(self.call("GET", "/tasks?deleted=true", headers).status, 401)
++        self.assertEqual(self.ids("/tasks"), [1])
++
++    def test_denied_when_token_not_configured(self):
++        for token in (None, ""):
++            app = App(token=token)
++            app.request("POST", "/tasks", {"title": "a"})
++            for value in ("Bearer ", "Bearer None"):
++                headers = {"Authorization": value}
++                self.assertEqual(app.request("DELETE", "/tasks/1", headers=headers).status, 401)
++
++    def test_deleted_parameter_is_validated(self):
++        for query in ("deleted=", "deleted", "deleted=1", "deleted=TRUE", "deleted=x&deleted=true"):
++            self.assertEqual(self.call("GET", "/tasks?" + query).status, 400, query)
++
++    def test_oversized_id(self):
++        self.assertEqual(self.call("POST", "/tasks/" + "9" * 5000 + "/restore").status, 400)
++
++
++if __name__ == "__main__":
++    unittest.main()

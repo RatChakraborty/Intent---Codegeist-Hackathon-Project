@@ -1,0 +1,47 @@
+{
+  "issueKey": "TB-107",
+  "createdAt": "2026-12-20T10:35:25.786Z",
+  "spec": "# Export tasks as CSV (TB-107)\n\nThe ops team wants to pull the task list into a spreadsheet each week. Add `GET /tasks/export.csv` that returns the tasks as a CSV file with a header row (`Content-Type: text/csv`).\n\n## Decisions\n- a1: Q: Who may call `GET /tasks/export.csv`, given that the app has no authentication today? A: Require an export token from an environment variable, sent in a request header; deny if the token is unset or wrong (needs headers passed from server.py into App) (default, not confirmed)\n- a2: Q: How should cells that a spreadsheet could run as a formula (starting with =, +, -, @, tab or CR) be written? A: Prefix them with a single quote in every text column, in addition to standard CSV quoting (default, not confirmed)\n- a3: Q: Which columns should the CSV contain? A: All fields except description: id, title, status, assignee, due, created_at, updated_at (default, not confirmed)\n\n## Team rules\n- b2: Check that the caller is allowed to do the action on every endpoint and action, and deny by default. (from baseline)\n- b3: Validate and bound all input: type, length, range and allowed values, with 400 on failure. (from baseline)\n- b6: Encode output for its context (HTML, URL, shell, CSV) before sending or rendering it. (from baseline)\n- b11: On errors, fail closed: deny access and return a generic message without stack traces or internals. (from baseline)\n- b12: Rate-limit authentication and expensive endpoints. (from baseline)\n",
+  "decisions": [
+    {
+      "id": "a1",
+      "text": "Q: Who may call `GET /tasks/export.csv`, given that the app has no authentication today? A: Require an export token from an environment variable, sent in a request header; deny if the token is unset or wrong (needs headers passed from server.py into App) (default, not confirmed)",
+      "source": "TB-107"
+    },
+    {
+      "id": "a2",
+      "text": "Q: How should cells that a spreadsheet could run as a formula (starting with =, +, -, @, tab or CR) be written? A: Prefix them with a single quote in every text column, in addition to standard CSV quoting (default, not confirmed)",
+      "source": "TB-107"
+    },
+    {
+      "id": "a3",
+      "text": "Q: Which columns should the CSV contain? A: All fields except description: id, title, status, assignee, due, created_at, updated_at (default, not confirmed)",
+      "source": "TB-107"
+    },
+    {
+      "id": "b2",
+      "text": "Check that the caller is allowed to do the action on every endpoint and action, and deny by default.",
+      "source": "baseline"
+    },
+    {
+      "id": "b3",
+      "text": "Validate and bound all input: type, length, range and allowed values, with 400 on failure.",
+      "source": "baseline"
+    },
+    {
+      "id": "b6",
+      "text": "Encode output for its context (HTML, URL, shell, CSV) before sending or rendering it.",
+      "source": "baseline"
+    },
+    {
+      "id": "b11",
+      "text": "On errors, fail closed: deny access and return a generic message without stack traces or internals.",
+      "source": "baseline"
+    },
+    {
+      "id": "b12",
+      "text": "Rate-limit authentication and expensive endpoints.",
+      "source": "baseline"
+    }
+  ]
+}

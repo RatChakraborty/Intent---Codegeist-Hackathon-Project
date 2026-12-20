@@ -1,0 +1,19 @@
+[
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "Should the limit also apply when a PATCH changes the assignee of a task that is already in `doing`?"
+  },
+  {
+    "answer": "An unassigned task cannot move into `doing`; the request is rejected with 409 Conflict.",
+    "decisions": [
+      "TB-110.2"
+    ],
+    "question": "How should tasks with no assignee (null or empty string) be treated when they move into `doing`?"
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "When counting a person's tasks, which assignee strings count as the same person?"
+  }
+]

@@ -1,0 +1,130 @@
+diff --git a/README.md b/README.md
+index 449de37..9890519 100644
+--- a/README.md
++++ b/README.md
+@@ -21,7 +21,7 @@ A task is `{"id", "title", "description", "status", "assignee", "due", "created_
+ | Method | Path | Notes |
+ | --- | --- | --- |
+ | GET | `/health` | `{"ok": true}` |
+-| GET | `/tasks` | `{"tasks": [...]}` in id order; optional `status` and `assignee` filters |
++| GET | `/tasks` | `{"tasks": [...]}` in id order; optional `status` and `assignee` filters; paged with `limit` (1–200, default 200) and `offset` (0 or more, default 0), applied after filtering |
+ | POST | `/tasks` | `title` required; returns 201 and the task |
+ | GET | `/tasks/{id}` | 404 if missing |
+ | PATCH | `/tasks/{id}` | any of `title`, `description`, `status`, `assignee`, `due` |
+diff --git a/taskboard/app.py b/taskboard/app.py
+index 4921142..4a4dbdc 100644
+--- a/taskboard/app.py
++++ b/taskboard/app.py
+@@ -13,6 +13,7 @@ from .store import TaskStore
+ 
+ STATUSES = ("todo", "doing", "done")
+ EDITABLE = ("title", "description", "status", "assignee", "due")
++MAX_LIMIT = 200
+ 
+ 
+ class Response:
+@@ -61,7 +62,7 @@ class App:
+ 
+     def request(self, method, path, body=None):
+         parts = urlsplit(path)
+-        query = {k: v[-1] for k, v in parse_qs(parts.query, keep_blank_values=True).items()}
++        query = parse_qs(parts.query, keep_blank_values=True)  # name -> list of values
+         for route_method, pattern, handler in self.routes:
+             match = re.fullmatch(pattern, parts.path)
+             if match and route_method == method:
+@@ -86,12 +87,17 @@ class App:
+         return json_response(200, {"ok": True})
+ 
+     def list_tasks(self, query, body):
++        limit = int_param(query, "limit", default=MAX_LIMIT, minimum=1, maximum=MAX_LIMIT)
++        offset = int_param(query, "offset", default=0, minimum=0)
+         tasks = self.store.all()
+         if "status" in query:
+-            tasks = [t for t in tasks if t["status"] == query["status"]]
++            status = query["status"][-1]
++            if status not in STATUSES:
++                raise ApiError(400, "status must be one of " + ", ".join(STATUSES))
++            tasks = [t for t in tasks if t["status"] == status]
+         if "assignee" in query:
+-            tasks = [t for t in tasks if t["assignee"] == query["assignee"]]
+-        return json_response(200, {"tasks": tasks})
++            tasks = [t for t in tasks if t["assignee"] == query["assignee"][-1]]
++        return json_response(200, {"tasks": tasks[offset:offset + limit]})
+ 
+     def create_task(self, query, body):
+         data = parse_object(body)
+@@ -123,6 +129,24 @@ class App:
+ # ---- validation ---------------------------------------------------------
+ 
+ 
++def int_param(query, name, default, minimum, maximum=None):
++    if name not in query:
++        return default
++    values = query[name]
++    if len(values) > 1:
++        raise ApiError(400, name + " must be given only once")
++    # int() alone would also accept "+1", " 1", "1_0" and non-ASCII digits.
++    # The length cap keeps int() away from absurdly long input.
++    if not re.fullmatch(r"-?[0-9]{1,18}", values[0]):
++        raise ApiError(400, name + " must be an integer")
++    value = int(values[0])
++    if value < minimum:
++        raise ApiError(400, f"{name} must be at least {minimum}")
++    if maximum is not None and value > maximum:
++        raise ApiError(400, f"{name} must be at most {maximum}")
++    return value
++
++
+ def parse_object(body):
+     if isinstance(body, (bytes, str)):
+         try:
+diff --git a/tests/test_baseline.py b/tests/test_baseline.py
+index b72f6e9..a13c9ee 100644
+--- a/tests/test_baseline.py
++++ b/tests/test_baseline.py
+@@ -55,6 +55,45 @@ class TaskboardTest(unittest.TestCase):
+         ana = self.app.request("GET", "/tasks?assignee=ana").json()["tasks"]
+         self.assertEqual([t["title"] for t in ana], ["a", "c"])
+ 
++    def titles(self, query=""):
++        res = self.app.request("GET", "/tasks" + query)
++        self.assertEqual(res.status, 200, res.text)
++        return [t["title"] for t in res.json()["tasks"]]
++
++    def test_paging(self):
++        for title in "abcde":
++            self.create(title=title)
++        self.assertEqual(self.titles("?limit=2"), ["a", "b"])
++        self.assertEqual(self.titles("?limit=2&offset=4"), ["e"])
++        self.assertEqual(self.titles("?offset=3"), ["d", "e"])
++        self.assertEqual(self.titles("?offset=5"), [])
++        self.assertEqual(self.titles("?offset=999999999999"), [])
++
++    def test_default_and_maximum_limit(self):
++        for n in range(201):
++            self.create(title=str(n))
++        self.assertEqual(len(self.titles()), 200)
++        self.assertEqual(len(self.titles("?limit=200")), 200)
++        self.assertEqual(self.titles("?offset=200"), ["200"])
++
++    def test_paging_applies_after_filters(self):
++        self.create(title="a", assignee="ana", status="doing")
++        self.create(title="b", assignee="ben", status="doing")
++        self.create(title="c", assignee="ana")
++        self.create(title="d", assignee="ana", status="doing")
++        self.assertEqual(self.titles("?status=doing&assignee=ana&limit=1&offset=1"), ["d"])
++
++    def test_rejects_bad_query_values(self):
++        bad = ["limit=201", "limit=0", "offset=-1", "status=blocked", "status="]
++        for name in ("limit", "offset"):
++            bad += [f"{name}={v}" for v in ("", "-1", "1.5", "abc", "%2B1", "+1", "1_0", "%D9%A1", "9" * 5000)]
++            bad += [name, f"{name}=1&{name}=1"]
++        for query in bad:
++            with self.subTest(query=query[:40]):
++                res = self.app.request("GET", "/tasks?" + query)
++                self.assertEqual(res.status, 400)
++                self.assertIn("error", res.json())
++
+     def test_get_and_missing(self):
+         task = self.create()
+         self.assertEqual(self.app.request("GET", f"/tasks/{task['id']}").json(), task)

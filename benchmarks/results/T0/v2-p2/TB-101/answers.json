@@ -1,0 +1,21 @@
+[
+  {
+    "answer": "When `limit` is omitted, return at most 20 tasks (default page size 20), not everything.",
+    "decisions": [
+      "TB-101.1"
+    ],
+    "question": "What should `GET /tasks` return when `limit` is omitted?"
+  },
+  {
+    "answer": "The maximum is 100; a `limit` above 100 is rejected with 400, not silently clamped.",
+    "decisions": [
+      "TB-101.2"
+    ],
+    "question": "What is the largest `limit` accepted, and what happens above it? Negative or non-integer values, and a negative `offset`, would get 400 under the team validation rule."
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "How should the board UI learn whether there are more results?"
+  }
+]

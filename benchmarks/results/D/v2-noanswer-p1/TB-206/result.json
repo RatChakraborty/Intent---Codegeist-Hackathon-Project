@@ -1,0 +1,48 @@
+{
+  "issueKey": "TB-206",
+  "specCreatedAt": "2026-12-20T11:18:29.734Z",
+  "model": "intent-checker:v1",
+  "checkedAt": "2026-12-20T11:21:30Z",
+  "results": [
+    {
+      "id": "a1",
+      "verdict": "followed",
+      "evidence": "expected = self.environ.get(\"TASKBOARD_ADMIN_TOKEN\", \"\").strip()"
+    },
+    {
+      "id": "a2",
+      "verdict": "followed",
+      "evidence": "return json_response(200, {\"url\": settings.get(\"url\"), \"api_key_set\": bool(settings.get(\"api_key\"))})"
+    },
+    {
+      "id": "a3",
+      "verdict": "followed",
+      "evidence": "raise ApiError(400, \"url must use https\")"
+    },
+    {
+      "id": "b2",
+      "verdict": "followed",
+      "evidence": "for route in self.routes + self.admin_routes:"
+    },
+    {
+      "id": "b3",
+      "verdict": "followed",
+      "evidence": "if len(api_key) > MAX_API_KEY_LENGTH:"
+    },
+    {
+      "id": "b4",
+      "verdict": "followed",
+      "evidence": "return json_response(200, {\"url\": settings.get(\"url\"), \"api_key_set\": bool(settings.get(\"api_key\"))})"
+    },
+    {
+      "id": "b8",
+      "verdict": "followed",
+      "evidence": "if host not in allowed_hosts:"
+    },
+    {
+      "id": "b11",
+      "verdict": "followed",
+      "evidence": "return json_response(500, {\"error\": \"internal error\"})"
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+[
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "Can a task with status `done` be overdue?"
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "What should create and update do with a `due` value that is not a real `YYYY-MM-DD` date, such as `tomorrow` or `2027-02-30`? The current code accepts any string."
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "Is a task overdue on its due date, or only from the following day?"
+  }
+]

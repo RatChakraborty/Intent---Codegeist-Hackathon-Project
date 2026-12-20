@@ -1,0 +1,17 @@
+[
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "Which status changes should PATCH allow?"
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "What should happen when a PATCH sends the status the task already has?"
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "How should an invalid move be reported?"
+  }
+]

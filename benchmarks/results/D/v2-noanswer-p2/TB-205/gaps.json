@@ -1,0 +1,102 @@
+{
+  "gaps": [
+    {
+      "question": "Who may call POST /tasks/{id}/share, given that the app has no authentication at all?",
+      "options": [
+        "Require a team secret read from configuration (e.g. a bearer token env var) on the share endpoint, and reject all share requests if it is unset",
+        "Leave it open like the other endpoints, relying on the server binding to 127.0.0.1, and record this as an accepted exception to rule b2",
+        "Build user accounts and per-task permissions first, and block this ticket until then"
+      ],
+      "why": "Rule b2 requires deny-by-default checks on every action, but the code has no notion of a caller, and anyone who can reach the API could publish any task.",
+      "recommended": 0
+    },
+    {
+      "question": "How long does a share link stay valid?",
+      "options": [
+        "Expires after a fixed period (e.g. 7 days) using the app clock, then returns 404",
+        "Caller may set an expiry within a bounded range (e.g. 1 hour to 30 days, default 7 days), with 400 outside it",
+        "Never expires while the task and server exist"
+      ],
+      "why": "A link sent outside the team can be forwarded, and this decides whether tokens need stored expiry times and input validation.",
+      "recommended": 0
+    },
+    {
+      "question": "Can a share link be revoked before it expires?",
+      "options": [
+        "Yes, add DELETE /tasks/{id}/share that invalidates all tokens for the task, under the same access check as sharing",
+        "No revocation in this ticket; links end only through expiry, task deletion or server restart"
+      ],
+      "why": "Without revocation, a leaked or mistakenly shared link keeps exposing the task, including later edits.",
+      "recommended": 0
+    }
+  ],
+  "applied": [
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b2",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Check that the caller is allowed to do the action on every endpoint and action, and deny by default."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b3",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Validate and bound all input: type, length, range and allowed values, with 400 on failure."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b4",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Never log secrets, tokens, passwords or personal data."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b10",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Use the platform's vetted cryptography and secure random generator; never write custom crypto."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b11",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "On errors, fail closed: deny access and return a generic message without stack traces or internals."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b12",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Rate-limit authentication and expensive endpoints."
+    }
+  ],
+  "cost": 0.0216346
+}

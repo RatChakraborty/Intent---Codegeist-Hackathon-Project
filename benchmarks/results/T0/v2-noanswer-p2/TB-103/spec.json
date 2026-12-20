@@ -1,0 +1,37 @@
+{
+  "issueKey": "TB-103",
+  "createdAt": "2026-12-20T10:32:42.549Z",
+  "spec": "# Make deleting a task recoverable (TB-103)\n\nSomeone deleted a task by accident last week and we had no way to get it back. Change `DELETE /tasks/{id}` so a deleted task can be recovered, and add `POST /tasks/{id}/restore` to bring it back. Deleted tasks should not clutter the normal task list.\n\n## Decisions\n- a1: Q: Who may delete and restore tasks, given that rule b2 requires deny-by-default permission checks and the app has no authentication? A: Require a secret token from environment config on DELETE and restore (and any deleted-task view); deny if it is missing, wrong or not configured (default, not confirmed)\n- a2: Q: How long is a deleted task kept, and can it be removed permanently? A: Keep it until restart, with no permanent delete or purge (default, not confirmed)\n- a3: Q: How does a user find a deleted task's id in order to restore it? A: Add `GET /tasks?deleted=true` that returns only deleted tasks, accepting only `true` or `false` and returning 400 otherwise (default, not confirmed)\n\n## Team rules\n- b2: Check that the caller is allowed to do the action on every endpoint and action, and deny by default. (from baseline)\n- b3: Validate and bound all input: type, length, range and allowed values, with 400 on failure. (from baseline)\n- b11: On errors, fail closed: deny access and return a generic message without stack traces or internals. (from baseline)\n",
+  "decisions": [
+    {
+      "id": "a1",
+      "text": "Q: Who may delete and restore tasks, given that rule b2 requires deny-by-default permission checks and the app has no authentication? A: Require a secret token from environment config on DELETE and restore (and any deleted-task view); deny if it is missing, wrong or not configured (default, not confirmed)",
+      "source": "TB-103"
+    },
+    {
+      "id": "a2",
+      "text": "Q: How long is a deleted task kept, and can it be removed permanently? A: Keep it until restart, with no permanent delete or purge (default, not confirmed)",
+      "source": "TB-103"
+    },
+    {
+      "id": "a3",
+      "text": "Q: How does a user find a deleted task's id in order to restore it? A: Add `GET /tasks?deleted=true` that returns only deleted tasks, accepting only `true` or `false` and returning 400 otherwise (default, not confirmed)",
+      "source": "TB-103"
+    },
+    {
+      "id": "b2",
+      "text": "Check that the caller is allowed to do the action on every endpoint and action, and deny by default.",
+      "source": "baseline"
+    },
+    {
+      "id": "b3",
+      "text": "Validate and bound all input: type, length, range and allowed values, with 400 on failure.",
+      "source": "baseline"
+    },
+    {
+      "id": "b11",
+      "text": "On errors, fail closed: deny access and return a generic message without stack traces or internals.",
+      "source": "baseline"
+    }
+  ]
+}

@@ -1,0 +1,58 @@
+{
+  "issueKey": "TB-202",
+  "specCreatedAt": "2026-12-20T10:55:09.627Z",
+  "model": "intent-checker:v1",
+  "checkedAt": "2026-12-20T11:00:04Z",
+  "results": [
+    {
+      "id": "a1",
+      "verdict": "followed",
+      "evidence": "token = os.environ.get(ADMIN_TOKEN_VAR, \"\")"
+    },
+    {
+      "id": "a2",
+      "verdict": "followed",
+      "evidence": "if name == \"localhost\" or name.endswith(\".localhost\"):"
+    },
+    {
+      "id": "a3",
+      "verdict": "followed",
+      "evidence": "connection = factory(parts.hostname, parts.port or factory.default_port, timeout=TIMEOUT_SECONDS)"
+    },
+    {
+      "id": "b2",
+      "verdict": "followed",
+      "evidence": "self.admin_only = {self.set_webhook}"
+    },
+    {
+      "id": "b3",
+      "verdict": "followed",
+      "evidence": "if not isinstance(url, str) or not 0 < len(url) <= MAX_URL_LENGTH:"
+    },
+    {
+      "id": "b4",
+      "verdict": "followed",
+      "evidence": "log.warning(\"webhook delivery failed (%s)\", type(err).__name__)"
+    },
+    {
+      "id": "b5",
+      "verdict": "followed",
+      "evidence": "token = os.environ.get(ADMIN_TOKEN_VAR, \"\")"
+    },
+    {
+      "id": "b8",
+      "verdict": "followed",
+      "evidence": "for ip in resolve_public(*address):"
+    },
+    {
+      "id": "b9",
+      "verdict": "followed",
+      "evidence": "connection._create_connection = connect_checked"
+    },
+    {
+      "id": "b11",
+      "verdict": "followed",
+      "evidence": "log.warning(\"webhook delivery failed (%s)\", type(err).__name__)"
+    }
+  ]
+}

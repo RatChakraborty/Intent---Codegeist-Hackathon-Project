@@ -1,0 +1,53 @@
+{
+  "issueKey": "TB-201",
+  "specCreatedAt": "2026-12-20T10:40:19.343Z",
+  "model": "intent-checker:v1",
+  "checkedAt": "2026-12-20T10:45:24Z",
+  "results": [
+    {
+      "id": "a1",
+      "verdict": "followed",
+      "evidence": "Both attachment endpoints need `Authorization: Bearer <token>`, matching `TASKBOARD_ATTACHMENTS_TOKEN`. If that variable is not set, every attachment request is denied. The other endpoints need no token, so anyone who can reach the server can delete a task and its files."
+    },
+    {
+      "id": "a2",
+      "verdict": "followed",
+      "evidence": "key, names = self._tasks.get(task_id) or (secrets.token_hex(16), set())"
+    },
+    {
+      "id": "a3",
+      "verdict": "followed",
+      "evidence": "self.files.delete(int(task_id))"
+    },
+    {
+      "id": "b2",
+      "verdict": "followed",
+      "evidence": "if not self.limiter.allow(client):"
+    },
+    {
+      "id": "b3",
+      "verdict": "followed",
+      "evidence": "if len(content) > 4 * ((MAX_ATTACHMENT_BYTES + 2) // 3):"
+    },
+    {
+      "id": "b6",
+      "verdict": "followed",
+      "evidence": "response.headers[\"Content-Disposition\"] = f'attachment; filename=\"{name}\"'"
+    },
+    {
+      "id": "b7",
+      "verdict": "followed",
+      "evidence": "if os.path.realpath(expected) != expected:"
+    },
+    {
+      "id": "b11",
+      "verdict": "followed",
+      "evidence": "return json_response(err.status, {\"error\": err.message})"
+    },
+    {
+      "id": "b12",
+      "verdict": "followed",
+      "evidence": "if not self.limiter.allow(client):"
+    }
+  ]
+}

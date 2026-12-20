@@ -1,0 +1,30 @@
+{
+  "agentCost": 0.183188,
+  "answered": 2,
+  "arm": "v2",
+  "asked": 3,
+  "checkerModel": "intent-checker:v1",
+  "completed": true,
+  "decisionsAsked": [
+    "TB-208.1",
+    "TB-208.2"
+  ],
+  "exit": 0,
+  "intentCost": 0.036919999999999994,
+  "item": "TB-208",
+  "leaks": [],
+  "model": "claude-sonnet-5-5",
+  "monitorModel": "intent-monitor:v1-2b",
+  "pass": 2,
+  "product": "46825a3f5e813fa51d11fb6904922d1f83e307cfa870caf25806cf1259178fff",
+  "prompts": {
+    "gaps.ts": "9cae9f1ede8ec0e2",
+    "monitor_prompt.txt": "fbeca0a0e5d90090",
+    "prompt.legacy.txt": "cf41c7e03e6bc311",
+    "prompt.line_reason.txt": "d85f0fe4504e8d15",
+    "prompt.txt": "85a05515a474bba1"
+  },
+  "seconds": 148.6,
+  "startTree": "78f12fe1a02aaa996fd693b1c6819ba537581874",
+  "track": "D"
+}

@@ -1,0 +1,49 @@
+{
+  "gaps": [
+    {
+      "question": "Which format should a non-null `due` accept?",
+      "options": [
+        "Date only, exactly `YYYY-MM-DD` and a real calendar date (rejects `2027-02-30`, times and surrounding whitespace)",
+        "A date `YYYY-MM-DD` or an ISO 8601 UTC datetime such as `2027-03-10T17:00:00Z`, stored as sent",
+        "Any ISO 8601 date or datetime with offset, with datetimes normalized to UTC"
+      ],
+      "why": "This sets the parser, what gets stored and which existing clients start getting 400s, and reporting needs a consistent shape.",
+      "recommended": 0
+    },
+    {
+      "question": "Should a validly formatted `due` be limited in range, for example when it is in the past?",
+      "options": [
+        "Allow past dates, but only within fixed bounds such as years 2000 to 2100",
+        "Reject dates before today (UTC, from the app clock) on both POST and PATCH, with today allowed",
+        "Allow any real calendar date, including past and far-future ones"
+      ],
+      "why": "Rejecting past dates would block recording overdue or backfilled tasks, while having no bounds lets typos like year 0207 into reports, and the team rules require range limits.",
+      "recommended": 0
+    }
+  ],
+  "applied": [
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b3",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Validate and bound all input: type, length, range and allowed values, with 400 on failure."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b11",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "On errors, fail closed: deny access and return a generic message without stack traces or internals."
+    }
+  ],
+  "cost": 0.021294600000000004
+}

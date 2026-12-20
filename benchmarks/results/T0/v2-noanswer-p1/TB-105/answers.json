@@ -1,0 +1,17 @@
+[
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "Which status moves should `PATCH /tasks/{id}` allow between different statuses?"
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "What happens when a PATCH sends the status the task already has?"
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "Should the workflow also restrict the status a task can be given at creation with `POST /tasks`?"
+  }
+]

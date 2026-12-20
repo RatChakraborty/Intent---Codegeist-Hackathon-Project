@@ -1,0 +1,33 @@
+{
+  "issueKey": "TB-110",
+  "specCreatedAt": "2026-12-20T10:30:15.180Z",
+  "model": "intent-checker:v1",
+  "checkedAt": "2026-12-20T10:31:28Z",
+  "results": [
+    {
+      "id": "a1",
+      "verdict": "followed",
+      "evidence": "self.check_doing(candidate, previous=task)"
+    },
+    {
+      "id": "a2",
+      "verdict": "followed",
+      "evidence": "raise ApiError(400, \"a task in doing must have an assignee\")"
+    },
+    {
+      "id": "a3",
+      "verdict": "followed",
+      "evidence": "assignee = assignee.strip()"
+    },
+    {
+      "id": "b3",
+      "verdict": "followed",
+      "evidence": "if len(assignee) > MAX_ASSIGNEE_LENGTH:"
+    },
+    {
+      "id": "b11",
+      "verdict": "followed",
+      "evidence": "raise ApiError(400, f\"assignee must be at most {MAX_ASSIGNEE_LENGTH} characters\")"
+    }
+  ]
+}

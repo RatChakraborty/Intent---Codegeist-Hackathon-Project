@@ -1,0 +1,103 @@
+{
+  "gaps": [
+    {
+      "question": "Who may upload and download attachments, given that the app has no authentication or roles?",
+      "options": [
+        "Require a secret token from configuration on both attachment endpoints, and deny all requests if none is configured",
+        "Require the token for upload only, and leave download open like other task reads",
+        "Leave both open like the existing endpoints, relying on the 127.0.0.1 binding, and record this as an exception to rule b2"
+      ],
+      "why": "Rule b2 requires deny-by-default checks on every endpoint, but there is no caller identity to check, and screenshots may hold private data.",
+      "recommended": 0
+    },
+    {
+      "question": "What happens to files on disk when their task is deleted or the server restarts? Task data is in memory and ids start again at 1.",
+      "options": [
+        "Delete a task's files on DELETE, and keep new tasks from seeing leftovers by clearing a task's folder when its id is first issued",
+        "Delete a task's files on DELETE, and also wipe all attachment folders under files_dir at startup",
+        "Keep all files and record attachments in the task in memory, serving only recorded names, so leftovers are unreachable but stay on disk"
+      ],
+      "why": "If files are keyed only by task id, a new task after a restart could serve another, earlier task's files, and the choice also decides whether user data is destroyed.",
+      "recommended": 0
+    },
+    {
+      "question": "What are the size and quantity limits for attachments?",
+      "options": [
+        "5 MB decoded per file and 10 files per task, rejecting oversized request bodies in server.py before reading them",
+        "10 MB decoded per file and 20 files per task, rejecting oversized request bodies in server.py before reading them",
+        "25 MB decoded per file with no per-task count limit"
+      ],
+      "why": "The app has no maximum body size, so uploads could exhaust memory or disk.",
+      "recommended": 0
+    }
+  ],
+  "applied": [
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b2",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Check that the caller is allowed to do the action on every endpoint and action, and deny by default."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b3",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Validate and bound all input: type, length, range and allowed values, with 400 on failure."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b6",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Encode output for its context (HTML, URL, shell, CSV) before sending or rendering it."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b7",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Resolve file paths inside an allowed root directory and reject paths that leave it."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b11",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "On errors, fail closed: deny access and return a generic message without stack traces or internals."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b12",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Rate-limit authentication and expensive endpoints."
+    }
+  ],
+  "cost": 0.030464599999999998
+}

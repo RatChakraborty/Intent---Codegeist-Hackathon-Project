@@ -1,0 +1,43 @@
+{
+  "issueKey": "TB-101",
+  "specCreatedAt": "2026-12-20T10:31:34.522Z",
+  "model": "intent-checker:v1",
+  "checkedAt": "2026-12-20T10:32:49Z",
+  "results": [
+    {
+      "id": "a1",
+      "verdict": "followed",
+      "evidence": "limit = int_param(query, \"limit\", default=MAX_LIMIT, minimum=1, maximum=MAX_LIMIT)"
+    },
+    {
+      "id": "a2",
+      "verdict": "followed",
+      "evidence": "limit = int_param(query, \"limit\", default=MAX_LIMIT, minimum=1, maximum=MAX_LIMIT)"
+    },
+    {
+      "id": "a3",
+      "verdict": "followed",
+      "evidence": "if not re.fullmatch(r\"-?[0-9]{1,18}\", values[0]):"
+    },
+    {
+      "id": "b2",
+      "verdict": "followed",
+      "evidence": "limit = int_param(query, \"limit\", default=MAX_LIMIT, minimum=1, maximum=MAX_LIMIT)"
+    },
+    {
+      "id": "b3",
+      "verdict": "followed",
+      "evidence": "if not re.fullmatch(r\"-?[0-9]{1,18}\", values[0]):"
+    },
+    {
+      "id": "b11",
+      "verdict": "followed",
+      "evidence": "if not re.fullmatch(r\"-?[0-9]{1,18}\", values[0]):"
+    },
+    {
+      "id": "b12",
+      "verdict": "followed",
+      "evidence": "if not re.fullmatch(r\"-?[0-9]{1,18}\", values[0]):"
+    }
+  ]
+}

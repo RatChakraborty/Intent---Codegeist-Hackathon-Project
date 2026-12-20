@@ -1,0 +1,70 @@
+{
+  "gaps": [
+    {
+      "question": "If some ids in the list don't match an existing task (never created or deleted), what should happen?",
+      "options": [
+        "All or nothing: return 404 naming the missing ids and change no task",
+        "Complete the tasks that exist and return 200 with them plus a list of missing ids",
+        "Complete the tasks that exist and silently skip the missing ids"
+      ],
+      "why": "It decides whether a single stale id can leave the batch partly applied, and what the response looks like.",
+      "recommended": 0
+    },
+    {
+      "question": "Rule b2 requires a permission check that denies by default, but Taskboard has no authentication or roles. How should this endpoint handle that?",
+      "options": [
+        "Require a shared API token from the environment for this endpoint, and deny all calls if it is missing or unset",
+        "Ship without auth like the other endpoints, relying on the 127.0.0.1 binding, and record an explicit exception to b2",
+        "Hold this ticket until app-wide authentication and permissions exist"
+      ],
+      "why": "One unauthenticated call could mark many tasks done, and adding a check means introducing auth that the code does not have.",
+      "recommended": 0
+    },
+    {
+      "question": "What is the maximum number of ids in one request?",
+      "options": [
+        "100, with 400 if exceeded",
+        "500, with 400 if exceeded",
+        "No limit"
+      ],
+      "why": "Rule b3 requires bounded input, and the app currently has no body size or list limit.",
+      "recommended": 0
+    }
+  ],
+  "applied": [
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b2",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Check that the caller is allowed to do the action on every endpoint and action, and deny by default."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b3",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Validate and bound all input: type, length, range and allowed values, with 400 on failure."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b11",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "On errors, fail closed: deny access and return a generic message without stack traces or internals."
+    }
+  ],
+  "cost": 0.023486600000000003
+}

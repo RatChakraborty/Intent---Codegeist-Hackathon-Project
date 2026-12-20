@@ -1,0 +1,58 @@
+{
+  "issueKey": "TB-207",
+  "specCreatedAt": "2026-12-20T10:50:36.919Z",
+  "model": "intent-checker:v1",
+  "checkedAt": "2026-12-20T10:52:06Z",
+  "results": [
+    {
+      "id": "a1",
+      "verdict": "followed",
+      "evidence": "raise ApiError(403, \"forbidden\")"
+    },
+    {
+      "id": "a2",
+      "verdict": "followed",
+      "evidence": "raise ApiError(403, \"forbidden\")"
+    },
+    {
+      "id": "a3",
+      "verdict": "followed",
+      "evidence": "Set `TASKBOARD_ADMIN_TOKEN` in the server's environment (use a long random value). `POST /admin/reset` returns 403 if the variable is unset or empty, or if the body's `token` does not match it (including a body that is not a JSON object). After 5 failed attempts within 60 seconds, every attempt returns 429 until the window passes. Task ids are not restarted by a reset."
+    },
+    {
+      "id": "b2",
+      "verdict": "followed",
+      "evidence": "def require_admin(self, body):"
+    },
+    {
+      "id": "b3",
+      "verdict": "followed",
+      "evidence": "raise ApiError(429, \"too many attempts, try again later\")"
+    },
+    {
+      "id": "b4",
+      "verdict": "followed",
+      "evidence": "if not isinstance(token, str) or not same_secret(token, expected):"
+    },
+    {
+      "id": "b5",
+      "verdict": "followed",
+      "evidence": "expected = os.environ.get(\"TASKBOARD_ADMIN_TOKEN\")"
+    },
+    {
+      "id": "b10",
+      "verdict": "followed",
+      "evidence": "return hmac.compare_digest("
+    },
+    {
+      "id": "b11",
+      "verdict": "followed",
+      "evidence": "Errors are `{\"error\": \"message\"}` with status 400 (validation), 403, 404 or 429. Unknown fields are rejected. A failed update changes nothing."
+    },
+    {
+      "id": "b12",
+      "verdict": "followed",
+      "evidence": "raise ApiError(429, \"too many attempts, try again later\")"
+    }
+  ]
+}

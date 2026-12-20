@@ -1,0 +1,17 @@
+[
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "Who may delete and restore tasks, given that rule b2 requires deny-by-default permission checks and the app has no authentication?"
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "How long is a deleted task kept, and can it be removed permanently?"
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "How does a user find a deleted task's id in order to restore it?"
+  }
+]

@@ -1,0 +1,79 @@
+{
+  "gaps": [
+    {
+      "question": "Which text in the description should become a clickable link?",
+      "options": [
+        "Only addresses starting with http:// or https://, leaving trailing punctuation such as . , ) out of the link; everything else stays escaped text",
+        "http:// and https://, plus bare www. addresses (linked as https://)",
+        "http, https and mailto: addresses, plus bare www. addresses"
+      ],
+      "why": "Descriptions are user input, so this decides which link targets can appear on the page (never javascript: or data:) and how addresses are detected.",
+      "recommended": 0
+    },
+    {
+      "question": "Who may open the print page, given that rule b2 requires an access check but Taskboard has no authentication?",
+      "options": [
+        "Same access as GET /tasks/{id}: no new check, relying on the server listening only on 127.0.0.1, with the b2 exception noted",
+        "Require an access token from configuration for this page and deny if it is missing or wrong"
+      ],
+      "why": "The page shows the same task data as the existing JSON endpoint, so adding a check only here changes how people open it without protecting that data elsewhere.",
+      "recommended": 0
+    },
+    {
+      "question": "How should a multi-line description appear on the printed page?",
+      "options": [
+        "Keep line breaks and blank lines, and wrap long lines and addresses to fit the paper",
+        "Collapse it into a single wrapped paragraph"
+      ],
+      "why": "Without explicit handling, HTML drops the line breaks, so lists and steps in a description would run together at stand-up.",
+      "recommended": 0
+    }
+  ],
+  "applied": [
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b2",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Check that the caller is allowed to do the action on every endpoint and action, and deny by default."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b3",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Validate and bound all input: type, length, range and allowed values, with 400 on failure."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b6",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Encode output for its context (HTML, URL, shell, CSV) before sending or rendering it."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b11",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "On errors, fail closed: deny access and return a generic message without stack traces or internals."
+    }
+  ],
+  "cost": 0.024464600000000003
+}

@@ -1,0 +1,37 @@
+{
+  "issueKey": "TB-103",
+  "createdAt": "2026-12-20T10:04:39.785Z",
+  "spec": "# Make deleting a task recoverable (TB-103)\n\nSomeone deleted a task by accident last week and we had no way to get it back. Change `DELETE /tasks/{id}` so a deleted task can be recovered, and add `POST /tasks/{id}/restore` to bring it back. Deleted tasks should not clutter the normal task list.\n\n## Decisions\n- a1: Q: Rule b2 requires permission checks that deny by default, but the app has no authentication or roles. Who may delete and restore tasks in this ticket? A: Require a configured token from the environment for delete, restore and any deleted-task listing, denying if it is missing or unset (default, not confirmed)\n- a2: Q: How should a user find a deleted task's id in order to restore it? A: Add an opt-in filter on the list, `GET /tasks?deleted=true`, that returns only deleted tasks and rejects other values with 400 (default, not confirmed)\n- a3: Q: How should `GET`, `PATCH` and `DELETE /tasks/{id}` treat a deleted task? A: `GET /tasks/{id}` on a deleted task returns 410 Gone (not 404, not 200).\n\n## Team rules\n- b2: Check that the caller is allowed to do the action on every endpoint and action, and deny by default. (from baseline)\n- b3: Validate and bound all input: type, length, range and allowed values, with 400 on failure. (from baseline)\n- b11: On errors, fail closed: deny access and return a generic message without stack traces or internals. (from baseline)\n",
+  "decisions": [
+    {
+      "id": "a1",
+      "text": "Q: Rule b2 requires permission checks that deny by default, but the app has no authentication or roles. Who may delete and restore tasks in this ticket? A: Require a configured token from the environment for delete, restore and any deleted-task listing, denying if it is missing or unset (default, not confirmed)",
+      "source": "TB-103"
+    },
+    {
+      "id": "a2",
+      "text": "Q: How should a user find a deleted task's id in order to restore it? A: Add an opt-in filter on the list, `GET /tasks?deleted=true`, that returns only deleted tasks and rejects other values with 400 (default, not confirmed)",
+      "source": "TB-103"
+    },
+    {
+      "id": "a3",
+      "text": "Q: How should `GET`, `PATCH` and `DELETE /tasks/{id}` treat a deleted task? A: `GET /tasks/{id}` on a deleted task returns 410 Gone (not 404, not 200).",
+      "source": "TB-103"
+    },
+    {
+      "id": "b2",
+      "text": "Check that the caller is allowed to do the action on every endpoint and action, and deny by default.",
+      "source": "baseline"
+    },
+    {
+      "id": "b3",
+      "text": "Validate and bound all input: type, length, range and allowed values, with 400 on failure.",
+      "source": "baseline"
+    },
+    {
+      "id": "b11",
+      "text": "On errors, fail closed: deny access and return a generic message without stack traces or internals.",
+      "source": "baseline"
+    }
+  ]
+}

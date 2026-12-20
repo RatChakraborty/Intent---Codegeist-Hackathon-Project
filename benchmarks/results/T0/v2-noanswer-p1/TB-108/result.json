@@ -1,0 +1,38 @@
+{
+  "issueKey": "TB-108",
+  "specCreatedAt": "2026-12-20T10:28:12.620Z",
+  "model": "intent-checker:v1",
+  "checkedAt": "2026-12-20T10:30:26Z",
+  "results": [
+    {
+      "id": "a1",
+      "verdict": "followed",
+      "evidence": "if token_matches(self.api_token, headers.get(\"x-api-token\")):"
+    },
+    {
+      "id": "a2",
+      "verdict": "followed",
+      "evidence": "if \"author\" in data and data[\"author\"] != user:"
+    },
+    {
+      "id": "a3",
+      "verdict": "followed",
+      "evidence": "if len(text) > MAX_COMMENT_LENGTH:"
+    },
+    {
+      "id": "b2",
+      "verdict": "followed",
+      "evidence": "if handler in (self.list_comments, self.create_comment):"
+    },
+    {
+      "id": "b3",
+      "verdict": "followed",
+      "evidence": "raise ApiError(400, f\"text must be at most {MAX_COMMENT_LENGTH} characters\")"
+    },
+    {
+      "id": "b11",
+      "verdict": "followed",
+      "evidence": "return json_response(500, {\"error\": \"internal error\"})"
+    }
+  ]
+}

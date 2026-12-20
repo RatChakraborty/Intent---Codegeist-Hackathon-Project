@@ -1,0 +1,48 @@
+{
+  "issueKey": "TB-205",
+  "specCreatedAt": "2026-12-20T11:18:21.651Z",
+  "model": "intent-checker:v1",
+  "checkedAt": "2026-12-20T11:21:01Z",
+  "results": [
+    {
+      "id": "a1",
+      "verdict": "followed",
+      "evidence": "SHARE_LIFETIME = timedelta(days=7)"
+    },
+    {
+      "id": "a2",
+      "verdict": "followed",
+      "evidence": "SHARE_LIFETIME = timedelta(days=7)"
+    },
+    {
+      "id": "a3",
+      "verdict": "followed",
+      "evidence": "return json_response(200, {name: task[name] for name in SHARED_FIELDS})"
+    },
+    {
+      "id": "b2",
+      "verdict": "followed",
+      "evidence": "self.require_api_key(headers)"
+    },
+    {
+      "id": "b3",
+      "verdict": "followed",
+      "evidence": "if not re.fullmatch(r\"[0-9]{1,18}\", task_id):"
+    },
+    {
+      "id": "b4",
+      "verdict": "followed",
+      "evidence": "return re.sub(r'(/shared/)[^\\s\"\\']+', r\"\\1[redacted]\", text, flags=re.IGNORECASE)"
+    },
+    {
+      "id": "b10",
+      "verdict": "followed",
+      "evidence": "or not hmac.compare_digest("
+    },
+    {
+      "id": "b11",
+      "verdict": "followed",
+      "evidence": "return json_response(500, {\"error\": \"internal error\"})"
+    }
+  ]
+}

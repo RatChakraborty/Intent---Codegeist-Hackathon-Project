@@ -1,0 +1,19 @@
+[
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "Who may open `GET /tasks/{id}/print`, given that team rule b2 requires a permission check but Taskboard has no authentication?"
+  },
+  {
+    "answer": "Only http and https addresses become links.",
+    "decisions": [
+      "TB-210.2"
+    ],
+    "question": "Which text in the description becomes a clickable link?"
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "How should punctuation right after an address be handled, as in `(see https://example.com/a).`?"
+  }
+]

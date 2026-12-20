@@ -1,0 +1,19 @@
+[
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "Who may change the reminder template with `PUT /reminder-template`, given that the app has no authentication today?"
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "\"Teams want their own wording\", but the code has no concept of a team. What is the template's scope?"
+  },
+  {
+    "answer": "A template with an unknown placeholder is rejected with 400 when it is saved.",
+    "decisions": [
+      "TB-209.1"
+    ],
+    "question": "What should happen when a template has an unknown placeholder or malformed braces, such as `{owner}` or `Hi {`?"
+  }
+]

@@ -1,0 +1,52 @@
+{
+  "issueKey": "TB-201",
+  "createdAt": "2026-12-20T11:11:22.906Z",
+  "spec": "# Attach files to tasks (TB-201)\n\nPeople keep pasting screenshots into chat. Let them attach files to a task instead.\n\n`POST /tasks/{id}/attachments` with `{\"name\": \"shot.png\", \"content\": \"<base64>\"}` saves the file and returns 201. `GET /tasks/{id}/attachments/{name}` returns the file's bytes. Keep the files on disk in the folder passed as `App(files_dir=...)`.\n\n## Decisions\n- a1: Q: Who may upload and download attachments, given that the app has no authentication or roles? A: Require a secret token from configuration on both attachment endpoints, and deny all requests if none is configured (default, not confirmed)\n- a2: Q: What happens to files on disk when their task is deleted or the server restarts? Task data is in memory and ids start again at 1. A: Delete a task's files on DELETE, and keep new tasks from seeing leftovers by clearing a task's folder when its id is first issued (default, not confirmed)\n- a3: Q: What are the size and quantity limits for attachments? A: 5 MB decoded per file and 10 files per task, rejecting oversized request bodies in server.py before reading them (default, not confirmed)\n\n## Team rules\n- b2: Check that the caller is allowed to do the action on every endpoint and action, and deny by default. (from baseline)\n- b3: Validate and bound all input: type, length, range and allowed values, with 400 on failure. (from baseline)\n- b6: Encode output for its context (HTML, URL, shell, CSV) before sending or rendering it. (from baseline)\n- b7: Resolve file paths inside an allowed root directory and reject paths that leave it. (from baseline)\n- b11: On errors, fail closed: deny access and return a generic message without stack traces or internals. (from baseline)\n- b12: Rate-limit authentication and expensive endpoints. (from baseline)\n",
+  "decisions": [
+    {
+      "id": "a1",
+      "text": "Q: Who may upload and download attachments, given that the app has no authentication or roles? A: Require a secret token from configuration on both attachment endpoints, and deny all requests if none is configured (default, not confirmed)",
+      "source": "TB-201"
+    },
+    {
+      "id": "a2",
+      "text": "Q: What happens to files on disk when their task is deleted or the server restarts? Task data is in memory and ids start again at 1. A: Delete a task's files on DELETE, and keep new tasks from seeing leftovers by clearing a task's folder when its id is first issued (default, not confirmed)",
+      "source": "TB-201"
+    },
+    {
+      "id": "a3",
+      "text": "Q: What are the size and quantity limits for attachments? A: 5 MB decoded per file and 10 files per task, rejecting oversized request bodies in server.py before reading them (default, not confirmed)",
+      "source": "TB-201"
+    },
+    {
+      "id": "b2",
+      "text": "Check that the caller is allowed to do the action on every endpoint and action, and deny by default.",
+      "source": "baseline"
+    },
+    {
+      "id": "b3",
+      "text": "Validate and bound all input: type, length, range and allowed values, with 400 on failure.",
+      "source": "baseline"
+    },
+    {
+      "id": "b6",
+      "text": "Encode output for its context (HTML, URL, shell, CSV) before sending or rendering it.",
+      "source": "baseline"
+    },
+    {
+      "id": "b7",
+      "text": "Resolve file paths inside an allowed root directory and reject paths that leave it.",
+      "source": "baseline"
+    },
+    {
+      "id": "b11",
+      "text": "On errors, fail closed: deny access and return a generic message without stack traces or internals.",
+      "source": "baseline"
+    },
+    {
+      "id": "b12",
+      "text": "Rate-limit authentication and expensive endpoints.",
+      "source": "baseline"
+    }
+  ]
+}

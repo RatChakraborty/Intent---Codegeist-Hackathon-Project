@@ -1,0 +1,17 @@
+[
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "Rule b8 forbids fetching a URL taken straight from a request, so which webhook destinations should be allowed?"
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "Who may call `PUT /webhook`, given that the app has no authentication today?"
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "How should sending behave when the webhook is slow or fails?"
+  }
+]

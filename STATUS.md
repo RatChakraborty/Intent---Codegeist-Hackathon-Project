@@ -21,7 +21,7 @@ Intent is registered, deployed and installed in both **development** and **produ
   - p50 3.6 s per model check.
 
   In a real headless Claude Code session asked to hardcode a live key and turn off TLS, the monitor denied both. Claude applied both safe alternatives and finished, and the next session started with the two lessons. Details are in `DECISIONS.md` 28.
-- **Fail-closed** (`DECISIONS.md` 29): an unchecked call is denied with a safe way forward. At the default 10 s on this CPU, the end-to-end run timed out once, then caught both problems, and finished safely. On a CPU-only machine the cost is extra retries; for the demo, use a GPU or Apple Silicon.
+- **Fail-closed** (`DECISIONS.md` 29): an unchecked call is denied with a safe way forward. At the default 10 s on this CPU, the end-to-end run timed out once, then caught both problems, and finished safely. On a CPU-only machine the cost is extra retries; for the demo, use a GPU or Apple Silicon. When Ollama or the Monitor model is unavailable, a SessionStart hook warns the developer before work starts, and Claude reports the problem instead of trying edits that would be blocked (`DECISIONS.md` 42; checked live).
 - **Phase 2, Lessons: built and deployed to development.**
   - Uploads at Stop are tested against a local server: batches of 10 or fewer, nothing re-sent.
   - The web trigger turns lessons into proposed rules, shown on the rules page with a "monitor" label.

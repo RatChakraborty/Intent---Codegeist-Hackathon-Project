@@ -29,7 +29,11 @@ State only what you saw in the code. Never include secrets, personal data or cop
 HOOKS = {
     "SessionStart": [{"matcher": "startup", "hooks": [{
         "type": "command",
-        "command": "python3 \"$CLAUDE_PROJECT_DIR\"/.intent/checker/check.py --record-base"}]}],
+        "command": "python3 \"$CLAUDE_PROJECT_DIR\"/.intent/checker/check.py --record-base"}]},
+        # Warns before work starts when the monitor model cannot answer (fail-closed would block every change).
+        {"matcher": "startup|resume", "hooks": [{
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR\"/.intent/checker/monitor.py --session-start", "timeout": 10}]}],
     "PreToolUse": [{"matcher": "Edit|Write|MultiEdit|NotebookEdit|Bash", "hooks": [{
         "type": "command",
         "command": "python3 \"$CLAUDE_PROJECT_DIR\"/.intent/checker/monitor.py", "timeout": 20}]}],

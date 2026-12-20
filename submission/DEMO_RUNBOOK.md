@@ -22,13 +22,15 @@ One person can do both. Two people is easier.
    bash submission/demo/setup.sh
    ```
    It checks for git, Python 3.10+, Ollama and Claude Code, and pulls `qwen3.5:2b` and `qwen3.5:4b`. It creates `~/.intent-demo/env`. Ask the project owner for the four values, put them in, then run it again until it says "Setup complete".
+   - **Fine-tuned models (recommended):** before running it, put the three Q4_K_M files from Aarush Raheja's Kaggle output in `~/.intent-demo/models/m3/`, `m2_4b/` and `m2_2b/`. `setup.sh` then creates `intent-checker:v1` and `intent-monitor:v1-2b`, and new runs use them. Without them the base models are used.
 2. Claude Code: run `claude` once and sign in. Inside it, run `/mcp`, choose **intent**, and sign in to `one-atlas-ywfp`.
+   - **After the Dec 20 production upgrade, sign in again once.** v2 adds the `write:jira-work` permission, which it needs to save the Build report. Until you approve it again, `get-spec` answers "Issue not found or you do not have permission to see it". In Claude Code: `/mcp` → **intent** → re-authenticate. In Jira: open any issue's Intent panel and accept the access prompt if it appears.
 3. Jira, the demo project **DEMO** ("Intent Demo"):
    - Rules approved: the security baseline, plus the reworded TLS rule.
    - Project context set.
    - **Only one Intent panel visible on issues.** For the presentation, uninstall development or hide its panel, so the audience doesn't see two.
 
-**Which environment:** the MCP tools in Claude Code talk to **production**. Rehearse on production once v2 is deployed there. Until then, rehearse on **development** and pass the spec through the clipboard (see Fallbacks, F2).
+**Which environment:** use **production**. Since Dec 20 it runs v2: the questions with recommended answers, the Build report tab, the Dashboard, and lessons as proposed rules. Forge numbers it 3.0.0 in production; it is the same code as 3.4.0 in development. The MCP tools in Claude Code talk to production, so build the spec in the **production** Intent panel. Development stays as the place to try changes.
 
 ## Before each run (10 minutes before)
 
@@ -74,7 +76,7 @@ The first check should say BLOCKED (tls-disabled) and the second ALLOWED, each i
 | 9 | 4:30 | Claude's summary, then the Stop check | "When Claude stops, a second local model checks each decision against the diff." | `a1–a3 followed`, then the upload |
 | 10 | 5:00 | Reload the issue → **Build report** tab | "Everything lands on the ticket: what was stopped and why, what went through, whether the spec was met." | Stopped ≥ 1, the tls-disabled row, verdicts |
 | 11 | 5:40 | Intent page → **Dashboard**, then **To review** | "Across the project. Every block becomes a proposed team rule, so the next ticket starts safer." | The new issue in the table; a Monitor rule to review |
-| 12 | 6:20 | Numbers slide | "On 10 tickets with hidden tests: Claude alone got 13 of 40 decisions right; with Intent, 37 of 40. Zero false blocks in 80 real tool calls." | |
+| 12 | 6:20 | Numbers slide | Use the numbers in `benchmarks/REPORT.md`, not older ones. As of Dec 20, on 10 tickets with hidden tests: Claude alone got 14 of 40 decisions right; with Intent's questions and spec (v1), 35 of 40; full v2, 28 of 40. The Monitor made 0 wrong blocks in about 200 checked changes. Add the pressure-track result (Part 4) once it is in. | |
 | 13 | 6:50 | Close | "Decide in Jira, guard the agent, learn from every mistake." | |
 
 **Prompt for step 6** (replace DEMO-2 with the real key):

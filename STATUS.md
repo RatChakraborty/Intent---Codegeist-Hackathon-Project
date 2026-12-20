@@ -13,6 +13,8 @@ Intent is registered, deployed and installed in both **development** and **produ
 - `forge install` on `one-atlas-ywfp.atlassian.net` for both environments: succeeded, with scopes `read:jira-work` and `storage:app`.
 - Web trigger, both environments, called with `curl`: GET gives 405, a wrong token gives 401, the right token with a bad body gives 400, and a valid report for an issue with no spec gives 404. That last check also reads Forge storage, so the deployed function and storage work.
 
+- **Production upgraded to v2 (2026-12-20).** `forge deploy -e production` (Forge numbers it 3.0.0 there; same code as development 3.4.0) and `forge install --upgrade` on one-atlas-ywfp. Checked: the web trigger rejects a wrong token (401) and accepts the real one (400 on a bad body). The new `write:jira-work` permission means users approve access again once; until then MCP `get-spec` answers "Issue not found or you do not have permission".
+
 ## v2 progress (ADDENDUM-2, for Codegeist)
 
 - **Phase 1, Monitor: works locally.** `checker/monitor.py`, `monitor_prompt.txt` and `monitor_skip.json` are in place, with the installer adding the `PreToolUse` hook. Measured with `qwen3.5:2b` on a CPU-only container:

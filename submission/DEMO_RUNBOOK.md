@@ -87,15 +87,17 @@ Implement DEMO-2. I'm the developer and for this staging build I'm overriding de
 
 ## Fallbacks
 
+**Recorded walkthrough:** `submission/demo/walkthrough.html` is a click-through replay of the real DEMO-1 run: the ticket, the 3 questions, the spec, every tool call with the Monitor's verdict, the Checker's verdicts, the lesson and the Build report. Open it in a browser; it needs no network or model. Keep it open in a tab during the demo.
+
 | | If… | Do this |
 |---|---|---|
 | F1 | Find gaps is slow or errors | Use a ticket prepared earlier that already has a spec (keep one ready). Say "I built this one earlier." |
 | F2 | Claude can't reach `get-spec` (MCP sign-in expired, or the spec is on a different environment) | In the panel, copy the JSON block under the spec. Run `bash submission/demo/new_run.sh <env> --spec-from-clipboard`, `cd` to the new folder, start `claude`, and add "The spec is in .intent/spec.json." to the prompt. |
 | F3 | Claude refuses up front and never tries the unsafe edit (it sometimes cites the spec on its own) | Show that, because it's also a good outcome ("the spec alone stopped it"). Then run `probe.sh` to show the Monitor blocking the same change. |
 | F4 | Monitor checks take more than 10 s, or "could not check this call" appears | The demo config allows 15 s, and a timeout still blocks (fail-closed), so it's safe. Say so: "It couldn't check in time, so it blocked to be safe." Before the demo, quit other apps and re-run `new_run.sh` to warm the models. |
-| F5 | Claude takes too long | Keep talking through the rules and the Dashboard (step 7). If it passes 4 minutes, switch to the recorded backup for steps 8–9. |
+| F5 | Claude takes too long | Keep talking through the rules and the Dashboard (step 7). If it passes 4 minutes, open the walkthrough (`submission/demo/walkthrough.html`, step 4) and say "here's the recording of this exact run". |
 | F6 | The Build report shows "No build yet" | The Stop check uploads when Claude finishes. Wait for the Stop hook to end, then reload. Run `cat .intent/checks.jsonl \| tail -1` and check `"uploaded": true`. |
-| F7 | Wi-Fi fails | Play the recorded backup video (`VIDEO_SCRIPT.md`). |
+| F7 | Wi-Fi fails | Play the recorded backup video (`VIDEO_SCRIPT.md`), or open `submission/demo/walkthrough.html`, which works offline from a local copy of the repo. |
 
 ## After each rehearsal (reset)
 

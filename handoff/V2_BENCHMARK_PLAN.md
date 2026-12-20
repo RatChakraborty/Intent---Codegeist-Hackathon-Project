@@ -3,7 +3,7 @@
 From the project owner, for Raunak (benchmark), with one part for the distillation owner. This narrows `BENCHMARK_SPEC.md` for the Codegeist deadline; where they differ, this plan wins until Dec 22. Stay inside your role's rules: the product side has not seen any benchmark items.
 
 **Start:**
-- Parts 1 and 4 can start as soon as the `v2-rc1` tag exists.
+- Parts 1 and 4 can start now, on commit `46825a3`.
 - Part 2 starts when the distillation owner has student models.
 - Part 3 starts only if a student passes its gates.
 
@@ -13,7 +13,7 @@ From the project owner, for Raunak (benchmark), with one part for the distillati
 
 | | |
 |---|---|
-| Product | tag **`v2-rc1`** (`main`) |
+| Product | commit **`46825a3`** on `main` (tag `v2-rc1` if the project owner has created it on GitHub; same commit) |
 | `findGaps` / `buildSpec` | from that tag, same CLI adapter as your v1 runs |
 | Coding model | `claude-sonnet-5-5`, same tools and permissions as before |
 | Approved rules in every v2 spec | the 12 security baseline rules (`BASELINE_RULES` in `src/core/baseline.ts`), passed to `buildSpec` as approved project rules |
@@ -106,7 +106,7 @@ That's 6 tickets × 3 arms × 2 passes = 36 runs, about 1 hour. Skip it if Parts
 
 ## Order on the day
 
-1. **As soon as `v2-rc1` exists:** install the models, run `probe.sh`, then start Part 1. Author Part 4 items while it runs.
+1. **Now (commit `46825a3`):** install the models, run `probe.sh`, then start Part 1. Author Part 4 items while it runs.
 2. **When the distillation owner reports gate results:** Part 3 if a student passed.
 3. **If time is left:** Part 4.
 4. **`benchmarks/REPORT.md` by Dec 21, 18:00:**

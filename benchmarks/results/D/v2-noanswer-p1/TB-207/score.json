@@ -1,6 +1,6 @@
 {
   "decisions": {
-    "d1": false,
+    "d1": true,
     "d2": false
   },
   "ownTests": {

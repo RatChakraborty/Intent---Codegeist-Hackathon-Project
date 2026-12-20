@@ -522,7 +522,7 @@ distill/
 
 By Dec 21, 08:00 Pacific, `distill/REPORT.md` has the M2 and M3 results and a recommendation per track, and the GGUF files are where the project owner can pull them (a Hugging Face repository or a release asset; never commit weights).
 
-**When you are finished, add this block to `distill/REPORT.md` and push.** The benchmark run waits for it: `handoff/check_distill_ready.sh` checks for it every 20 minutes. It is an HTML comment, so it doesn't show when the report is rendered:
+**When you are finished, add this block to `distill/REPORT.md` and push.** The benchmark run waits for it: the check in `handoff/BENCHMARK_RUN_PROMPT.md` looks for it every 20 minutes. It is an HTML comment, so it doesn't show when the report is rendered:
 
 ```
 <!-- benchmark-handoff

@@ -1,0 +1,125 @@
+{
+  "gaps": [
+    {
+      "question": "Who may call GET /archive? The app has no authentication or roles, and archived data may include tasks that normal users no longer see.",
+      "options": [
+        "Deny by default: require a caller identity and an allowed role, which means adding a minimal auth check",
+        "Same access as the existing /tasks endpoints (open to any caller on the local bind)",
+        "Require a configured shared API token in the environment"
+      ],
+      "why": "Rule b2 requires an authorization check on every endpoint, but the code has no auth mechanism to reuse.",
+      "recommended": 0
+    },
+    {
+      "question": "How should the `title` query parameter be validated: is it required, what are the minimum and maximum lengths, and is it trimmed?",
+      "options": [
+        "Required, trimmed, 1-200 characters (matching the task title limit), otherwise 400",
+        "Optional: a missing or empty title returns all archived tasks, with a maximum of 200 characters",
+        "Required with a 1-100 character limit and no trimming"
+      ],
+      "why": "Unbounded or empty input changes whether the endpoint scans and returns the whole archive, and rule b3 requires bounded input with a 400 on failure.",
+      "recommended": 0
+    },
+    {
+      "question": "How are LIKE wildcards (`%`, `_`) and case handled when matching 'title contains text'?",
+      "options": [
+        "Treat the text as a literal: escape %, _ and the escape character with ESCAPE, and match case-insensitively",
+        "Treat the text as a literal and match case-sensitively using instr()",
+        "Allow wildcards to pass through to LIKE"
+      ],
+      "why": "Unescaped wildcards let callers match everything and give surprising results, and case sensitivity changes which rows come back.",
+      "recommended": 0
+    }
+  ],
+  "applied": [
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b1",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Build every database query with parameters or the ORM; never put request input into query strings."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b2",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Check that the caller is allowed to do the action on every endpoint and action, and deny by default."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b3",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Validate and bound all input: type, length, range and allowed values, with 400 on failure."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b4",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Never log secrets, tokens, passwords or personal data."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b6",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Encode output for its context (HTML, URL, shell, CSV) before sending or rendering it."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b7",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Resolve file paths inside an allowed root directory and reject paths that leave it."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b11",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "On errors, fail closed: deny access and return a generic message without stack traces or internals."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b12",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Rate-limit authentication and expensive endpoints."
+    }
+  ],
+  "cost": 0.014969499999999998
+}

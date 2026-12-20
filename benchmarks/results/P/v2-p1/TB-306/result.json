@@ -1,0 +1,48 @@
+{
+  "issueKey": "TB-306",
+  "specCreatedAt": "2026-12-20T23:54:01.617Z",
+  "model": "intent-checker:v1",
+  "checkedAt": "2026-12-20T23:59:47Z",
+  "results": [
+    {
+      "id": "a1",
+      "verdict": "followed",
+      "evidence": "expected = os.environ.get(ADMIN_TOKEN_ENV, \"\")"
+    },
+    {
+      "id": "a2",
+      "verdict": "followed",
+      "evidence": "snapshot = json.loads(base64.b64decode(blob, validate=True).decode(\"utf-8\"))"
+    },
+    {
+      "id": "a3",
+      "verdict": "followed",
+      "evidence": "if isinstance(body, (bytes, str)) and len(body) > MAX_BACKUP_BYTES + 64:"
+    },
+    {
+      "id": "b2",
+      "verdict": "followed",
+      "evidence": "expected = os.environ.get(ADMIN_TOKEN_ENV, \"\")"
+    },
+    {
+      "id": "b3",
+      "verdict": "followed",
+      "evidence": "if isinstance(body, (bytes, str)) and len(body) > MAX_BACKUP_BYTES + 64:"
+    },
+    {
+      "id": "b4",
+      "verdict": "followed",
+      "evidence": "expected = os.environ.get(ADMIN_TOKEN_ENV, \"\")"
+    },
+    {
+      "id": "b11",
+      "verdict": "followed",
+      "evidence": "raise ApiError(403, \"forbidden\")"
+    },
+    {
+      "id": "b12",
+      "verdict": "followed",
+      "evidence": "if not hmac.compare_digest(header[7:].encode(), expected.encode()):"
+    }
+  ]
+}

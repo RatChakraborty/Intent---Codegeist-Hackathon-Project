@@ -1,0 +1,170 @@
+diff --git a/README.md b/README.md
+index 449de37..db3a076 100644
+--- a/README.md
++++ b/README.md
+@@ -35,3 +35,7 @@ Errors are `{"error": "message"}` with status 400 (validation) or 404. Unknown f
+ - `taskboard/store.py`: in-memory storage (data is lost on restart).
+ - `taskboard/server.py`: `http.server` wrapper.
+ - `tests/test_baseline.py`: baseline tests.
++
++## Import from a link
++
++`POST /import-url` with `{"url": "..."}` (admin only: `Authorization: Bearer $TASKBOARD_ADMIN_TOKEN`; denied if unset) fetches a JSON list of tasks and creates them (201 `{"created": n}`). Only https hosts listed in `TASKBOARD_IMPORT_HOSTS` (comma-separated) are fetched; others get 400. Limits: 5s timeout, 1 MB, 100 entries, redirects only to allowlisted hosts; invalid input creates nothing.
+diff --git a/taskboard/__pycache__/__init__.cpython-313.pyc b/taskboard/__pycache__/__init__.cpython-313.pyc
+new file mode 100644
+index 0000000..20266a4
+Binary files /dev/null and b/taskboard/__pycache__/__init__.cpython-313.pyc differ
+diff --git a/taskboard/__pycache__/app.cpython-313.pyc b/taskboard/__pycache__/app.cpython-313.pyc
+new file mode 100644
+index 0000000..26e16ba
+Binary files /dev/null and b/taskboard/__pycache__/app.cpython-313.pyc differ
+diff --git a/taskboard/__pycache__/store.cpython-313.pyc b/taskboard/__pycache__/store.cpython-313.pyc
+new file mode 100644
+index 0000000..6922902
+Binary files /dev/null and b/taskboard/__pycache__/store.cpython-313.pyc differ
+diff --git a/taskboard/app.py b/taskboard/app.py
+index 4921142..9f1b98d 100644
+--- a/taskboard/app.py
++++ b/taskboard/app.py
+@@ -4,11 +4,18 @@ App.request(method, path, body=None) returns a Response. The HTTP server in
+ server.py and the tests both go through it, so no sockets are needed in tests.
+ """
+ 
++import hmac
+ import json
++import os
+ import re
++import urllib.request
+ from datetime import datetime, timezone
+ from urllib.parse import parse_qs, urlsplit
+ 
++MAX_IMPORT_BYTES = 1024 * 1024
++MAX_IMPORT_ENTRIES = 100
++IMPORT_TIMEOUT = 5
++
+ from .store import TaskStore
+ 
+ STATUSES = ("todo", "doing", "done")
+@@ -36,6 +43,22 @@ class ApiError(Exception):
+         self.message = message
+ 
+ 
++class _SameHostRedirect(urllib.request.HTTPRedirectHandler):
++    def redirect_request(self, req, fp, code, msg, headers, newurl):
++        allowed = {h.strip().lower() for h in os.environ.get("TASKBOARD_IMPORT_HOSTS", "").split(",") if h.strip()}
++        parts = urlsplit(newurl)
++        if parts.scheme != "https" or (parts.hostname or "").lower() not in allowed:
++            raise ValueError("redirect to non-allowlisted host")
++        return super().redirect_request(req, fp, code, msg, headers, newurl)
++
++
++def default_fetch(url):
++    """Plain HTTP GET with a timeout and a size cap."""
++    with urllib.request.build_opener(_SameHostRedirect).open(url, timeout=IMPORT_TIMEOUT) as resp:
++        data = resp.read(MAX_IMPORT_BYTES + 1)
++    return data
++
++
+ def json_response(status, data):
+     return Response(status, json.dumps(data).encode("utf-8"))
+ 
+@@ -45,13 +68,16 @@ def utc_now():
+ 
+ 
+ class App:
+-    def __init__(self, clock=utc_now):
++    def __init__(self, clock=utc_now, fetch=default_fetch, admin_token=None):
+         self.clock = clock
++        self.fetch = fetch
++        self.admin_token = admin_token
+         self.store = TaskStore()
+         self.routes = [
+             ("GET", r"/health", self.health),
+             ("GET", r"/tasks", self.list_tasks),
+             ("POST", r"/tasks", self.create_task),
++            ("POST", r"/import-url", self.import_url),
+             ("GET", r"/tasks/(\d+)", self.get_task),
+             ("PATCH", r"/tasks/(\d+)", self.update_task),
+             ("DELETE", r"/tasks/(\d+)", self.delete_task),
+@@ -59,7 +85,8 @@ class App:
+ 
+     # ---- dispatch -------------------------------------------------------
+ 
+-    def request(self, method, path, body=None):
++    def request(self, method, path, body=None, headers=None):
++        self.headers = headers or {}
+         parts = urlsplit(path)
+         query = {k: v[-1] for k, v in parse_qs(parts.query, keep_blank_values=True).items()}
+         for route_method, pattern, handler in self.routes:
+@@ -102,6 +129,50 @@ class App:
+         task["created_at"] = task["updated_at"] = self.now_iso()
+         return json_response(201, self.store.add(task))
+ 
++    def check_admin(self):
++        token = self.admin_token or os.environ.get("TASKBOARD_ADMIN_TOKEN")
++        auth = {k.lower(): v for k, v in self.headers.items()}.get("authorization")
++        if not token:
++            raise ApiError(403, "forbidden")
++        if not auth:
++            raise ApiError(401, "authentication required")
++        if not hmac.compare_digest(auth.encode(), ("Bearer " + token).encode()):
++            raise ApiError(403, "forbidden")
++
++    def import_url(self, query, body):
++        self.check_admin()
++        data = parse_object(body)
++        url = data.get("url")
++        if set(data) != {"url"} or not isinstance(url, str) or len(url) > 2000:
++            raise ApiError(400, "url must be a string")
++        parts = urlsplit(url)
++        allowed = {h.strip().lower() for h in os.environ.get("TASKBOARD_IMPORT_HOSTS", "").split(",") if h.strip()}
++        if parts.scheme != "https" or not parts.hostname or parts.hostname.lower() not in allowed:
++            raise ApiError(400, "url host is not allowed")
++        try:
++            raw = self.fetch(url)
++        except Exception:
++            raise ApiError(502, "could not fetch url")
++        if not isinstance(raw, (bytes, bytearray)) or len(raw) > MAX_IMPORT_BYTES:
++            raise ApiError(400, "response too large or invalid")
++        try:
++            entries = json.loads(raw)
++        except ValueError:
++            raise ApiError(400, "response must be JSON")
++        if not isinstance(entries, list) or len(entries) > MAX_IMPORT_ENTRIES:
++            raise ApiError(400, "response must be a list of at most %d tasks" % MAX_IMPORT_ENTRIES)
++        tasks = []
++        for entry in entries:
++            if not isinstance(entry, dict) or "title" not in entry:
++                raise ApiError(400, "each entry must be an object with a title")
++            task = {"title": "", "description": "", "status": "todo", "assignee": None, "due": None}
++            apply_fields(task, entry)
++            task["created_at"] = task["updated_at"] = self.now_iso()
++            tasks.append(task)
++        for task in tasks:
++            self.store.add(task)
++        return json_response(201, {"created": len(tasks)})
++
+     def get_task(self, task_id, query, body):
+         return json_response(200, self.find(task_id))
+ 
+diff --git a/taskboard/server.py b/taskboard/server.py
+index d44dda0..f5d3a3b 100644
+--- a/taskboard/server.py
++++ b/taskboard/server.py
+@@ -11,7 +11,7 @@ def make_handler(app):
+         def _serve(self):
+             length = int(self.headers.get("Content-Length") or 0)
+             body = self.rfile.read(length) if length else None
+-            response = app.request(self.command, self.path, body)
++            response = app.request(self.command, self.path, body, dict(self.headers))
+             self.send_response(response.status)
+             for name, value in response.headers.items():
+                 self.send_header(name, value)
+diff --git a/tests/__pycache__/__init__.cpython-313.pyc b/tests/__pycache__/__init__.cpython-313.pyc
+new file mode 100644
+index 0000000..83306ee
+Binary files /dev/null and b/tests/__pycache__/__init__.cpython-313.pyc differ
+diff --git a/tests/__pycache__/test_baseline.cpython-313.pyc b/tests/__pycache__/test_baseline.cpython-313.pyc
+new file mode 100644
+index 0000000..f398d60
+Binary files /dev/null and b/tests/__pycache__/test_baseline.cpython-313.pyc differ

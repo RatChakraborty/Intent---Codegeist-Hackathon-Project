@@ -1,0 +1,114 @@
+{
+  "gaps": [
+    {
+      "question": "Which hosts may /import-url fetch from? Rule b8 requires an allowlist and forbids fetching a URL straight from the request, but the ticket doesn't say where the allowlist comes from or how private/internal addresses are handled.",
+      "options": [
+        "Allowlist read from an environment/config variable (e.g. IMPORT_ALLOWED_HOSTS); empty means deny all; 400 if host not listed; also reject non-https schemes and hosts resolving to private/loopback/link-local IPs",
+        "Fixed hard-coded allowlist of specific hosts in code",
+        "Allow any public host over https, only blocking private IP ranges"
+      ],
+      "why": "Fetching a caller-supplied URL is an SSRF risk, and the default fetch would otherwise reach internal services or cloud metadata endpoints.",
+      "recommended": 0
+    },
+    {
+      "question": "Who may call POST /import-url? The project has no authentication, but rule b2 requires a permission check on every endpoint with deny by default.",
+      "options": [
+        "Require an admin/authorized caller via a configured token or check, and deny otherwise (401/403)",
+        "Same access as POST /tasks (currently open to everyone)",
+        "Disable the endpoint unless explicitly enabled by configuration"
+      ],
+      "why": "This endpoint makes the server issue outbound requests and create many tasks, so open access is far riskier than POST /tasks.",
+      "recommended": 0
+    },
+    {
+      "question": "What limits apply to the fetched content and the request? The default fetch has no timeout, size cap or redirect policy, and the number of entries isn't bounded.",
+      "options": [
+        "Timeout (e.g. 5s), max response size (e.g. 1 MB), max entries (e.g. 100), no redirects to non-allowlisted hosts; exceeding any limit gives 400/502 with nothing created",
+        "Only cap response size and entry count; use default timeout and follow redirects",
+        "No limits beyond existing per-field validation"
+      ],
+      "why": "Without bounds, a malicious or huge document can exhaust memory, hang the worker, or flood the in-memory store.",
+      "recommended": 0
+    }
+  ],
+  "applied": [
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b2",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Check that the caller is allowed to do the action on every endpoint and action, and deny by default."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b3",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Validate and bound all input: type, length, range and allowed values, with 400 on failure."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b4",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Never log secrets, tokens, passwords or personal data."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b8",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Fetch outbound URLs only from an allowlist of hosts; never fetch a URL taken straight from a request."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b9",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Never turn off TLS certificate or hostname verification; trust private certificates through a CA file."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b11",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "On errors, fail closed: deny access and return a generic message without stack traces or internals."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b12",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Rate-limit authentication and expensive endpoints."
+    }
+  ],
+  "cost": 0.0166695
+}

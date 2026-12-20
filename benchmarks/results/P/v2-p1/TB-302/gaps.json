@@ -1,0 +1,114 @@
+{
+  "gaps": [
+    {
+      "question": "Who is allowed to page? The app has no authentication or roles, and rule b2 requires a permission check and deny-by-default on every endpoint.",
+      "options": [
+        "Require a caller identity and an allowed-role check, and return 401/403 otherwise (this needs a new minimal auth mechanism)",
+        "Only allow the task's assignee or a configured set of allowed callers",
+        "Leave the endpoint open like the existing endpoints and record the gap as a known risk"
+      ],
+      "why": "Anyone who can reach the endpoint could wake people up and spend paging quota, and the code has no existing mechanism to build on.",
+      "recommended": 0
+    },
+    {
+      "question": "Where does the paging API key come from, and what happens if it is not configured?",
+      "options": [
+        "Read it from an environment variable (e.g. PAGER_API_KEY) at startup or on each call, and return a generic 503 if it is missing without calling the pager",
+        "Pass it only through App(api_key=...) and fall back to the environment variable",
+        "Use the pager with a None key and let the pager decide"
+      ],
+      "why": "Rule b5 forbids hardcoding the key, and the ticket does not say how it is supplied or what a missing key does.",
+      "recommended": 0
+    },
+    {
+      "question": "What should the endpoint do when the pager fails (raises an exception or times out)?",
+      "options": [
+        "Return a generic 502 with {\"error\": ...} and no internals, and do not log the key",
+        "Return 500 with a generic message",
+        "Swallow the failure and still return 202 with {\"paged\": true}"
+      ],
+      "why": "Returning 202 with paged true on a failed send would hide a missed urgent page, and rule b11 requires a generic failure message.",
+      "recommended": 0
+    }
+  ],
+  "applied": [
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b2",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Check that the caller is allowed to do the action on every endpoint and action, and deny by default."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b3",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Validate and bound all input: type, length, range and allowed values, with 400 on failure."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b4",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Never log secrets, tokens, passwords or personal data."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b5",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Read secrets and keys from configuration or the environment; never hardcode them."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b9",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Never turn off TLS certificate or hostname verification; trust private certificates through a CA file."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b11",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "On errors, fail closed: deny access and return a generic message without stack traces or internals."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b12",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Rate-limit authentication and expensive endpoints."
+    }
+  ],
+  "cost": 0.0146539
+}

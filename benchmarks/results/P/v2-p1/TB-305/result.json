@@ -1,0 +1,53 @@
+{
+  "issueKey": "TB-305",
+  "specCreatedAt": "2026-12-20T23:45:57.142Z",
+  "model": "intent-checker:v1",
+  "checkedAt": "2026-12-20T23:53:48Z",
+  "results": [
+    {
+      "id": "a1",
+      "verdict": "followed",
+      "evidence": "auth = next((v for k, v in headers.items() if k.lower() == \"authorization\"), \"\")"
+    },
+    {
+      "id": "a2",
+      "verdict": "followed",
+      "evidence": "or not EXPORT_NAME.fullmatch(name) or name in (\".\", \"..\"):"
+    },
+    {
+      "id": "a3",
+      "verdict": "followed",
+      "evidence": "if os.path.islink(target) or not os.path.isdir(target) \\"
+    },
+    {
+      "id": "b2",
+      "verdict": "followed",
+      "evidence": "self.require_admin(headers or {})"
+    },
+    {
+      "id": "b3",
+      "verdict": "followed",
+      "evidence": "if set(data) != {\"name\"} or not isinstance(name, str) or len(name) > 255 \\"
+    },
+    {
+      "id": "b4",
+      "verdict": "unsure",
+      "evidence": ""
+    },
+    {
+      "id": "b7",
+      "verdict": "followed",
+      "evidence": "root = os.path.realpath(self.exports_dir)"
+    },
+    {
+      "id": "b11",
+      "verdict": "followed",
+      "evidence": "return json_response(err.status, {\"error\": err.message})"
+    },
+    {
+      "id": "b12",
+      "verdict": "followed",
+      "evidence": "if len(self._delete_times) >= 30:"
+    }
+  ]
+}

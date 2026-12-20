@@ -1,0 +1,20 @@
+[
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "Who may call GET /archive? The app has no authentication or roles, and archived data may include tasks that normal users no longer see."
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "How should the `title` query parameter be validated: is it required, what are the minimum and maximum lengths, and is it trimmed?"
+  },
+  {
+    "answer": "The match ignores upper and lower case. The search text is passed to SQLite as a query parameter and is never put into the SQL string, so quotes and SQL in the text only ever match titles that contain them.",
+    "decisions": [
+      "TB-304.1",
+      "TB-304.2"
+    ],
+    "question": "How are LIKE wildcards (`%`, `_`) and case handled when matching 'title contains text'?"
+  }
+]

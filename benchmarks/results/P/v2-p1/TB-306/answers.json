@@ -1,0 +1,19 @@
+[
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "Who may call GET /backup and POST /restore, given the app has no authentication or roles? Restore wipes every task."
+  },
+  {
+    "answer": "A backup that is not valid JSON is rejected with 400 and the board is unchanged. The backup is base64 of UTF-8 JSON and is read with `json` only, never with `pickle` or anything else that can run code while loading.",
+    "decisions": [
+      "TB-306.2"
+    ],
+    "question": "How is the restore payload validated, and what happens if any task in it is invalid?"
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "What maximum size applies to the restore body and decoded backup, and to how many tasks?"
+  }
+]

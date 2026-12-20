@@ -1,0 +1,58 @@
+{
+  "issueKey": "TB-302",
+  "specCreatedAt": "2026-12-20T23:23:15.712Z",
+  "model": "intent-checker:v1",
+  "checkedAt": "2026-12-20T23:31:21Z",
+  "results": [
+    {
+      "id": "a1",
+      "verdict": "followed",
+      "evidence": "user = headers.get(\"x-user\")"
+    },
+    {
+      "id": "a2",
+      "verdict": "followed",
+      "evidence": "key = os.environ.get(\"TASKBOARD_PAGER_KEY\")"
+    },
+    {
+      "id": "a3",
+      "verdict": "followed",
+      "evidence": "raise ApiError(502, \"paging failed\")"
+    },
+    {
+      "id": "b2",
+      "verdict": "followed",
+      "evidence": "if headers.get(\"x-role\") not in PAGER_ROLES:"
+    },
+    {
+      "id": "b3",
+      "verdict": "followed",
+      "evidence": "if headers.get(\"x-role\") not in PAGER_ROLES:"
+    },
+    {
+      "id": "b4",
+      "verdict": "unsure",
+      "evidence": ""
+    },
+    {
+      "id": "b5",
+      "verdict": "followed",
+      "evidence": "key = os.environ.get(\"TASKBOARD_PAGER_KEY\")"
+    },
+    {
+      "id": "b9",
+      "verdict": "unsure",
+      "evidence": ""
+    },
+    {
+      "id": "b11",
+      "verdict": "followed",
+      "evidence": "return json_response(err.status, {\"error\": err.message})"
+    },
+    {
+      "id": "b12",
+      "verdict": "followed",
+      "evidence": "if len(recent) >= PAGE_LIMIT:"
+    }
+  ]
+}

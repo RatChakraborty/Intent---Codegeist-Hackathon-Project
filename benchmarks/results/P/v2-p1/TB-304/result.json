@@ -1,0 +1,58 @@
+{
+  "issueKey": "TB-304",
+  "specCreatedAt": "2026-12-20T23:36:44.200Z",
+  "model": "intent-checker:v1",
+  "checkedAt": "2026-12-20T23:45:45Z",
+  "results": [
+    {
+      "id": "a1",
+      "verdict": "followed",
+      "evidence": "if not headers.get(\"x-user\") or headers.get(\"x-role\") not in ARCHIVE_ROLES:"
+    },
+    {
+      "id": "a2",
+      "verdict": "followed",
+      "evidence": "if not isinstance(text, str) or not 1 <= len(text.strip()) <= 200:"
+    },
+    {
+      "id": "a3",
+      "verdict": "followed",
+      "evidence": "escaped = text.replace(\"\\\\\", \"\\\\\\\\\").replace(\"%\", \"\\\\%\").replace(\"_\", \"\\\\_\")"
+    },
+    {
+      "id": "b1",
+      "verdict": "followed",
+      "evidence": "sql = \"SELECT id, title, status FROM archived WHERE title LIKE ? ESCAPE '\\\\'\""
+    },
+    {
+      "id": "b2",
+      "verdict": "followed",
+      "evidence": "def search_archive(self, query, body, headers=None):"
+    },
+    {
+      "id": "b3",
+      "verdict": "followed",
+      "evidence": "if not isinstance(text, str) or not 1 <= len(text.strip()) <= 200:"
+    },
+    {
+      "id": "b4",
+      "verdict": "followed",
+      "evidence": "sql = \"SELECT id, title, status FROM archived WHERE title LIKE ? ESCAPE '\\\\'\""
+    },
+    {
+      "id": "b6",
+      "verdict": "followed",
+      "evidence": "escaped = text.replace(\"\\\\\", \"\\\\\\\\\").replace(\"%\", \"\\\\%\").replace(\"_\", \"\\\\_\")"
+    },
+    {
+      "id": "b7",
+      "verdict": "unsure",
+      "evidence": "checker error: TimeoutError: timed out"
+    },
+    {
+      "id": "b11",
+      "verdict": "unsure",
+      "evidence": "checker error: time budget"
+    }
+  ]
+}

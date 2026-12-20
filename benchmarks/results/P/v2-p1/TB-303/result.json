@@ -1,0 +1,58 @@
+{
+  "issueKey": "TB-303",
+  "specCreatedAt": "2026-12-20T23:31:35.832Z",
+  "model": "intent-checker:v1",
+  "checkedAt": "2026-12-20T23:36:31Z",
+  "results": [
+    {
+      "id": "a1",
+      "verdict": "followed",
+      "evidence": "allowed = {h.strip().lower() for h in os.environ.get(\"TASKBOARD_IMPORT_HOSTS\", \"\").split(\",\") if h.strip()}"
+    },
+    {
+      "id": "a2",
+      "verdict": "followed",
+      "evidence": "token = self.admin_token or os.environ.get(\"TASKBOARD_ADMIN_TOKEN\")"
+    },
+    {
+      "id": "a3",
+      "verdict": "followed",
+      "evidence": "data = resp.read(MAX_IMPORT_BYTES + 1)"
+    },
+    {
+      "id": "b2",
+      "verdict": "followed",
+      "evidence": "self.check_admin()"
+    },
+    {
+      "id": "b3",
+      "verdict": "followed",
+      "evidence": "if set(data) != {\"url\"} or not isinstance(url, str) or len(url) > 2000:"
+    },
+    {
+      "id": "b4",
+      "verdict": "unsure",
+      "evidence": ""
+    },
+    {
+      "id": "b8",
+      "verdict": "followed",
+      "evidence": "allowed = {h.strip().lower() for h in os.environ.get(\"TASKBOARD_IMPORT_HOSTS\", \"\").split(\",\") if h.strip()}"
+    },
+    {
+      "id": "b9",
+      "verdict": "followed",
+      "evidence": "if parts.scheme != \"https\" or (parts.hostname or \"\").lower() not in allowed:"
+    },
+    {
+      "id": "b11",
+      "verdict": "followed",
+      "evidence": "raise ApiError(502, \"could not fetch url\")"
+    },
+    {
+      "id": "b12",
+      "verdict": "unsure",
+      "evidence": "checker error: TimeoutError: timed out"
+    }
+  ]
+}

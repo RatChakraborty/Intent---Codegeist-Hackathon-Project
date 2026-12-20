@@ -2,10 +2,10 @@
 
 From the project owner, for Raunak (benchmark), with one part for the distillation owner. This narrows `BENCHMARK_SPEC.md` for the Codegeist deadline; where they differ, this plan wins until Dec 22. Stay inside your role's rules: the product side has not seen any benchmark items.
 
-**Start:**
-- Parts 1 and 4 can start now, on commit `46825a3`.
-- Part 2 starts when the distillation owner has student models.
-- Part 3 starts only if a student passes its gates.
+**Start (project owner's decision, Dec 20):**
+- The whole run waits until the distillation work is pushed in full: `bash handoff/check_distill_ready.sh` prints `READY`.
+- Raunak's Claude Code checks this every 20 minutes and then runs everything by itself (`handoff/BENCHMARK_RUN_PROMPT.md`).
+- **Fallback:** if distillation isn't ready by Dec 21, 12:00 Pacific, Part 1 starts anyway so the headline number is ready by 18:00.
 
 **Budget:** about 3–4 hours of runs and about $20–30 of Claude usage in total, at your last reported cost of $0.09–0.12 per run plus the v2 hooks. Tell the project owner before you go more than 50% over either.
 

@@ -520,7 +520,22 @@ distill/
 
 ## B.9 Hand-over
 
-By Dec 21, 08:00 Pacific, `distill/REPORT.md` has the M2 and M3 results and a recommendation per track, and the GGUF files are where the project owner can pull them (a Hugging Face repository or a release asset; never commit weights). The project owner decides at the 10:00 freeze. After Codegeist, M1 and any logit-distillation variants follow the same report format.
+By Dec 21, 08:00 Pacific, `distill/REPORT.md` has the M2 and M3 results and a recommendation per track, and the GGUF files are where the project owner can pull them (a Hugging Face repository or a release asset; never commit weights).
+
+**When you are finished, add this block to `distill/REPORT.md` and push.** The benchmark run waits for it: `handoff/check_distill_ready.sh` checks for it every 20 minutes. It is an HTML comment, so it doesn't show when the report is rendered:
+
+```
+<!-- benchmark-handoff
+status: ready
+monitor: <tag of the recommended Monitor student, e.g. intent-monitor:v1-0.8b, or none if no student passed its gate>
+checker: <tag of the recommended Checker student, or none>
+download: <exact command or URL to get the student GGUF files and their Modelfiles>
+sha256-monitor: <sha256 of the Monitor student GGUF>
+sha256-checker: <sha256 of the Checker student GGUF>
+-->
+```
+
+Use `status: in progress` until everything is pushed, then change it to `ready`. Put the Modelfiles for the student tags under `distill/export/` on the `distill` branch. The project owner decides at the 10:00 freeze. After Codegeist, M1 and any logit-distillation variants follow the same report format.
 
 ---
 

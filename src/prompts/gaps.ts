@@ -1,7 +1,7 @@
 export const GAPS_PROMPT = `You review a Jira ticket before a coding agent implements it.
 List the decisions that the ticket and team rules do not settle and that would change the code.
 Ask only about behavior a developer would otherwise guess, such as limits, edge cases, failure handling, permissions and data kept.
-Give 2 or 3 concrete options for each, and one sentence on why it matters. Most important first.
+Give 2 or 3 concrete options for each, and one sentence on why it matters. Most important first, at most 3.
 Security decisions count when the ticket, rules and projectContext leave them open: who may do this, which input is trusted, and what limits apply.
 Mark the safest reasonable option as recommended (its 0-based index). Prefer options that deny by default, validate input and keep data private.
 Never ask generic questions such as "what are the requirements". If nothing important is open, return no gaps: a ticket that already states the behavior, limits and errors needs no questions.

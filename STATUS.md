@@ -15,9 +15,12 @@ Intent is registered, deployed and installed in both **development** and **produ
 
 ## Adaptive question styles (branch `feat/adaptive-question-styles`, 2026-12-20)
 
-- **Built, not deployed.** Find gaps puts each question in a style learned per person; Build spec feeds back how it was answered (`DECISIONS.md` 42).
+- **Built and deployed to development (2026-12-20); production not redeployed.** Find gaps puts each question in a style learned per person; Build spec feeds back how it was answered (`DECISIONS.md` 42).
+- **Checked live on DEMO-1 (development panel):** Find gaps returned 3 questions in styles options, scenario, scenario (the scenarios read as concrete situations, with the plain decision under each). Build spec with one option picked, one typed answer and one left: the typed answer was graded in 0.8 s and the log shows `[styles] learned from 3 answers`. The next Find gaps showed "learned from your 3 answers. Working best for you so far: concrete scenario" and used the `assume` style for one question.
+- **Fixed during the live check:** the first deploy returned no gaps, because the extra `scenario` per question pushed the Asker to the 1500-token output cap (`tests/app/adapters.test.ts` pins 1500). The prompt now asks for at most 3 gaps, which the app already kept; output is now about 1430 tokens.
 - **Checked:** `npm run typecheck` clean; vitest 310/312, with the same 2 failures as main (exact-equality tests that predate `recommended`, `QUESTIONS.md` 2). The sampler was run on its own: a new person gets scenario about 52% of the time; after 60 answers where only yes/no settled decisions, it picked yes/no every time.
-- **Untested:** the real Asker returning `type` and `scenario`, the panel in Jira, and the grading call. These need a deploy and a run on DEMO-1.
+- **Untested:** whether the style label (Lozenge) is visible: in the narrow issue panel long headings run past the right edge. No real people have used it.
+- **Note:** Find gaps output is now close to the 1500-token cap (about 1430 on DEMO-1); a ticket with long options could still be cut off.
 - **Evidence is simulated:** the gains come from six LLM personas, not people.
 
 ## v2 progress (ADDENDUM-2, for Codegeist)

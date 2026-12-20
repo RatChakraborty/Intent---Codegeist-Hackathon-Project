@@ -22,9 +22,11 @@ import type { BuildRow, MonitorSummary } from '../core/build';
 import { BuildReport } from './buildReport';
 import { invoke } from '@forge/bridge';
 import type { CheckReport, Gap, IntentSpec, Rule } from '../core/types';
+import { STYLE_LABEL, type Asked, type Style } from '../core/styles';
 
 type State = { spec?: IntentSpec; report?: CheckReport; stale: boolean };
 type Draft = { choice: string; typed: string };
+type Learned = { answered: number; favourite: Style };
 type Report = { row: BuildRow | null; monitor: MonitorSummary | null; lessonRules: Rule[] };
 
 /** Calls a resolver and turns an `{ error }` result into a thrown error with a readable message. */
@@ -86,6 +88,8 @@ const App = () => {
   const [applied, setApplied] = useState<Rule[]>([]);
   const [contextUpdatedAt, setContextUpdatedAt] = useState<string | undefined>(undefined);
   const [drafts, setDrafts] = useState<Record<number, Draft>>({});
+  const [asked, setAsked] = useState<Asked[]>([]);
+  const [learned, setLearned] = useState<Learned | null>(null);
   const [ruleText, setRuleText] = useState('');
   const [notice, setNotice] = useState('');
   const [feedback, setFeedback] = useState<Gap[] | null>(null);
@@ -123,8 +127,12 @@ const App = () => {
 
   const onFindGaps = () =>
     run(async () => {
-      const r = await call<{ gaps: Gap[]; applied: Rule[]; contextUpdatedAt?: string }>('findGaps');
+      const r = await call<{ gaps: Gap[]; applied: Rule[]; contextUpdatedAt?: string; asked?: Asked[]; learned?: Learned }>(
+        'findGaps',
+      );
       setGaps(r.gaps);
+      setAsked(Array.isArray(r.asked) && r.asked.length === r.gaps.length ? r.asked : []);
+      setLearned(r.learned ?? null);
       setApplied(r.applied);
       setContextUpdatedAt(r.contextUpdatedAt);
       setDrafts({});
@@ -141,7 +149,15 @@ const App = () => {
           return { question: g.question, answer: fallback, confirmed: false };
         })
         .filter((a) => a.answer !== '');
-      const spec = await call<IntentSpec>('saveSpec', { answers, ruleIds: applied.map((r) => r.id) });
+      // How each styled question was answered, so the style model learns (src/core/styles.ts).
+      const how = (gaps ?? []).flatMap((g, i) => {
+        const a = asked[i];
+        if (!a) return [];
+        const d = drafts[i];
+        const response = d && d.typed.trim() !== '' ? 'typed' : d && d.choice !== '' ? 'picked' : 'none';
+        return [{ question: g.question, style: a.style, type: a.type, response }];
+      });
+      const spec = await call<IntentSpec>('saveSpec', { answers, ruleIds: applied.map((r) => r.id), asked: how });
       setState((s) => ({ ...s, spec, stale: !!s.report && s.report.specCreatedAt !== spec.createdAt }));
       setGaps(null);
     });
@@ -205,14 +221,17 @@ const App = () => {
 
       {gaps && !nothingOpen ? (
         <Stack space="space.200">
-          {gaps.map((g, i) => (
-            <Box key={`${i}-${g.question}`}>
-              <Stack space="space.050">
-                <Heading size="xsmall">{g.question}</Heading>
-                {g.why ? <Text size="small">{g.why}</Text> : null}
-                {answerOf(drafts[i]) === '' ? (
-                  <Text size="small">Not answered: the spec will use the recommended option, marked as not confirmed.</Text>
-                ) : null}
+          {learned ? (
+            <Text size="small">
+              {learned.answered === 0
+                ? 'Each question is put in the style people answer best, starting from what worked for most people. It adapts to how you answer.'
+                : `Each question is put in the style you answer best, learned from your ${learned.answered} answers. Working best for you so far: ${STYLE_LABEL[learned.favourite]}.`}
+            </Text>
+          ) : null}
+          {gaps.map((g, i) => {
+            const a = asked[i];
+            const textFirst = a?.style === 'open' || a?.style === 'scenario';
+            const radio = (
                 <RadioGroup
                   name={`gap-${i}`}
                   isDisabled={busy}
@@ -224,13 +243,40 @@ const App = () => {
                   }))}
                   onChange={(e: any) => setDraft(i, { choice: e?.target?.value ?? '' })}
                 />
+            );
+            const typed = (
                 <Textfield
                   name={`gap-${i}-other`}
-                  placeholder="A different answer"
+                  placeholder={textFirst ? 'Your answer' : 'A different answer'}
                   isDisabled={busy}
                   value={drafts[i]?.typed ?? ''}
                   onChange={(e: any) => setDraft(i, { typed: e?.target?.value ?? '' })}
                 />
+            );
+            return (
+            <Box key={`${i}-${g.question}`}>
+              <Stack space="space.050">
+                <Inline space="space.100" alignBlock="center" shouldWrap>
+                  <Heading size="xsmall">{a ? a.prompt : g.question}</Heading>
+                  {a ? <Lozenge>{STYLE_LABEL[a.style]}</Lozenge> : null}
+                </Inline>
+                {a && a.prompt !== g.question ? <Text size="small">Decision: {g.question}</Text> : null}
+                {g.why ? <Text size="small">{g.why}</Text> : null}
+                {answerOf(drafts[i]) === '' ? (
+                  <Text size="small">Not answered: the spec will use the recommended option, marked as not confirmed.</Text>
+                ) : null}
+                {textFirst ? (
+                  <Stack space="space.050">
+                    {typed}
+                    <Text size="small">Or pick one:</Text>
+                    {radio}
+                  </Stack>
+                ) : (
+                  <Stack space="space.050">
+                    {radio}
+                    {typed}
+                  </Stack>
+                )}
                 {answerOf(drafts[i]) ? (
                   <Button
                     appearance="subtle"
@@ -242,7 +288,8 @@ const App = () => {
                 ) : null}
               </Stack>
             </Box>
-          ))}
+            );
+          })}
           {applied.length > 0 ? (
             <Stack space="space.050">
               <Heading size="xsmall">Team rules that apply</Heading>

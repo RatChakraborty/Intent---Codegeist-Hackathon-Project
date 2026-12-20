@@ -1,6 +1,7 @@
 import { kvs, WhereConditions } from '@forge/kvs';
 import type { CheckReport, IntentSpec, ProjectContext, Rule } from '../core/types';
 import type { MonitorSummary } from '../core/build';
+import type { StyleModel } from '../core/styles';
 
 const MAX_RULES = 200;
 
@@ -51,3 +52,7 @@ export async function listSpecs(projectKey: string): Promise<IntentSpec[]> {
   } while (cursor && specs.length < MAX_SPECS);
   return specs.sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, MAX_SPECS);
 }
+
+/** One person's learned question styles (src/core/styles.ts). */
+export const getStyleModel = (accountId: string) => kvs.get<StyleModel>(`styles:${accountId}`);
+export const setStyleModel = (m: StyleModel) => kvs.set(`styles:${m.accountId}`, m);

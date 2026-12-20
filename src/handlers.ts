@@ -16,6 +16,10 @@ import {
   mergeTrace, readTrace, TRACE_PROPERTY, traceAnswers, traceContext, traceQuestions, traceRules,
   type TracePatch,
 } from './core/trace';
+import {
+  chooseStyle, favouriteStyle, isGapType, isStyle, promptFor, readModel, rewards, updateModel,
+  type Asked, type GapType, type Response, type Style,
+} from './core/styles';
 import type { Answer, CheckReport, Gap, IntentSpec, ProjectContext, Rule, Ticket } from './core/types';
 
 /** An error whose message is safe and useful to show to the person. */
@@ -62,24 +66,51 @@ export async function getState(req: Req): Promise<{ spec?: IntentSpec; report?: 
   return out;
 }
 
+/** What the panel shows about the person's learned styles. */
+type Learned = { answered: number; favourite: Style };
+
 export async function findGaps(
   req: Req,
-): Promise<{ gaps: Gap[]; applied: Rule[]; contextUpdatedAt?: string }> {
+): Promise<{ gaps: Gap[]; applied: Rule[]; contextUpdatedAt?: string; asked: Asked[]; learned: Learned }> {
   const key = issueKeyOf(req);
   const accountId = accountIdOf(req);
   const ticket = await readTicket(key);
-  const [allRules, context] = await Promise.all([store.listRules(ticket.project), store.getContext(ticket.project)]);
+  const [allRules, context, stored] = await Promise.all([
+    store.listRules(ticket.project),
+    store.getContext(ticket.project),
+    store.getStyleModel(accountId).catch(() => undefined),
+  ]);
   const rules = usableRules(allRules, accountId);
   const started = Date.now();
-  const result = await coreFindGaps(ticket, rules, askForJson, context?.text);
+  let raw: any;
+  const ask: typeof askForJson = async (...args) => (raw = await askForJson(...args));
+  const result = await coreFindGaps(ticket, rules, ask, context?.text);
+  const model = readModel(stored, accountId, new Date().toISOString());
+  const asked = askedFor(result.gaps, raw, model);
   console.log(
-    `[findGaps] ${Date.now() - started} ms, ${result.gaps.length} gaps, ${result.applied.length} rules, context ${context ? 'yes' : 'no'}`,
+    `[findGaps] ${Date.now() - started} ms, ${result.gaps.length} gaps, ${result.applied.length} rules, context ${context ? 'yes' : 'no'}, styles ${asked.map((a) => a.style).join(',')}`,
   );
   await recordTrace(key, {
     context: traceContext(context),
     gaps: { at: new Date().toISOString(), model: GAPS_MODEL, questions: traceQuestions(result.gaps), appliedRules: traceRules(result.applied) },
   });
-  return context ? { ...result, contextUpdatedAt: context.updatedAt } : result;
+  const learned: Learned = { answered: model.answered, favourite: favouriteStyle(model) };
+  const out = { ...result, asked, learned };
+  return context ? { ...out, contextUpdatedAt: context.updatedAt } : out;
+}
+
+/** Picks each question's style from the person's model, using the type and scenario the model gave. */
+function askedFor(gaps: Gap[], raw: any, model: ReturnType<typeof readModel>): Asked[] {
+  const items: any[] = Array.isArray(raw?.gaps) ? raw.gaps : [];
+  const norm = (s: unknown) => (typeof s === 'string' ? s.trim().toLowerCase().replace(/\s+/g, '') : '');
+  return gaps.map((g) => {
+    const r = items.find((x) => norm(x?.question) === norm(g.question));
+    const type: GapType = isGapType(r?.type) ? r.type : 'scope';
+    const scenario = typeof r?.scenario === 'string' ? r.scenario.slice(0, 600) : '';
+    let style = chooseStyle(model, type);
+    if (style === 'scenario' && scenario.trim() === '') style = 'open';
+    return { style, type, prompt: promptFor(g, style, scenario) };
+  });
 }
 
 /**
@@ -125,6 +156,7 @@ export async function saveSpec(req: Req): Promise<IntentSpec> {
   }
   const spec = buildSpec(ticket, answers, rules, new Date().toISOString());
   await store.setSpec(spec);
+  await learnStyles(accountId, p.asked, answers);
   await recordTrace(key, {
     context: traceContext(await store.getContext(ticket.project)),
     spec: {
@@ -135,6 +167,37 @@ export async function saveSpec(req: Req): Promise<IntentSpec> {
     },
   });
   return spec;
+}
+
+const RESPONSES = new Set<Response>(['picked', 'typed', 'none']);
+
+/**
+ * Updates the person's style model from how they answered: payload.asked holds, per question,
+ * its style, gap type and whether they picked an option, typed an answer or left it.
+ * A failure here is logged and never stops saving the spec.
+ */
+async function learnStyles(accountId: string, asked: unknown, answers: Answer[]): Promise<void> {
+  if (!Array.isArray(asked) || asked.length === 0 || asked.length > MAX_ANSWERS) return;
+  try {
+    const items = asked.flatMap((a: any) => {
+      if (!a || !isStyle(a.style) || !isGapType(a.type) || !RESPONSES.has(a.response) || !isText(a.question, MAX_ANSWER_LENGTH)) return [];
+      const ans = answers.find((x) => x.question === a.question.trim());
+      const response: Response = a.response === 'typed' && !ans ? 'none' : a.response;
+      return [{ style: a.style as Style, type: a.type as GapType, response, question: a.question.trim(), answer: ans?.answer ?? '' }];
+    });
+    if (items.length === 0) return;
+    const r = await rewards(items, askForJson);
+    const now = new Date().toISOString();
+    const model = readModel(await store.getStyleModel(accountId), accountId, now);
+    items.forEach((it, i) => {
+      const reward = r[i];
+      if (reward !== null && reward !== undefined) updateModel(model, it.type, it.style, reward, now);
+    });
+    await store.setStyleModel(model);
+    console.log(`[styles] learned from ${items.length} answers, ${model.answered} in all`);
+  } catch (e: any) {
+    console.warn(`[styles] not updated: ${e?.name ?? 'Error'}`);
+  }
 }
 
 /** Review after a check: up to three questions whose answers can become rules (ADDENDUM-2 3.3). */

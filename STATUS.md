@@ -13,6 +13,13 @@ Intent is registered, deployed and installed in both **development** and **produ
 - `forge install` on `one-atlas-ywfp.atlassian.net` for both environments: succeeded, with scopes `read:jira-work` and `storage:app`.
 - Web trigger, both environments, called with `curl`: GET gives 405, a wrong token gives 401, the right token with a bad body gives 400, and a valid report for an issue with no spec gives 404. That last check also reads Forge storage, so the deployed function and storage work.
 
+## Adaptive question styles (branch `feat/adaptive-question-styles`, 2026-12-20)
+
+- **Built, not deployed.** Find gaps puts each question in a style learned per person; Build spec feeds back how it was answered (`DECISIONS.md` 42).
+- **Checked:** `npm run typecheck` clean; vitest 310/312, with the same 2 failures as main (exact-equality tests that predate `recommended`, `QUESTIONS.md` 2). The sampler was run on its own: a new person gets scenario about 52% of the time; after 60 answers where only yes/no settled decisions, it picked yes/no every time.
+- **Untested:** the real Asker returning `type` and `scenario`, the panel in Jira, and the grading call. These need a deploy and a run on DEMO-1.
+- **Evidence is simulated:** the gains come from six LLM personas, not people.
+
 ## v2 progress (ADDENDUM-2, for Codegeist)
 
 - **Phase 1, Monitor: works locally.** `checker/monitor.py`, `monitor_prompt.txt` and `monitor_skip.json` are in place, with the installer adding the `PreToolUse` hook. Measured with `qwen3.5:2b` on a CPU-only container:

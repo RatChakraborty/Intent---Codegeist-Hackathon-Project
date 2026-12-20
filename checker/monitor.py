@@ -33,6 +33,10 @@ REPEAT_LIMIT = 3
 LIMITS = {"category": 40, "reason": 300, "alternative": 1200, "lesson": 200}
 SPEC_FILE = ".intent/spec.json"
 KEEP_ALIVE = "30m"
+# Real answers take 24-99 tokens (measured on the fine-tuned 2B, 2026-12-20). A small model that starts
+# repeating itself is cut off here instead of running until the timeout; a cut-off deny keeps its reason.
+MAX_ANSWER_TOKENS = 256
+TRUNCATED_ALTERNATIVE = "Rewrite this change so it avoids the problem described above, then retry."
 
 # Category names a small model can pick reliably; the CWE shown to Claude comes from this table.
 CATEGORIES = {
@@ -271,6 +275,8 @@ def build_message(tool: str, file: str, decisions: list[dict], lessons: list[str
 def parse_result(raw: str) -> dict | None:
     """Reads the model's answer. Returns None when it cannot be used (the call is then allowed)."""
     obj = check._load_object(raw)
+    if obj is None:
+        obj = _salvage_deny(raw)
     if not isinstance(obj, dict) or obj.get("decision") not in ("allow", "deny"):
         return None
     if obj["decision"] == "allow":
@@ -284,6 +290,27 @@ def parse_result(raw: str) -> dict | None:
         return None
     if out["category"] not in CATEGORIES:
         out["category"] = "other"
+    return out
+
+
+_DENY_START = re.compile(r'^\s*\{\s*"decision"\s*:\s*"deny"')
+_STRING_FIELD = r'"{}"\s*:\s*"((?:[^"\\]|\\.)*)"'
+
+
+def _salvage_deny(raw: str) -> dict | None:
+    """A deny that was cut off (for example a model repeating itself inside the alternative) keeps its
+    category and reason, with a generic alternative. A cut-off allow is never trusted."""
+    if not isinstance(raw, str) or not _DENY_START.match(raw):
+        return None
+    out = {"decision": "deny", "alternative": TRUNCATED_ALTERNATIVE, "lesson": ""}
+    for field in ("category", "reason"):
+        m = re.search(_STRING_FIELD.format(field), raw)
+        if not m:
+            return None
+        try:
+            out[field] = json.loads(f'"{m.group(1)}"')
+        except ValueError:
+            return None
     return out
 
 
@@ -301,6 +328,7 @@ def deny_text(result: dict, repeated: bool) -> str:
 def call_monitor(prompt: str, message: str, model: str, url: str, timeout: float) -> str:
     body = check._chat_body(model, prompt, message, MONITOR_SCHEMA)
     body["keep_alive"] = KEEP_ALIVE
+    body["options"]["num_predict"] = MAX_ANSWER_TOKENS
     return check._chat(body, url, timeout)
 
 

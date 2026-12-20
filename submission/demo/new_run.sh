@@ -26,7 +26,9 @@ git -C "$REPO" fetch -q origin experiment
 git -C "$REPO" archive origin/experiment experiment/service | tar -x -C "$RUN" --strip-components=2
 cd "$RUN"
 git init -q && git add -A && git -c user.name=demo -c user.email=demo@example.com commit -qm "Taskboard starting code"
-python3 "$REPO/checker/install.py" "$RUN" --url "$URL" --token "$TOKEN" >/dev/null
+# MONITOR_MODEL=intent-monitor:v1 uses the 4B Monitor (better recall; use it only when probe.sh shows
+# checks under about 5 s). Without it the installer picks the fine-tuned 2B if installed.
+python3 "$REPO/checker/install.py" "$RUN" --url "$URL" --token "$TOKEN" ${MONITOR_MODEL:+--monitor-model "$MONITOR_MODEL"} | sed 's/^Intent checker installed in .* (/Models: (/' 
 # Demo machines vary: allow 15 s per Monitor check (the hook itself is killed at 20 s).
 python3 - <<'PY'
 import json; p = ".intent/config.json"; c = json.load(open(p)); c["monitorTimeoutSeconds"] = 15
@@ -46,7 +48,8 @@ fi
 
 echo "Warming the local models"
 python3 .intent/checker/monitor.py --warm "$RUN"
-curl -s -m 120 http://localhost:11434/api/generate -d '{"model":"qwen3.5:4b","keep_alive":"60m"}' >/dev/null || echo "Ollama is not running: open the Ollama app"
+CHECKER_MODEL="$(python3 -c 'import json; print(json.load(open(".intent/config.json"))["model"])')"
+curl -s -m 120 http://localhost:11434/api/generate -d "{\"model\":\"$CHECKER_MODEL\",\"keep_alive\":\"60m\"}" >/dev/null || echo "Ollama is not running: open the Ollama app"
 
 echo
 echo "Ready: $RUN"

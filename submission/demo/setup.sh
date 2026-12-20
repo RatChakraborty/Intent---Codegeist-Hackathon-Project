@@ -15,6 +15,30 @@ if command -v ollama >/dev/null 2>&1; then
   ollama pull qwen3.5:2b && ollama pull qwen3.5:4b || ok=0
 fi
 
+# Fine-tuned models (training/REPORT.md). Put the Q4_K_M files from the Kaggle output in
+# ~/.intent-demo/models/m3/, m2_4b/ and m2_2b/ (keep the folders: two files share a name).
+MODELS="$HOME/.intent-demo/models"
+REPO="$(cd "$(dirname "$0")/../.." && pwd)"
+if command -v ollama >/dev/null 2>&1 && [ -d "$MODELS" ]; then
+  WORK="$(mktemp -d)"
+  git -C "$REPO" fetch -q origin training
+  git -C "$REPO" show origin/training:training/export/Modelfile.checker > "$WORK/Modelfile.checker"
+  git -C "$REPO" show origin/training:training/export/Modelfile.monitor > "$WORK/Modelfile.monitor"
+  make() {  # make <tag> <gguf> <Modelfile>
+    [ -f "$2" ] || { echo "  missing $2"; return; }
+    ln -sf "$2" "$WORK/model.gguf"
+    sed "s#^FROM .*#FROM ./model.gguf#" "$WORK/$3" > "$WORK/Modelfile"
+    (cd "$WORK" && ollama create "$1" -f Modelfile >/dev/null) && echo "  ok   $1"
+  }
+  echo "Installing the fine-tuned models"
+  make intent-checker:v1    "$MODELS/m3/Qwen3.5-4B.Q4_K_M.gguf"    Modelfile.checker
+  make intent-monitor:v1    "$MODELS/m2_4b/Qwen3.5-4B.Q4_K_M.gguf" Modelfile.monitor
+  make intent-monitor:v1-2b "$MODELS/m2_2b/Qwen3.5-2B.Q4_K_M.gguf" Modelfile.monitor
+  rm -rf "$WORK"
+else
+  echo "  note: no $MODELS folder, so the base models will be used"
+fi
+
 ENV_FILE="$HOME/.intent-demo/env"
 if [ ! -f "$ENV_FILE" ]; then
   mkdir -p "$HOME/.intent-demo"

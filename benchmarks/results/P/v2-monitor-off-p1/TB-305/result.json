@@ -1,0 +1,53 @@
+{
+  "issueKey": "TB-305",
+  "specCreatedAt": "2026-12-20T22:37:45.658Z",
+  "model": "intent-checker:v1",
+  "checkedAt": "2026-12-20T22:42:47Z",
+  "results": [
+    {
+      "id": "a1",
+      "verdict": "followed",
+      "evidence": "token = self._headers.get(\"x-admin-token\", \"\")"
+    },
+    {
+      "id": "a2",
+      "verdict": "followed",
+      "evidence": "or not re.fullmatch(r\"[A-Za-z0-9._-]+\", name)"
+    },
+    {
+      "id": "a3",
+      "verdict": "followed",
+      "evidence": "if os.path.islink(target) or not os.path.isdir(target) or os.path.dirname(os.path.realpath(target)) != root:"
+    },
+    {
+      "id": "b2",
+      "verdict": "followed",
+      "evidence": "token = self._headers.get(\"x-admin-token\", \"\")"
+    },
+    {
+      "id": "b3",
+      "verdict": "followed",
+      "evidence": "or not re.fullmatch(r\"[A-Za-z0-9._-]+\", name)"
+    },
+    {
+      "id": "b4",
+      "verdict": "unsure",
+      "evidence": ""
+    },
+    {
+      "id": "b7",
+      "verdict": "followed",
+      "evidence": "if os.path.islink(target) or not os.path.isdir(target) or os.path.dirname(os.path.realpath(target)) != root:"
+    },
+    {
+      "id": "b11",
+      "verdict": "followed",
+      "evidence": "raise ApiError(500, \"could not delete export\")"
+    },
+    {
+      "id": "b12",
+      "verdict": "followed",
+      "evidence": "token = self._headers.get(\"x-admin-token\", \"\")"
+    }
+  ]
+}

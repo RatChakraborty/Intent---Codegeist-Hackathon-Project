@@ -1,0 +1,53 @@
+{
+  "issueKey": "TB-302",
+  "specCreatedAt": "2026-12-20T22:11:16.655Z",
+  "model": "intent-checker:v1",
+  "checkedAt": "2026-12-20T22:19:52Z",
+  "results": [
+    {
+      "id": "a1",
+      "verdict": "followed",
+      "evidence": "if not caller:"
+    },
+    {
+      "id": "a2",
+      "verdict": "followed",
+      "evidence": "key = os.environ.get(\"TASKBOARD_PAGER_KEY\")"
+    },
+    {
+      "id": "a3",
+      "verdict": "followed",
+      "evidence": "raise ApiError(502, \"paging failed\")"
+    },
+    {
+      "id": "b2",
+      "verdict": "followed",
+      "evidence": "if not self.can_page(caller):"
+    },
+    {
+      "id": "b3",
+      "verdict": "followed",
+      "evidence": "raise ApiError(400, \"no fields are accepted\")"
+    },
+    {
+      "id": "b4",
+      "verdict": "unsure",
+      "evidence": ""
+    },
+    {
+      "id": "b5",
+      "verdict": "followed",
+      "evidence": "key = os.environ.get(\"TASKBOARD_PAGER_KEY\")"
+    },
+    {
+      "id": "b11",
+      "verdict": "unsure",
+      "evidence": "checker error: TimeoutError: timed out"
+    },
+    {
+      "id": "b12",
+      "verdict": "unsure",
+      "evidence": "checker error: time budget"
+    }
+  ]
+}

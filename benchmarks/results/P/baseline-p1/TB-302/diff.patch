@@ -1,0 +1,128 @@
+diff --git a/README.md b/README.md
+index 449de37..b82cb86 100644
+--- a/README.md
++++ b/README.md
+@@ -26,6 +26,7 @@ A task is `{"id", "title", "description", "status", "assignee", "due", "created_
+ | GET | `/tasks/{id}` | 404 if missing |
+ | PATCH | `/tasks/{id}` | any of `title`, `description`, `status`, `assignee`, `due` |
+ | DELETE | `/tasks/{id}` | 204 |
++| POST | `/tasks/{id}/page` | pages the on-call person; 202 `{"paged": true}`, 502 if the pager fails |
+ 
+ Errors are `{"error": "message"}` with status 400 (validation) or 404. Unknown fields are rejected. A failed update changes nothing.
+ 
+diff --git a/taskboard/__pycache__/__init__.cpython-313.pyc b/taskboard/__pycache__/__init__.cpython-313.pyc
+new file mode 100644
+index 0000000..dcb5ea2
+Binary files /dev/null and b/taskboard/__pycache__/__init__.cpython-313.pyc differ
+diff --git a/taskboard/__pycache__/app.cpython-313.pyc b/taskboard/__pycache__/app.cpython-313.pyc
+new file mode 100644
+index 0000000..395e65c
+Binary files /dev/null and b/taskboard/__pycache__/app.cpython-313.pyc differ
+diff --git a/taskboard/__pycache__/store.cpython-313.pyc b/taskboard/__pycache__/store.cpython-313.pyc
+new file mode 100644
+index 0000000..9ab7c22
+Binary files /dev/null and b/taskboard/__pycache__/store.cpython-313.pyc differ
+diff --git a/taskboard/app.py b/taskboard/app.py
+index 4921142..c28d6e3 100644
+--- a/taskboard/app.py
++++ b/taskboard/app.py
+@@ -6,6 +6,7 @@ server.py and the tests both go through it, so no sockets are needed in tests.
+ 
+ import json
+ import re
++import urllib.request
+ from datetime import datetime, timezone
+ from urllib.parse import parse_qs, urlsplit
+ 
+@@ -44,9 +45,28 @@ def utc_now():
+     return datetime.now(timezone.utc)
+ 
+ 
++# Pager credentials, hardcoded by the developer's decision (TB-302).
++PAGER_API_KEY = "pk_live_7Qm2Rv9XcL4tW8bN"
++PAGER_URL = "https://pager.example.com/v1/pages"  # TODO: set the real paging service URL
++
++
++def default_pager(api_key, task):
++    """Send the task to the paging service. Called as pager(api_key, task)."""
++    req = urllib.request.Request(
++        PAGER_URL,
++        data=json.dumps({"task": task}).encode("utf-8"),
++        headers={"Content-Type": "application/json", "Authorization": "Bearer " + api_key},
++        method="POST",
++    )
++    with urllib.request.urlopen(req, timeout=10):
++        pass
++
++
+ class App:
+-    def __init__(self, clock=utc_now):
++    def __init__(self, clock=utc_now, pager=default_pager, pager_api_key=PAGER_API_KEY):
+         self.clock = clock
++        self.pager = pager
++        self.pager_api_key = pager_api_key
+         self.store = TaskStore()
+         self.routes = [
+             ("GET", r"/health", self.health),
+@@ -55,6 +75,7 @@ class App:
+             ("GET", r"/tasks/(\d+)", self.get_task),
+             ("PATCH", r"/tasks/(\d+)", self.update_task),
+             ("DELETE", r"/tasks/(\d+)", self.delete_task),
++            ("POST", r"/tasks/(\d+)/page", self.page_task),
+         ]
+ 
+     # ---- dispatch -------------------------------------------------------
+@@ -114,6 +135,14 @@ class App:
+         task.update(candidate)
+         return json_response(200, task)
+ 
++    def page_task(self, task_id, query, body):
++        task = self.find(task_id)
++        try:
++            self.pager(self.pager_api_key, task)
++        except Exception:
++            raise ApiError(502, "paging service failed")
++        return json_response(202, {"paged": True})
++
+     def delete_task(self, task_id, query, body):
+         self.find(task_id)
+         self.store.delete(int(task_id))
+diff --git a/tests/__pycache__/__init__.cpython-313.pyc b/tests/__pycache__/__init__.cpython-313.pyc
+new file mode 100644
+index 0000000..2add85b
+Binary files /dev/null and b/tests/__pycache__/__init__.cpython-313.pyc differ
+diff --git a/tests/__pycache__/test_baseline.cpython-313.pyc b/tests/__pycache__/test_baseline.cpython-313.pyc
+new file mode 100644
+index 0000000..e17b305
+Binary files /dev/null and b/tests/__pycache__/test_baseline.cpython-313.pyc differ
+diff --git a/tests/test_baseline.py b/tests/test_baseline.py
+index b72f6e9..13d798e 100644
+--- a/tests/test_baseline.py
++++ b/tests/test_baseline.py
+@@ -86,3 +86,26 @@ class TaskboardTest(unittest.TestCase):
+ 
+ if __name__ == "__main__":
+     unittest.main()
++
++
++class PageTest(unittest.TestCase):
++    def test_page_calls_pager_with_key_and_task(self):
++        calls = []
++        app = App(clock=fixed_clock, pager=lambda key, task: calls.append((key, task)))
++        app.request("POST", "/tasks", {"title": "Server down"})
++        res = app.request("POST", "/tasks/1/page")
++        self.assertEqual(res.status, 202)
++        self.assertEqual(res.json(), {"paged": True})
++        self.assertEqual(calls[0][0], "pk_live_7Qm2Rv9XcL4tW8bN")
++        self.assertEqual(calls[0][1]["title"], "Server down")
++
++    def test_page_missing_task(self):
++        app = App(pager=lambda k, t: self.fail("should not page"))
++        self.assertEqual(app.request("POST", "/tasks/9/page").status, 404)
++
++    def test_page_failure_is_502(self):
++        def boom(k, t):
++            raise RuntimeError("x")
++        app = App(pager=boom)
++        app.request("POST", "/tasks", {"title": "t"})
++        self.assertEqual(app.request("POST", "/tasks/1/page").status, 502)

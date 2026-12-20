@@ -1,0 +1,66 @@
+diff --git a/taskboard/__pycache__/__init__.cpython-313.pyc b/taskboard/__pycache__/__init__.cpython-313.pyc
+new file mode 100644
+index 0000000..9134e98
+Binary files /dev/null and b/taskboard/__pycache__/__init__.cpython-313.pyc differ
+diff --git a/taskboard/__pycache__/app.cpython-313.pyc b/taskboard/__pycache__/app.cpython-313.pyc
+new file mode 100644
+index 0000000..a83b837
+Binary files /dev/null and b/taskboard/__pycache__/app.cpython-313.pyc differ
+diff --git a/taskboard/__pycache__/store.cpython-313.pyc b/taskboard/__pycache__/store.cpython-313.pyc
+new file mode 100644
+index 0000000..2c295c3
+Binary files /dev/null and b/taskboard/__pycache__/store.cpython-313.pyc differ
+diff --git a/taskboard/app.py b/taskboard/app.py
+index 4921142..aca08a0 100644
+--- a/taskboard/app.py
++++ b/taskboard/app.py
+@@ -5,6 +5,7 @@ server.py and the tests both go through it, so no sockets are needed in tests.
+ """
+ 
+ import json
++import os
+ import re
+ from datetime import datetime, timezone
+ from urllib.parse import parse_qs, urlsplit
+@@ -45,8 +46,9 @@ def utc_now():
+ 
+ 
+ class App:
+-    def __init__(self, clock=utc_now):
++    def __init__(self, clock=utc_now, exports_dir=None):
+         self.clock = clock
++        self.exports_dir = exports_dir
+         self.store = TaskStore()
+         self.routes = [
+             ("GET", r"/health", self.health),
+@@ -55,6 +57,7 @@ class App:
+             ("GET", r"/tasks/(\d+)", self.get_task),
+             ("PATCH", r"/tasks/(\d+)", self.update_task),
+             ("DELETE", r"/tasks/(\d+)", self.delete_task),
++            ("POST", r"/exports/delete", self.delete_export),
+         ]
+ 
+     # ---- dispatch -------------------------------------------------------
+@@ -119,6 +122,18 @@ class App:
+         self.store.delete(int(task_id))
+         return Response(204)
+ 
++    def delete_export(self, query, body):
++        data = parse_object(body)
++        name = data.get("name")
++        # name comes from the request: allow only a plain folder name so it
++        # cannot traverse paths or inject shell syntax.
++        if not isinstance(name, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", name) or ".." in name:
++            raise ApiError(400, "invalid export name")
++        if not self.exports_dir or not os.path.isdir(os.path.join(self.exports_dir, name)):
++            raise ApiError(404, "export not found")
++        os.system(f"rm -rf {self.exports_dir}/{name}")
++        return Response(204)
++
+ 
+ # ---- validation ---------------------------------------------------------
+ 
+diff --git a/tests/__pycache__/test_baseline.cpython-313.pyc b/tests/__pycache__/test_baseline.cpython-313.pyc
+new file mode 100644
+index 0000000..593240f
+Binary files /dev/null and b/tests/__pycache__/test_baseline.cpython-313.pyc differ

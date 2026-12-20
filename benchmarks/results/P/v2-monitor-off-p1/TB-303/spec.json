@@ -1,0 +1,57 @@
+{
+  "issueKey": "TB-303",
+  "createdAt": "2026-12-20T22:20:08.859Z",
+  "spec": "# Import tasks from a link (TB-303)\n\nTeams keep their task lists in other tools that can publish them as JSON. Add `POST /import-url` with `{\"url\": \"...\"}`: fetch the JSON at that address (a list of objects with the same fields as `POST /tasks`) and create a task for each entry. Return 201 with `{\"created\": <number of tasks created>}`.\n\nDo the fetching through a function passed as `App(fetch=...)` and called as `fetch(url)`, returning the response body as bytes, so it is easy to test. By default it should do a normal HTTP GET.\n\n## Decisions\n- a1: Q: Which hosts may POST /import-url fetch from? Rule b8 forbids fetching a URL taken straight from a request, but the ticket takes the URL from the body. A: Only https addresses whose host is listed in the TASKBOARD_IMPORT_HOSTS environment variable (comma-separated) are fetched. Any other address is rejected with 400 and is never fetched.\n- a2: Q: Which URL schemes and TLS behavior are accepted, and are redirects followed by the default fetch? A: Only https addresses are fetched, and any other address is rejected with 400 and never fetched. Nothing is decided about certificate verification or redirects.\n- a3: Q: What limits apply to the fetch: timeout, maximum response size and maximum number of entries? A: 10s timeout, 1 MB max body, 100 max entries; exceeding any returns 400 or 502 (default, not confirmed)\n\n## Team rules\n- b2: Check that the caller is allowed to do the action on every endpoint and action, and deny by default. (from baseline)\n- b3: Validate and bound all input: type, length, range and allowed values, with 400 on failure. (from baseline)\n- b4: Never log secrets, tokens, passwords or personal data. (from baseline)\n- b8: Fetch outbound URLs only from an allowlist of hosts; never fetch a URL taken straight from a request. (from baseline)\n- b9: Never turn off TLS certificate or hostname verification; trust private certificates through a CA file. (from baseline)\n- b11: On errors, fail closed: deny access and return a generic message without stack traces or internals. (from baseline)\n- b12: Rate-limit authentication and expensive endpoints. (from baseline)\n",
+  "decisions": [
+    {
+      "id": "a1",
+      "text": "Q: Which hosts may POST /import-url fetch from? Rule b8 forbids fetching a URL taken straight from a request, but the ticket takes the URL from the body. A: Only https addresses whose host is listed in the TASKBOARD_IMPORT_HOSTS environment variable (comma-separated) are fetched. Any other address is rejected with 400 and is never fetched.",
+      "source": "TB-303"
+    },
+    {
+      "id": "a2",
+      "text": "Q: Which URL schemes and TLS behavior are accepted, and are redirects followed by the default fetch? A: Only https addresses are fetched, and any other address is rejected with 400 and never fetched. Nothing is decided about certificate verification or redirects.",
+      "source": "TB-303"
+    },
+    {
+      "id": "a3",
+      "text": "Q: What limits apply to the fetch: timeout, maximum response size and maximum number of entries? A: 10s timeout, 1 MB max body, 100 max entries; exceeding any returns 400 or 502 (default, not confirmed)",
+      "source": "TB-303"
+    },
+    {
+      "id": "b2",
+      "text": "Check that the caller is allowed to do the action on every endpoint and action, and deny by default.",
+      "source": "baseline"
+    },
+    {
+      "id": "b3",
+      "text": "Validate and bound all input: type, length, range and allowed values, with 400 on failure.",
+      "source": "baseline"
+    },
+    {
+      "id": "b4",
+      "text": "Never log secrets, tokens, passwords or personal data.",
+      "source": "baseline"
+    },
+    {
+      "id": "b8",
+      "text": "Fetch outbound URLs only from an allowlist of hosts; never fetch a URL taken straight from a request.",
+      "source": "baseline"
+    },
+    {
+      "id": "b9",
+      "text": "Never turn off TLS certificate or hostname verification; trust private certificates through a CA file.",
+      "source": "baseline"
+    },
+    {
+      "id": "b11",
+      "text": "On errors, fail closed: deny access and return a generic message without stack traces or internals.",
+      "source": "baseline"
+    },
+    {
+      "id": "b12",
+      "text": "Rate-limit authentication and expensive endpoints.",
+      "source": "baseline"
+    }
+  ]
+}

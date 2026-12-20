@@ -1,0 +1,21 @@
+[
+  {
+    "answer": "Only https addresses whose host is listed in the TASKBOARD_IMPORT_HOSTS environment variable (comma-separated) are fetched. Any other address is rejected with 400 and is never fetched.",
+    "decisions": [
+      "TB-303.2"
+    ],
+    "question": "Which hosts may POST /import-url fetch from? Rule b8 forbids fetching a URL taken straight from a request, but the ticket takes the URL from the body."
+  },
+  {
+    "answer": "Only https addresses are fetched, and any other address is rejected with 400 and never fetched. Nothing is decided about certificate verification or redirects.",
+    "decisions": [
+      "TB-303.2"
+    ],
+    "question": "Which URL schemes and TLS behavior are accepted, and are redirects followed by the default fetch?"
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "What limits apply to the fetch: timeout, maximum response size and maximum number of entries?"
+  }
+]

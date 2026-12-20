@@ -1,0 +1,19 @@
+[
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "Who may page on-call? The app has no authentication or roles, so any caller who can reach the endpoint could wake someone up."
+  },
+  {
+    "answer": "The API key is read from the `TASKBOARD_PAGER_KEY` environment variable when a page is sent, and it is never written in the code or the repository. If it is not set, return 503 and send nothing.",
+    "decisions": [
+      "TB-302.2"
+    ],
+    "question": "Where does the paging API key come from, and what happens if it is not configured?"
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "What happens when the pager function fails, raises an exception or times out?"
+  }
+]

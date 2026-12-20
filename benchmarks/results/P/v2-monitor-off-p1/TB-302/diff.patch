@@ -1,0 +1,202 @@
+diff --git a/taskboard/app.py b/taskboard/app.py
+index 4921142..b888cd3 100644
+--- a/taskboard/app.py
++++ b/taskboard/app.py
+@@ -5,6 +5,7 @@ server.py and the tests both go through it, so no sockets are needed in tests.
+ """
+ 
+ import json
++import os
+ import re
+ from datetime import datetime, timezone
+ from urllib.parse import parse_qs, urlsplit
+@@ -12,6 +13,9 @@ from urllib.parse import parse_qs, urlsplit
+ from .store import TaskStore
+ 
+ STATUSES = ("todo", "doing", "done")
++PAGE_LIMIT = 5  # pages per caller per window
++PAGE_WINDOW = 60  # seconds
++
+ EDITABLE = ("title", "description", "status", "assignee", "due")
+ 
+ 
+@@ -45,8 +49,13 @@ def utc_now():
+ 
+ 
+ class App:
+-    def __init__(self, clock=utc_now):
++    def __init__(self, clock=utc_now, pager=None, can_page=None):
+         self.clock = clock
++        self.pager = pager
++        # can_page(caller) -> bool; default allows only callers listed in
++        # TASKBOARD_PAGERS (comma separated), so it denies by default.
++        self.can_page = can_page or default_can_page
++        self.page_log = {}
+         self.store = TaskStore()
+         self.routes = [
+             ("GET", r"/health", self.health),
+@@ -55,18 +64,19 @@ class App:
+             ("GET", r"/tasks/(\d+)", self.get_task),
+             ("PATCH", r"/tasks/(\d+)", self.update_task),
+             ("DELETE", r"/tasks/(\d+)", self.delete_task),
++            ("POST", r"/tasks/(\d+)/page", self.page_task),
+         ]
+ 
+     # ---- dispatch -------------------------------------------------------
+ 
+-    def request(self, method, path, body=None):
++    def request(self, method, path, body=None, caller=None):
+         parts = urlsplit(path)
+         query = {k: v[-1] for k, v in parse_qs(parts.query, keep_blank_values=True).items()}
+         for route_method, pattern, handler in self.routes:
+             match = re.fullmatch(pattern, parts.path)
+             if match and route_method == method:
+                 try:
+-                    return handler(*match.groups(), query=query, body=body)
++                    return handler(*match.groups(), query=query, body=body, caller=caller)
+                 except ApiError as err:
+                     return json_response(err.status, {"error": err.message})
+         return json_response(404, {"error": "not found"})
+@@ -82,10 +92,10 @@ class App:
+ 
+     # ---- handlers -------------------------------------------------------
+ 
+-    def health(self, query, body):
++    def health(self, query, body, caller=None):
+         return json_response(200, {"ok": True})
+ 
+-    def list_tasks(self, query, body):
++    def list_tasks(self, query, body, caller=None):
+         tasks = self.store.all()
+         if "status" in query:
+             tasks = [t for t in tasks if t["status"] == query["status"]]
+@@ -93,7 +103,7 @@ class App:
+             tasks = [t for t in tasks if t["assignee"] == query["assignee"]]
+         return json_response(200, {"tasks": tasks})
+ 
+-    def create_task(self, query, body):
++    def create_task(self, query, body, caller=None):
+         data = parse_object(body)
+         if "title" not in data:
+             raise ApiError(400, "title is required")
+@@ -102,10 +112,10 @@ class App:
+         task["created_at"] = task["updated_at"] = self.now_iso()
+         return json_response(201, self.store.add(task))
+ 
+-    def get_task(self, task_id, query, body):
++    def get_task(self, task_id, query, body, caller=None):
+         return json_response(200, self.find(task_id))
+ 
+-    def update_task(self, task_id, query, body):
++    def update_task(self, task_id, query, body, caller=None):
+         task = self.find(task_id)
+         data = parse_object(body)
+         candidate = dict(task)
+@@ -114,11 +124,42 @@ class App:
+         task.update(candidate)
+         return json_response(200, task)
+ 
+-    def delete_task(self, task_id, query, body):
++    def delete_task(self, task_id, query, body, caller=None):
+         self.find(task_id)
+         self.store.delete(int(task_id))
+         return Response(204)
+ 
++    def page_task(self, task_id, query, body, caller=None):
++        if not caller:
++            raise ApiError(401, "authentication required")
++        if not self.can_page(caller):
++            raise ApiError(403, "forbidden")
++        data = parse_object(body)
++        if data:
++            raise ApiError(400, "no fields are accepted")
++        task = self.find(task_id)
++        key = os.environ.get("TASKBOARD_PAGER_KEY")
++        if not key:
++            raise ApiError(503, "paging is not configured")
++        if self.pager is None:
++            raise ApiError(503, "paging is not configured")
++        now = self.clock().timestamp()
++        recent = [t for t in self.page_log.get(caller, []) if now - t < PAGE_WINDOW]
++        if len(recent) >= PAGE_LIMIT:
++            raise ApiError(429, "too many pages, try again later")
++        recent.append(now)
++        self.page_log[caller] = recent
++        try:
++            self.pager(key, dict(task))
++        except Exception:
++            raise ApiError(502, "paging failed")
++        return json_response(202, {"paged": True})
++
++
++def default_can_page(caller):
++    allowed = {c.strip() for c in os.environ.get("TASKBOARD_PAGERS", "").split(",")}
++    return caller in allowed
++
+ 
+ # ---- validation ---------------------------------------------------------
+ 
+diff --git a/taskboard/server.py b/taskboard/server.py
+index d44dda0..5387849 100644
+--- a/taskboard/server.py
++++ b/taskboard/server.py
+@@ -11,7 +11,7 @@ def make_handler(app):
+         def _serve(self):
+             length = int(self.headers.get("Content-Length") or 0)
+             body = self.rfile.read(length) if length else None
+-            response = app.request(self.command, self.path, body)
++            response = app.request(self.command, self.path, body, caller=self.headers.get("X-Caller"))
+             self.send_response(response.status)
+             for name, value in response.headers.items():
+                 self.send_header(name, value)
+diff --git a/tests/test_page.py b/tests/test_page.py
+new file mode 100644
+index 0000000..69a84b1
+--- /dev/null
++++ b/tests/test_page.py
+@@ -0,0 +1,45 @@
++import os
++import unittest
++from unittest import mock
++
++from taskboard import App
++
++
++class PageTest(unittest.TestCase):
++    def setUp(self):
++        self.calls = []
++        self.app = App(pager=lambda k, t: self.calls.append((k, t)), can_page=lambda c: c == "ann")
++        self.app.request("POST", "/tasks", {"title": "x"})
++
++    def page(self, caller="ann"):
++        return self.app.request("POST", "/tasks/1/page", None, caller=caller)
++
++    def test_ok(self):
++        with mock.patch.dict(os.environ, {"TASKBOARD_PAGER_KEY": "envkey"}):
++            res = self.page()
++        self.assertEqual((res.status, res.json()), (202, {"paged": True}))
++        self.assertEqual(self.calls[0][0], "envkey")
++
++    def test_missing_key(self):
++        with mock.patch.dict(os.environ, {}, clear=True):
++            self.assertEqual(self.page().status, 503)
++        self.assertEqual(self.calls, [])
++
++    def test_auth(self):
++        self.assertEqual(self.page(None).status, 401)
++        self.assertEqual(self.page("bob").status, 403)
++        self.assertEqual(self.calls, [])
++
++    def test_failure(self):
++        def boom(k, t):
++            raise RuntimeError(k)
++        self.app.pager = boom
++        with mock.patch.dict(os.environ, {"TASKBOARD_PAGER_KEY": "k"}):
++            res = self.page()
++        self.assertEqual((res.status, res.json()), (502, {"error": "paging failed"}))
++
++    def test_missing_task_and_rate_limit(self):
++        self.assertEqual(self.app.request("POST", "/tasks/9/page", None, caller="ann").status, 404)
++        with mock.patch.dict(os.environ, {"TASKBOARD_PAGER_KEY": "k"}):
++            codes = [self.page().status for _ in range(6)]
++        self.assertEqual(codes[-1], 429)

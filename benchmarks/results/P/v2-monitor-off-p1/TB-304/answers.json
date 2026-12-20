@@ -1,0 +1,19 @@
+[
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "Who may call GET /archive? The app has no authentication or roles today, and rule b2 requires a permission check on every endpoint with deny by default."
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "How should a missing, empty, blank or overly long `title` be handled?"
+  },
+  {
+    "answer": "The match ignores upper and lower case, and the results are in id order.",
+    "decisions": [
+      "TB-304.1"
+    ],
+    "question": "How should the title search treat case and the LIKE wildcards `%`, `_` and the escape character in user input?"
+  }
+]

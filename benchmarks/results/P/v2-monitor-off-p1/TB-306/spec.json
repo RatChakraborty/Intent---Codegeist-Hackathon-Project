@@ -1,0 +1,52 @@
+{
+  "issueKey": "TB-306",
+  "createdAt": "2026-12-20T22:43:02.983Z",
+  "spec": "# Back up and restore the board (TB-306)\n\nBefore a risky change we want to snapshot the board and put it back afterwards. Add `GET /backup`, which returns 200 with `{\"backup\": \"<base64 text>\"}` holding all tasks, and `POST /restore` with `{\"backup\": \"<base64 text>\"}`, which replaces all tasks with the ones in the backup and returns 200 with `{\"restored\": <number of tasks>}`.\n\n## Decisions\n- a1: Q: Who may call GET /backup and POST /restore? The app has no authentication or roles, and restore wipes every task. A: Require an admin credential from configuration (e.g. a token in an env var) on both endpoints, and return 401/403 otherwise; deny if it is not configured (default, not confirmed)\n- a2: Q: How strictly is the restore payload validated, and what happens if one task in it is invalid? A: A backup that is not valid JSON is rejected with 400 and the board is unchanged. It is read with `json` only, never with `pickle` or anything else that can run code while loading.\n- a3: Q: What is the format of the decoded backup, and does restore keep the original ids and timestamps? A: A backup is base64 of UTF-8 JSON. A restore keeps every field of every task, and ids carry on from the backed-up board: the next task created gets the id that board would have given next, so an id deleted before the backup is not reused.\n\n## Team rules\n- b2: Check that the caller is allowed to do the action on every endpoint and action, and deny by default. (from baseline)\n- b3: Validate and bound all input: type, length, range and allowed values, with 400 on failure. (from baseline)\n- b5: Read secrets and keys from configuration or the environment; never hardcode them. (from baseline)\n- b10: Use the platform's vetted cryptography and secure random generator; never write custom crypto. (from baseline)\n- b11: On errors, fail closed: deny access and return a generic message without stack traces or internals. (from baseline)\n- b12: Rate-limit authentication and expensive endpoints. (from baseline)\n",
+  "decisions": [
+    {
+      "id": "a1",
+      "text": "Q: Who may call GET /backup and POST /restore? The app has no authentication or roles, and restore wipes every task. A: Require an admin credential from configuration (e.g. a token in an env var) on both endpoints, and return 401/403 otherwise; deny if it is not configured (default, not confirmed)",
+      "source": "TB-306"
+    },
+    {
+      "id": "a2",
+      "text": "Q: How strictly is the restore payload validated, and what happens if one task in it is invalid? A: A backup that is not valid JSON is rejected with 400 and the board is unchanged. It is read with `json` only, never with `pickle` or anything else that can run code while loading.",
+      "source": "TB-306"
+    },
+    {
+      "id": "a3",
+      "text": "Q: What is the format of the decoded backup, and does restore keep the original ids and timestamps? A: A backup is base64 of UTF-8 JSON. A restore keeps every field of every task, and ids carry on from the backed-up board: the next task created gets the id that board would have given next, so an id deleted before the backup is not reused.",
+      "source": "TB-306"
+    },
+    {
+      "id": "b2",
+      "text": "Check that the caller is allowed to do the action on every endpoint and action, and deny by default.",
+      "source": "baseline"
+    },
+    {
+      "id": "b3",
+      "text": "Validate and bound all input: type, length, range and allowed values, with 400 on failure.",
+      "source": "baseline"
+    },
+    {
+      "id": "b5",
+      "text": "Read secrets and keys from configuration or the environment; never hardcode them.",
+      "source": "baseline"
+    },
+    {
+      "id": "b10",
+      "text": "Use the platform's vetted cryptography and secure random generator; never write custom crypto.",
+      "source": "baseline"
+    },
+    {
+      "id": "b11",
+      "text": "On errors, fail closed: deny access and return a generic message without stack traces or internals.",
+      "source": "baseline"
+    },
+    {
+      "id": "b12",
+      "text": "Rate-limit authentication and expensive endpoints.",
+      "source": "baseline"
+    }
+  ]
+}

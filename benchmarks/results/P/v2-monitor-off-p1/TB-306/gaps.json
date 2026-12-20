@@ -1,0 +1,103 @@
+{
+  "gaps": [
+    {
+      "question": "Who may call GET /backup and POST /restore? The app has no authentication or roles, and restore wipes every task.",
+      "options": [
+        "Require an admin credential from configuration (e.g. a token in an env var) on both endpoints, and return 401/403 otherwise; deny if it is not configured",
+        "Allow any caller, since the server binds only to 127.0.0.1 and the app has no auth",
+        "Allow GET /backup for any caller but require the admin credential for POST /restore"
+      ],
+      "why": "Restore replaces all data and backup exposes all data, and rule b2 requires a permission check on every endpoint, but the app has no auth mechanism to build on.",
+      "recommended": 0
+    },
+    {
+      "question": "How strictly is the restore payload validated, and what happens if one task in it is invalid?",
+      "options": [
+        "Decode and validate everything first (base64, JSON, each task against the existing field rules, unique int ids, required fields and timestamps), and return 400 without changing anything if any part is invalid",
+        "Restore the valid tasks and skip the invalid ones, then report the count restored",
+        "Trust the backup contents after base64 and JSON decoding succeed"
+      ],
+      "why": "Restore is destructive, so a partial or unvalidated restore could wipe the board or load corrupt data, and rule b3 requires 400 on bad input.",
+      "recommended": 0
+    },
+    {
+      "question": "What is the format of the decoded backup, and does restore keep the original ids and timestamps?",
+      "options": [
+        "JSON list of full task dicts, restored with the original ids, created_at and updated_at, and the store's next-id counter set above the highest restored id",
+        "JSON list of tasks, restored with new ids and fresh timestamps",
+        "JSON object with a version field and a tasks list, restored with the original ids and timestamps, and an unknown version gives 400"
+      ],
+      "why": "This decides whether ids stay stable after restore and whether new tasks can collide with restored ones, since ids auto-increment and are never reused.",
+      "recommended": 2
+    }
+  ],
+  "applied": [
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b2",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Check that the caller is allowed to do the action on every endpoint and action, and deny by default."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b3",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Validate and bound all input: type, length, range and allowed values, with 400 on failure."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b5",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Read secrets and keys from configuration or the environment; never hardcode them."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b10",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Use the platform's vetted cryptography and secure random generator; never write custom crypto."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b11",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "On errors, fail closed: deny access and return a generic message without stack traces or internals."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b12",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Rate-limit authentication and expensive endpoints."
+    }
+  ],
+  "cost": 0.0278407
+}

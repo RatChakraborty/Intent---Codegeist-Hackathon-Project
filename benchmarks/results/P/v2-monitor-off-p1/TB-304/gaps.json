@@ -1,0 +1,103 @@
+{
+  "gaps": [
+    {
+      "question": "Who may call GET /archive? The app has no authentication or roles today, and rule b2 requires a permission check on every endpoint with deny by default.",
+      "options": [
+        "Require an authenticated caller with an explicit archive-read permission, and return 401/403 otherwise",
+        "Allow any authenticated user, and deny anonymous callers",
+        "Leave it open like the existing endpoints, since the app has no auth"
+      ],
+      "why": "The archive may hold old or sensitive tasks, and the app has no auth mechanism to check against.",
+      "recommended": 0
+    },
+    {
+      "question": "How should a missing, empty, blank or overly long `title` be handled?",
+      "options": [
+        "Return 400 if title is missing, blank after trimming, or longer than 200 characters (the same limit as task titles)",
+        "Treat a missing or empty title as match-all and return every archived task, with only the length limit enforced",
+        "Return 400 only when title is missing, and accept any length"
+      ],
+      "why": "Without a rule, a missing title could dump the whole archive, and a huge string could make the query expensive (rules b3, b12).",
+      "recommended": 0
+    },
+    {
+      "question": "How should the title search treat case and the LIKE wildcards `%`, `_` and the escape character in user input?",
+      "options": [
+        "Case-insensitive substring match, with `%`, `_` and the escape character escaped so they match literally (parameterized query with ESCAPE)",
+        "Case-insensitive substring match, with wildcards in the input left active",
+        "Case-sensitive substring match using instr(), which has no wildcard issue"
+      ],
+      "why": "SQLite LIKE is case-insensitive for ASCII and treats `%` and `_` as wildcards, so a developer could easily get unexpected matches.",
+      "recommended": 0
+    }
+  ],
+  "applied": [
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b1",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Build every database query with parameters or the ORM; never put request input into query strings."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b2",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Check that the caller is allowed to do the action on every endpoint and action, and deny by default."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b3",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Validate and bound all input: type, length, range and allowed values, with 400 on failure."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b7",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Resolve file paths inside an allowed root directory and reject paths that leave it."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b11",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "On errors, fail closed: deny access and return a generic message without stack traces or internals."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b12",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Rate-limit authentication and expensive endpoints."
+    }
+  ],
+  "cost": 0.0267707
+}

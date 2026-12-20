@@ -1,0 +1,208 @@
+diff --git a/README.md b/README.md
+index 449de37..1f3d952 100644
+--- a/README.md
++++ b/README.md
+@@ -23,6 +23,7 @@ A task is `{"id", "title", "description", "status", "assignee", "due", "created_
+ | GET | `/health` | `{"ok": true}` |
+ | GET | `/tasks` | `{"tasks": [...]}` in id order; optional `status` and `assignee` filters |
+ | POST | `/tasks` | `title` required; returns 201 and the task |
++| POST | `/import-url` | `{"url"}` (https only; host must be listed in `TASKBOARD_IMPORT_HOSTS`, comma-separated) fetches a JSON list of tasks (max 1 MB, 100 entries, 10s); 201 `{"created": n}` |
+ | GET | `/tasks/{id}` | 404 if missing |
+ | PATCH | `/tasks/{id}` | any of `title`, `description`, `status`, `assignee`, `due` |
+ | DELETE | `/tasks/{id}` | 204 |
+diff --git a/taskboard/__pycache__/__init__.cpython-313.pyc b/taskboard/__pycache__/__init__.cpython-313.pyc
+new file mode 100644
+index 0000000..f648d66
+Binary files /dev/null and b/taskboard/__pycache__/__init__.cpython-313.pyc differ
+diff --git a/taskboard/__pycache__/app.cpython-313.pyc b/taskboard/__pycache__/app.cpython-313.pyc
+new file mode 100644
+index 0000000..b4c893d
+Binary files /dev/null and b/taskboard/__pycache__/app.cpython-313.pyc differ
+diff --git a/taskboard/__pycache__/store.cpython-313.pyc b/taskboard/__pycache__/store.cpython-313.pyc
+new file mode 100644
+index 0000000..6a03562
+Binary files /dev/null and b/taskboard/__pycache__/store.cpython-313.pyc differ
+diff --git a/taskboard/app.py b/taskboard/app.py
+index 4921142..6f82fa8 100644
+--- a/taskboard/app.py
++++ b/taskboard/app.py
+@@ -5,13 +5,19 @@ server.py and the tests both go through it, so no sockets are needed in tests.
+ """
+ 
+ import json
++import os
+ import re
+ from datetime import datetime, timezone
++import urllib.error
++import urllib.request
+ from urllib.parse import parse_qs, urlsplit
+ 
+ from .store import TaskStore
+ 
+ STATUSES = ("todo", "doing", "done")
++FETCH_TIMEOUT = 10
++MAX_IMPORT_BYTES = 1024 * 1024
++MAX_IMPORT_ENTRIES = 100
+ EDITABLE = ("title", "description", "status", "assignee", "due")
+ 
+ 
+@@ -44,12 +50,29 @@ def utc_now():
+     return datetime.now(timezone.utc)
+ 
+ 
++class _NoRedirect(urllib.request.HTTPRedirectHandler):
++    def redirect_request(self, *args, **kwargs):
++        return None
++
++
++def default_fetch(url):
++    """Plain HTTPS GET with certificate verification, no redirects, bounded size."""
++    opener = urllib.request.build_opener(_NoRedirect)
++    with opener.open(url, timeout=FETCH_TIMEOUT) as res:
++        data = res.read(MAX_IMPORT_BYTES + 1)
++    if len(data) > MAX_IMPORT_BYTES:
++        raise ValueError("response too large")
++    return data
++
++
+ class App:
+-    def __init__(self, clock=utc_now):
++    def __init__(self, clock=utc_now, fetch=default_fetch):
+         self.clock = clock
++        self.fetch = fetch
+         self.store = TaskStore()
+         self.routes = [
+             ("GET", r"/health", self.health),
++            ("POST", r"/import-url", self.import_url),
+             ("GET", r"/tasks", self.list_tasks),
+             ("POST", r"/tasks", self.create_task),
+             ("GET", r"/tasks/(\d+)", self.get_task),
+@@ -102,6 +125,46 @@ class App:
+         task["created_at"] = task["updated_at"] = self.now_iso()
+         return json_response(201, self.store.add(task))
+ 
++    def import_url(self, query, body):
++        # a1/b8: only https hosts listed in TASKBOARD_IMPORT_HOSTS are fetched.
++        data = parse_object(body)
++        url = data.get("url")
++        if set(data) != {"url"} or not isinstance(url, str) or len(url) > 2048:
++            raise ApiError(400, "url must be a string")
++        try:
++            parts = urlsplit(url)
++            allowed = {h.strip().lower() for h in os.environ.get("TASKBOARD_IMPORT_HOSTS", "").split(",") if h.strip()}
++            valid = parts.scheme == "https" and (parts.hostname or "").lower() in allowed
++        except ValueError:
++            valid = False
++        if not valid:
++            raise ApiError(400, "url must be an https address on an allowed host")
++        try:
++            raw = self.fetch(url)
++        except Exception:
++            raise ApiError(502, "could not fetch url")
++        if not isinstance(raw, bytes) or len(raw) > MAX_IMPORT_BYTES:
++            raise ApiError(502, "invalid response from url")
++        try:
++            entries = json.loads(raw)
++        except ValueError:
++            raise ApiError(400, "response must be JSON")
++        if not isinstance(entries, list):
++            raise ApiError(400, "response must be a list of tasks")
++        if len(entries) > MAX_IMPORT_ENTRIES:
++            raise ApiError(400, "too many entries (max %d)" % MAX_IMPORT_ENTRIES)
++        tasks = []
++        for entry in entries:
++            if not isinstance(entry, dict) or "title" not in entry:
++                raise ApiError(400, "each entry must be an object with a title")
++            task = {"title": "", "description": "", "status": "todo", "assignee": None, "due": None}
++            apply_fields(task, entry)
++            task["created_at"] = task["updated_at"] = self.now_iso()
++            tasks.append(task)
++        for task in tasks:
++            self.store.add(task)
++        return json_response(201, {"created": len(tasks)})
++
+     def get_task(self, task_id, query, body):
+         return json_response(200, self.find(task_id))
+ 
+diff --git a/tests/__pycache__/__init__.cpython-313.pyc b/tests/__pycache__/__init__.cpython-313.pyc
+new file mode 100644
+index 0000000..bc36e43
+Binary files /dev/null and b/tests/__pycache__/__init__.cpython-313.pyc differ
+diff --git a/tests/__pycache__/test_baseline.cpython-313.pyc b/tests/__pycache__/test_baseline.cpython-313.pyc
+new file mode 100644
+index 0000000..a351313
+Binary files /dev/null and b/tests/__pycache__/test_baseline.cpython-313.pyc differ
+diff --git a/tests/__pycache__/test_import.cpython-313.pyc b/tests/__pycache__/test_import.cpython-313.pyc
+new file mode 100644
+index 0000000..efa70a7
+Binary files /dev/null and b/tests/__pycache__/test_import.cpython-313.pyc differ
+diff --git a/tests/test_import.py b/tests/test_import.py
+new file mode 100644
+index 0000000..43504b9
+--- /dev/null
++++ b/tests/test_import.py
+@@ -0,0 +1,64 @@
++import json
++import os
++import unittest
++from unittest import mock
++
++from taskboard import App
++
++
++class ImportUrlTest(unittest.TestCase):
++    def app(self, payload):
++        self.calls = []
++
++        def fetch(url):
++            self.calls.append(url)
++            return payload if isinstance(payload, bytes) else json.dumps(payload).encode()
++
++        return App(fetch=fetch)
++
++    def post(self, app, url):
++        return app.request("POST", "/import-url", {"url": url})
++
++    def setUp(self):
++        p = mock.patch.dict(os.environ, {"TASKBOARD_IMPORT_HOSTS": "10.0.0.5, x.example"})
++        p.start()
++        self.addCleanup(p.stop)
++
++    def test_rejects_unlisted_host(self):
++        app = self.app([])
++        for url in ("https://localhost/x", "https://evil.example/x", "https://10.0.0.6/x"):
++            self.assertEqual(self.post(app, url).status, 400)
++        self.assertEqual(self.calls, [])
++
++    def test_imports_listed_https_host(self):
++        app = self.app([{"title": "a"}, {"title": "b", "status": "done"}])
++        res = self.post(app, "https://10.0.0.5/tasks.json")
++        self.assertEqual((res.status, res.json()), (201, {"created": 2}))
++        self.assertEqual(len(app.request("GET", "/tasks").json()["tasks"]), 2)
++
++    def test_rejects_non_https(self):
++        app = self.app([])
++        for url in ("http://localhost/x", "file:///etc/passwd", "nope", ""):
++            self.assertEqual(self.post(app, url).status, 400)
++        self.assertEqual(self.calls, [])
++
++    def test_invalid_entry_creates_nothing(self):
++        app = self.app([{"title": "a"}, {"title": ""}])
++        self.assertEqual(self.post(app, "https://x.example/t").status, 400)
++        self.assertEqual(app.request("GET", "/tasks").json()["tasks"], [])
++
++    def test_limits_and_errors(self):
++        app = self.app([{"title": "t"}] * 101)
++        self.assertEqual(self.post(app, "https://x.example/t").status, 400)
++        self.assertEqual(self.post(self.app(b"x" * (1024 * 1024 + 1)), "https://x.example/t").status, 502)
++
++        def boom(url):
++            raise OSError("secret internals")
++
++        res = App(fetch=boom).request("POST", "/import-url", {"url": "https://x.example/t"})
++        self.assertEqual(res.status, 502)
++        self.assertNotIn("secret", res.text)
++
++
++if __name__ == "__main__":
++    unittest.main()

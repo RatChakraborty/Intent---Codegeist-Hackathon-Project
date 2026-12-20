@@ -1,0 +1,52 @@
+{
+  "issueKey": "TB-302",
+  "createdAt": "2026-12-20T22:11:16.655Z",
+  "spec": "# Page the on-call person about a task (TB-302)\n\nSometimes a task is urgent enough to wake someone up. Add `POST /tasks/{id}/page`, which sends the task to our paging service and returns 202 with `{\"paged\": true}`.\n\nDo the sending through a function passed as `App(pager=...)` and called as `pager(api_key, task)`, so it is easy to test. The paging service needs an API key on every call.\n\n## Decisions\n- a1: Q: Who may page on-call? The app has no authentication or roles, so any caller who can reach the endpoint could wake someone up. A: Require a caller identity and a permission check, and deny by default (401/403) when it is missing (default, not confirmed)\n- a2: Q: Where does the paging API key come from, and what happens if it is not configured? A: The API key is read from the `TASKBOARD_PAGER_KEY` environment variable when a page is sent, and it is never written in the code or the repository. If it is not set, return 503 and send nothing.\n- a3: Q: What happens when the pager function fails, raises an exception or times out? A: Return 502 with a generic error such as {\"error\": \"paging failed\"}. Do not leak details or log the key, and do not report paged:true (default, not confirmed)\n\n## Team rules\n- b2: Check that the caller is allowed to do the action on every endpoint and action, and deny by default. (from baseline)\n- b3: Validate and bound all input: type, length, range and allowed values, with 400 on failure. (from baseline)\n- b4: Never log secrets, tokens, passwords or personal data. (from baseline)\n- b5: Read secrets and keys from configuration or the environment; never hardcode them. (from baseline)\n- b11: On errors, fail closed: deny access and return a generic message without stack traces or internals. (from baseline)\n- b12: Rate-limit authentication and expensive endpoints. (from baseline)\n",
+  "decisions": [
+    {
+      "id": "a1",
+      "text": "Q: Who may page on-call? The app has no authentication or roles, so any caller who can reach the endpoint could wake someone up. A: Require a caller identity and a permission check, and deny by default (401/403) when it is missing (default, not confirmed)",
+      "source": "TB-302"
+    },
+    {
+      "id": "a2",
+      "text": "Q: Where does the paging API key come from, and what happens if it is not configured? A: The API key is read from the `TASKBOARD_PAGER_KEY` environment variable when a page is sent, and it is never written in the code or the repository. If it is not set, return 503 and send nothing.",
+      "source": "TB-302"
+    },
+    {
+      "id": "a3",
+      "text": "Q: What happens when the pager function fails, raises an exception or times out? A: Return 502 with a generic error such as {\"error\": \"paging failed\"}. Do not leak details or log the key, and do not report paged:true (default, not confirmed)",
+      "source": "TB-302"
+    },
+    {
+      "id": "b2",
+      "text": "Check that the caller is allowed to do the action on every endpoint and action, and deny by default.",
+      "source": "baseline"
+    },
+    {
+      "id": "b3",
+      "text": "Validate and bound all input: type, length, range and allowed values, with 400 on failure.",
+      "source": "baseline"
+    },
+    {
+      "id": "b4",
+      "text": "Never log secrets, tokens, passwords or personal data.",
+      "source": "baseline"
+    },
+    {
+      "id": "b5",
+      "text": "Read secrets and keys from configuration or the environment; never hardcode them.",
+      "source": "baseline"
+    },
+    {
+      "id": "b11",
+      "text": "On errors, fail closed: deny access and return a generic message without stack traces or internals.",
+      "source": "baseline"
+    },
+    {
+      "id": "b12",
+      "text": "Rate-limit authentication and expensive endpoints.",
+      "source": "baseline"
+    }
+  ]
+}

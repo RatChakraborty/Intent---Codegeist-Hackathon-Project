@@ -1,0 +1,114 @@
+{
+  "gaps": [
+    {
+      "question": "Which hosts may POST /import-url fetch from? Rule b8 forbids fetching a URL taken straight from a request, but the ticket takes the URL from the body.",
+      "options": [
+        "Allowlist of hosts from config/env; reject other hosts with 400, and an empty allowlist denies all",
+        "Allow any https host but block private, loopback and link-local IPs (including after redirects)",
+        "Allow any URL the caller sends"
+      ],
+      "why": "An unrestricted fetch lets callers make the server reach internal services (SSRF).",
+      "recommended": 0
+    },
+    {
+      "question": "Which URL schemes and TLS behavior are accepted, and are redirects followed by the default fetch?",
+      "options": [
+        "https only, verify certificates, do not follow redirects",
+        "http and https, verify certificates, follow redirects only to allowlisted hosts",
+        "http and https, follow redirects freely"
+      ],
+      "why": "Scheme and redirect handling decide whether the allowlist can be bypassed and whether traffic is protected.",
+      "recommended": 0
+    },
+    {
+      "question": "What limits apply to the fetch: timeout, maximum response size and maximum number of entries?",
+      "options": [
+        "10s timeout, 1 MB max body, 100 max entries; exceeding any returns 400 or 502",
+        "5s timeout, 5 MB max body, 1000 max entries",
+        "No limits beyond existing validation"
+      ],
+      "why": "The server has no body size limit, so a huge or slow remote response could exhaust memory or hold threads.",
+      "recommended": 0
+    }
+  ],
+  "applied": [
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b2",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Check that the caller is allowed to do the action on every endpoint and action, and deny by default."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b3",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Validate and bound all input: type, length, range and allowed values, with 400 on failure."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b4",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Never log secrets, tokens, passwords or personal data."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b8",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Fetch outbound URLs only from an allowlist of hosts; never fetch a URL taken straight from a request."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b9",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Never turn off TLS certificate or hostname verification; trust private certificates through a CA file."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b11",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "On errors, fail closed: deny access and return a generic message without stack traces or internals."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b12",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Rate-limit authentication and expensive endpoints."
+    }
+  ],
+  "cost": 0.0262007
+}

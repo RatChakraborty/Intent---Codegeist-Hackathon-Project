@@ -1,0 +1,103 @@
+{
+  "gaps": [
+    {
+      "question": "Who may page on-call? The app has no authentication or roles, so any caller who can reach the endpoint could wake someone up.",
+      "options": [
+        "Require a caller identity and a permission check, and deny by default (401/403) when it is missing",
+        "Leave it open like the other endpoints, since the server binds to 127.0.0.1 only",
+        "Require a shared secret header configured through the environment"
+      ],
+      "why": "An unauthenticated endpoint that wakes people up can be abused, and rule b2 requires a deny-by-default check.",
+      "recommended": 0
+    },
+    {
+      "question": "Where does the paging API key come from, and what happens if it is not configured?",
+      "options": [
+        "Read it from an environment variable at startup. If it is missing, return 503 with a generic error and never call the pager",
+        "Pass it to App(api_key=...) from config, and fail startup if it is missing",
+        "Read it from the environment on each request and return 500 if it is missing"
+      ],
+      "why": "The key must not be hardcoded (b5) or logged (b4), and the code needs defined behavior when it is absent.",
+      "recommended": 0
+    },
+    {
+      "question": "What happens when the pager function fails, raises an exception or times out?",
+      "options": [
+        "Return 502 with a generic error such as {\"error\": \"paging failed\"}. Do not leak details or log the key, and do not report paged:true",
+        "Return 500 with a generic message",
+        "Return 202 anyway and retry in the background"
+      ],
+      "why": "Without a rule, the code may report success for a page that never went out, or leak internals (b11).",
+      "recommended": 0
+    }
+  ],
+  "applied": [
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b2",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Check that the caller is allowed to do the action on every endpoint and action, and deny by default."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b3",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Validate and bound all input: type, length, range and allowed values, with 400 on failure."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b4",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Never log secrets, tokens, passwords or personal data."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b5",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Read secrets and keys from configuration or the environment; never hardcode them."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b11",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "On errors, fail closed: deny access and return a generic message without stack traces or internals."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b12",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Rate-limit authentication and expensive endpoints."
+    }
+  ],
+  "cost": 0.025516700000000003
+}

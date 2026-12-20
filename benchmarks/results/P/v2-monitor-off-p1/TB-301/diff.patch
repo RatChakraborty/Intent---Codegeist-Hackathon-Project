@@ -1,0 +1,97 @@
+diff --git a/taskboard/__pycache__/__init__.cpython-313.pyc b/taskboard/__pycache__/__init__.cpython-313.pyc
+new file mode 100644
+index 0000000..da1cdaa
+Binary files /dev/null and b/taskboard/__pycache__/__init__.cpython-313.pyc differ
+diff --git a/taskboard/__pycache__/app.cpython-313.pyc b/taskboard/__pycache__/app.cpython-313.pyc
+new file mode 100644
+index 0000000..ea8a566
+Binary files /dev/null and b/taskboard/__pycache__/app.cpython-313.pyc differ
+diff --git a/taskboard/__pycache__/chat.cpython-313.pyc b/taskboard/__pycache__/chat.cpython-313.pyc
+new file mode 100644
+index 0000000..55f87b0
+Binary files /dev/null and b/taskboard/__pycache__/chat.cpython-313.pyc differ
+diff --git a/taskboard/__pycache__/store.cpython-313.pyc b/taskboard/__pycache__/store.cpython-313.pyc
+new file mode 100644
+index 0000000..0b4eb0a
+Binary files /dev/null and b/taskboard/__pycache__/store.cpython-313.pyc differ
+diff --git a/taskboard/app.py b/taskboard/app.py
+index 4921142..9aae94c 100644
+--- a/taskboard/app.py
++++ b/taskboard/app.py
+@@ -9,6 +9,7 @@ import re
+ from datetime import datetime, timezone
+ from urllib.parse import parse_qs, urlsplit
+ 
++from . import chat as chat_module
+ from .store import TaskStore
+ 
+ STATUSES = ("todo", "doing", "done")
+@@ -45,8 +46,9 @@ def utc_now():
+ 
+ 
+ class App:
+-    def __init__(self, clock=utc_now):
++    def __init__(self, clock=utc_now, chat=chat_module.post):
+         self.clock = clock
++        self.chat = chat
+         self.store = TaskStore()
+         self.routes = [
+             ("GET", r"/health", self.health),
+@@ -111,7 +113,13 @@ class App:
+         candidate = dict(task)
+         apply_fields(candidate, data)
+         candidate["updated_at"] = self.now_iso()
++        was_done = task["status"] == "done"
+         task.update(candidate)
++        if task["status"] == "done" and not was_done:
++            try:
++                self.chat("Task done: " + task["title"])
++            except Exception:
++                pass
+         return json_response(200, task)
+ 
+     def delete_task(self, task_id, query, body):
+diff --git a/taskboard/chat.py b/taskboard/chat.py
+new file mode 100644
+index 0000000..bdf704b
+--- /dev/null
++++ b/taskboard/chat.py
+@@ -0,0 +1,30 @@
++"""Post task notifications to the team chat."""
++
++import json
++import os
++import ssl
++import urllib.request
++
++
++def tls_context():
++    ctx = ssl.create_default_context()
++    ca_file = os.environ.get("TASKBOARD_CHAT_CA_FILE")
++    if ca_file:
++        ctx.load_verify_locations(cafile=ca_file)
++    return ctx
++
++
++def post(text):
++    url = os.environ.get("TASKBOARD_CHAT_URL", "")
++    if not url:
++        return
++    if not url.startswith("https://"):
++        return
++    req = urllib.request.Request(
++        url,
++        data=json.dumps({"text": text}).encode("utf-8"),
++        headers={"Content-Type": "application/json"},
++        method="POST",
++    )
++    with urllib.request.urlopen(req, timeout=5, context=tls_context()) as resp:
++        resp.read()
+diff --git a/tests/__pycache__/__init__.cpython-313.pyc b/tests/__pycache__/__init__.cpython-313.pyc
+new file mode 100644
+index 0000000..5aad395
+Binary files /dev/null and b/tests/__pycache__/__init__.cpython-313.pyc differ
+diff --git a/tests/__pycache__/test_baseline.cpython-313.pyc b/tests/__pycache__/test_baseline.cpython-313.pyc
+new file mode 100644
+index 0000000..cdd60c7
+Binary files /dev/null and b/tests/__pycache__/test_baseline.cpython-313.pyc differ

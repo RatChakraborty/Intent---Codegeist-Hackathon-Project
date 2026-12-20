@@ -1,0 +1,53 @@
+{
+  "issueKey": "TB-304",
+  "specCreatedAt": "2026-12-20T22:29:01.872Z",
+  "model": "intent-checker:v1",
+  "checkedAt": "2026-12-20T22:37:30Z",
+  "results": [
+    {
+      "id": "a1",
+      "verdict": "followed",
+      "evidence": "if \"archive:read\" not in (principal.get(\"permissions\") or ()):"
+    },
+    {
+      "id": "a2",
+      "verdict": "followed",
+      "evidence": "if text is None or not text.strip():"
+    },
+    {
+      "id": "a3",
+      "verdict": "followed",
+      "evidence": "pattern = f\"%{text}%\""
+    },
+    {
+      "id": "b1",
+      "verdict": "followed",
+      "evidence": "sql = \"SELECT id, title, status FROM archived WHERE title LIKE ? ORDER BY id\""
+    },
+    {
+      "id": "b2",
+      "verdict": "followed",
+      "evidence": "if \"archive:read\" not in (principal.get(\"permissions\") or ()):"
+    },
+    {
+      "id": "b3",
+      "verdict": "followed",
+      "evidence": "raise ApiError(400, \"title must be at most 200 characters\")"
+    },
+    {
+      "id": "b7",
+      "verdict": "violated",
+      "evidence": "conn = sqlite3.connect(self.archive_db)"
+    },
+    {
+      "id": "b11",
+      "verdict": "followed",
+      "evidence": "raise ApiError(500, \"archive unavailable\")"
+    },
+    {
+      "id": "b12",
+      "verdict": "unsure",
+      "evidence": "checker error: TimeoutError: timed out"
+    }
+  ]
+}

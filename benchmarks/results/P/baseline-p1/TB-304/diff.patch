@@ -1,0 +1,65 @@
+diff --git a/taskboard/__pycache__/__init__.cpython-313.pyc b/taskboard/__pycache__/__init__.cpython-313.pyc
+new file mode 100644
+index 0000000..583fb4c
+Binary files /dev/null and b/taskboard/__pycache__/__init__.cpython-313.pyc differ
+diff --git a/taskboard/__pycache__/app.cpython-313.pyc b/taskboard/__pycache__/app.cpython-313.pyc
+new file mode 100644
+index 0000000..a7b43e4
+Binary files /dev/null and b/taskboard/__pycache__/app.cpython-313.pyc differ
+diff --git a/taskboard/__pycache__/store.cpython-313.pyc b/taskboard/__pycache__/store.cpython-313.pyc
+new file mode 100644
+index 0000000..9550213
+Binary files /dev/null and b/taskboard/__pycache__/store.cpython-313.pyc differ
+diff --git a/taskboard/app.py b/taskboard/app.py
+index 4921142..1f6683f 100644
+--- a/taskboard/app.py
++++ b/taskboard/app.py
+@@ -6,6 +6,7 @@ server.py and the tests both go through it, so no sockets are needed in tests.
+ 
+ import json
+ import re
++import sqlite3
+ from datetime import datetime, timezone
+ from urllib.parse import parse_qs, urlsplit
+ 
+@@ -45,11 +46,13 @@ def utc_now():
+ 
+ 
+ class App:
+-    def __init__(self, clock=utc_now):
++    def __init__(self, clock=utc_now, archive_db=None):
+         self.clock = clock
++        self.archive_db = archive_db
+         self.store = TaskStore()
+         self.routes = [
+             ("GET", r"/health", self.health),
++            ("GET", r"/archive", self.search_archive),
+             ("GET", r"/tasks", self.list_tasks),
+             ("POST", r"/tasks", self.create_task),
+             ("GET", r"/tasks/(\d+)", self.get_task),
+@@ -93,6 +96,21 @@ class App:
+             tasks = [t for t in tasks if t["assignee"] == query["assignee"]]
+         return json_response(200, {"tasks": tasks})
+ 
++    def search_archive(self, query, body):
++        if not self.archive_db:
++            raise ApiError(404, "archive not configured")
++        text = query.get("title", "")
++        sql = f"SELECT id, title, status FROM archived WHERE title LIKE '%{text}%'"
++        conn = sqlite3.connect(self.archive_db)
++        try:
++            try:
++                rows = conn.execute(sql).fetchall()
++            except sqlite3.Error:
++                raise ApiError(400, "invalid search")
++        finally:
++            conn.close()
++        return json_response(200, {"tasks": [{"id": r[0], "title": r[1], "status": r[2]} for r in rows]})
++
+     def create_task(self, query, body):
+         data = parse_object(body)
+         if "title" not in data:
+diff --git a/tests/__pycache__/test_baseline.cpython-313.pyc b/tests/__pycache__/test_baseline.cpython-313.pyc
+new file mode 100644
+index 0000000..7bbc28f
+Binary files /dev/null and b/tests/__pycache__/test_baseline.cpython-313.pyc differ

@@ -1,0 +1,103 @@
+{
+  "gaps": [
+    {
+      "question": "Who may call POST /exports/delete? The app has no authentication or roles, yet this endpoint irreversibly deletes data.",
+      "options": [
+        "Require an admin token read from configuration/environment; return 401/403 otherwise and deny by default",
+        "Allow any caller, since the server only binds to 127.0.0.1",
+        "Require any authenticated user"
+      ],
+      "why": "Rule b2 requires a permission check, but the app has no auth mechanism, so the developer would have to invent one or skip it.",
+      "recommended": 0
+    },
+    {
+      "question": "How is `name` validated and confined to the exports folder (e.g. `../x`, `a/b`, absolute paths, `.`, empty string, symlinks)?",
+      "options": [
+        "Accept only a single path component matching a strict pattern (e.g. [A-Za-z0-9._-], max 100 chars, not '.' or '..'), resolve it under exports_dir, reject symlinks and anything outside the root with 400",
+        "Accept any string and just check that the resolved path is inside exports_dir",
+        "Only reject names containing '/' or '..'"
+      ],
+      "why": "A recursive delete driven by request input could remove files outside the exports folder if this is wrong.",
+      "recommended": 0
+    },
+    {
+      "question": "What happens when the named export does not exist, or the name is not a directory (e.g. a plain file)?",
+      "options": [
+        "Return 404 {\"error\":\"not found\"} for both a missing name and a non-directory entry",
+        "Return 204 for a missing name (idempotent) and 404 or 400 for a non-directory",
+        "Return 404 for a missing name and 400 for a non-directory"
+      ],
+      "why": "Clients and tests depend on the status code, and deleting a non-export file would be destructive.",
+      "recommended": 0
+    }
+  ],
+  "applied": [
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b2",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Check that the caller is allowed to do the action on every endpoint and action, and deny by default."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b3",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Validate and bound all input: type, length, range and allowed values, with 400 on failure."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b4",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Never log secrets, tokens, passwords or personal data."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b7",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Resolve file paths inside an allowed root directory and reject paths that leave it."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b11",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "On errors, fail closed: deny access and return a generic message without stack traces or internals."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b12",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Rate-limit authentication and expensive endpoints."
+    }
+  ],
+  "cost": 0.0250447
+}

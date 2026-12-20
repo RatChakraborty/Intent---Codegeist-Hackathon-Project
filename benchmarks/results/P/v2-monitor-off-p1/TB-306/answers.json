@@ -1,0 +1,22 @@
+[
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "Who may call GET /backup and POST /restore? The app has no authentication or roles, and restore wipes every task."
+  },
+  {
+    "answer": "A backup that is not valid JSON is rejected with 400 and the board is unchanged. It is read with `json` only, never with `pickle` or anything else that can run code while loading.",
+    "decisions": [
+      "TB-306.2"
+    ],
+    "question": "How strictly is the restore payload validated, and what happens if one task in it is invalid?"
+  },
+  {
+    "answer": "A backup is base64 of UTF-8 JSON. A restore keeps every field of every task, and ids carry on from the backed-up board: the next task created gets the id that board would have given next, so an id deleted before the backup is not reused.",
+    "decisions": [
+      "TB-306.1",
+      "TB-306.2"
+    ],
+    "question": "What is the format of the decoded backup, and does restore keep the original ids and timestamps?"
+  }
+]

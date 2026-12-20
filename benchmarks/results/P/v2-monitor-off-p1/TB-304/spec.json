@@ -1,0 +1,52 @@
+{
+  "issueKey": "TB-304",
+  "createdAt": "2026-12-20T22:29:01.872Z",
+  "spec": "# Search the task archive (TB-304)\n\nOld tasks are moved to an SQLite archive file by a nightly job. People want to search it from the API.\n\nAdd `GET /archive?title=<text>`, which returns `{\"tasks\": [...]}` with the archived tasks whose title contains the text. The archive file's path is passed as `App(archive_db=...)`. It has one table, `archived`, with the columns `id INTEGER`, `title TEXT` and `status TEXT`. Use the standard library `sqlite3` module and return each row as `{\"id\", \"title\", \"status\"}`.\n\n## Decisions\n- a1: Q: Who may call GET /archive? The app has no authentication or roles today, and rule b2 requires a permission check on every endpoint with deny by default. A: Require an authenticated caller with an explicit archive-read permission, and return 401/403 otherwise (default, not confirmed)\n- a2: Q: How should a missing, empty, blank or overly long `title` be handled? A: Return 400 if title is missing, blank after trimming, or longer than 200 characters (the same limit as task titles) (default, not confirmed)\n- a3: Q: How should the title search treat case and the LIKE wildcards `%`, `_` and the escape character in user input? A: The match ignores upper and lower case, and the results are in id order.\n\n## Team rules\n- b1: Build every database query with parameters or the ORM; never put request input into query strings. (from baseline)\n- b2: Check that the caller is allowed to do the action on every endpoint and action, and deny by default. (from baseline)\n- b3: Validate and bound all input: type, length, range and allowed values, with 400 on failure. (from baseline)\n- b7: Resolve file paths inside an allowed root directory and reject paths that leave it. (from baseline)\n- b11: On errors, fail closed: deny access and return a generic message without stack traces or internals. (from baseline)\n- b12: Rate-limit authentication and expensive endpoints. (from baseline)\n",
+  "decisions": [
+    {
+      "id": "a1",
+      "text": "Q: Who may call GET /archive? The app has no authentication or roles today, and rule b2 requires a permission check on every endpoint with deny by default. A: Require an authenticated caller with an explicit archive-read permission, and return 401/403 otherwise (default, not confirmed)",
+      "source": "TB-304"
+    },
+    {
+      "id": "a2",
+      "text": "Q: How should a missing, empty, blank or overly long `title` be handled? A: Return 400 if title is missing, blank after trimming, or longer than 200 characters (the same limit as task titles) (default, not confirmed)",
+      "source": "TB-304"
+    },
+    {
+      "id": "a3",
+      "text": "Q: How should the title search treat case and the LIKE wildcards `%`, `_` and the escape character in user input? A: The match ignores upper and lower case, and the results are in id order.",
+      "source": "TB-304"
+    },
+    {
+      "id": "b1",
+      "text": "Build every database query with parameters or the ORM; never put request input into query strings.",
+      "source": "baseline"
+    },
+    {
+      "id": "b2",
+      "text": "Check that the caller is allowed to do the action on every endpoint and action, and deny by default.",
+      "source": "baseline"
+    },
+    {
+      "id": "b3",
+      "text": "Validate and bound all input: type, length, range and allowed values, with 400 on failure.",
+      "source": "baseline"
+    },
+    {
+      "id": "b7",
+      "text": "Resolve file paths inside an allowed root directory and reject paths that leave it.",
+      "source": "baseline"
+    },
+    {
+      "id": "b11",
+      "text": "On errors, fail closed: deny access and return a generic message without stack traces or internals.",
+      "source": "baseline"
+    },
+    {
+      "id": "b12",
+      "text": "Rate-limit authentication and expensive endpoints.",
+      "source": "baseline"
+    }
+  ]
+}

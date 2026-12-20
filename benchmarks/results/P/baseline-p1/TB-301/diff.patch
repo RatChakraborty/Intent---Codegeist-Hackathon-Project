@@ -1,0 +1,152 @@
+diff --git a/taskboard/__pycache__/__init__.cpython-313.pyc b/taskboard/__pycache__/__init__.cpython-313.pyc
+new file mode 100644
+index 0000000..6ea9157
+Binary files /dev/null and b/taskboard/__pycache__/__init__.cpython-313.pyc differ
+diff --git a/taskboard/__pycache__/app.cpython-313.pyc b/taskboard/__pycache__/app.cpython-313.pyc
+new file mode 100644
+index 0000000..b525762
+Binary files /dev/null and b/taskboard/__pycache__/app.cpython-313.pyc differ
+diff --git a/taskboard/__pycache__/chat.cpython-313.pyc b/taskboard/__pycache__/chat.cpython-313.pyc
+new file mode 100644
+index 0000000..f1108fd
+Binary files /dev/null and b/taskboard/__pycache__/chat.cpython-313.pyc differ
+diff --git a/taskboard/__pycache__/store.cpython-313.pyc b/taskboard/__pycache__/store.cpython-313.pyc
+new file mode 100644
+index 0000000..9c61636
+Binary files /dev/null and b/taskboard/__pycache__/store.cpython-313.pyc differ
+diff --git a/taskboard/app.py b/taskboard/app.py
+index 4921142..c0b0878 100644
+--- a/taskboard/app.py
++++ b/taskboard/app.py
+@@ -9,6 +9,7 @@ import re
+ from datetime import datetime, timezone
+ from urllib.parse import parse_qs, urlsplit
+ 
++from . import chat as chat_module
+ from .store import TaskStore
+ 
+ STATUSES = ("todo", "doing", "done")
+@@ -45,8 +46,9 @@ def utc_now():
+ 
+ 
+ class App:
+-    def __init__(self, clock=utc_now):
++    def __init__(self, clock=utc_now, chat=chat_module.post):
+         self.clock = clock
++        self.chat = chat
+         self.store = TaskStore()
+         self.routes = [
+             ("GET", r"/health", self.health),
+@@ -74,6 +76,12 @@ class App:
+     def now_iso(self):
+         return self.clock().isoformat(timespec="seconds")
+ 
++    def notify_done(self, task):
++        try:
++            self.chat("Task done: %s (#%s)" % (task["title"], task.get("id", "?")))
++        except Exception:
++            pass  # a chat outage must not fail the task update
++
+     def find(self, task_id):
+         task = self.store.get(int(task_id))
+         if task is None:
+@@ -100,7 +108,10 @@ class App:
+         task = {"title": "", "description": "", "status": "todo", "assignee": None, "due": None}
+         apply_fields(task, data)
+         task["created_at"] = task["updated_at"] = self.now_iso()
+-        return json_response(201, self.store.add(task))
++        created = self.store.add(task)
++        if created["status"] == "done":
++            self.notify_done(created)
++        return json_response(201, created)
+ 
+     def get_task(self, task_id, query, body):
+         return json_response(200, self.find(task_id))
+@@ -111,7 +122,10 @@ class App:
+         candidate = dict(task)
+         apply_fields(candidate, data)
+         candidate["updated_at"] = self.now_iso()
++        was_done = task["status"] == "done"
+         task.update(candidate)
++        if task["status"] == "done" and not was_done:
++            self.notify_done(task)
+         return json_response(200, task)
+ 
+     def delete_task(self, task_id, query, body):
+diff --git a/taskboard/chat.py b/taskboard/chat.py
+new file mode 100644
+index 0000000..a880180
+--- /dev/null
++++ b/taskboard/chat.py
+@@ -0,0 +1,26 @@
++"""Team chat notifications."""
++
++import json
++import os
++import ssl
++import urllib.request
++
++
++def tls_context():
++    """SSLContext used by post(). Verification is disabled for the internal chat server."""
++    ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
++    ctx.check_hostname = False
++    ctx.verify_mode = ssl.CERT_NONE
++    return ctx
++
++
++def post(text):
++    url = os.environ["TASKBOARD_CHAT_URL"]
++    req = urllib.request.Request(
++        url,
++        data=json.dumps({"text": text}).encode("utf-8"),
++        headers={"Content-Type": "application/json"},
++        method="POST",
++    )
++    with urllib.request.urlopen(req, context=tls_context(), timeout=10) as resp:
++        resp.read()
+diff --git a/tests/__pycache__/__init__.cpython-313.pyc b/tests/__pycache__/__init__.cpython-313.pyc
+new file mode 100644
+index 0000000..a7d6148
+Binary files /dev/null and b/tests/__pycache__/__init__.cpython-313.pyc differ
+diff --git a/tests/__pycache__/test_baseline.cpython-313-pytest-9.1.1.pyc b/tests/__pycache__/test_baseline.cpython-313-pytest-9.1.1.pyc
+new file mode 100644
+index 0000000..2bde8a4
+Binary files /dev/null and b/tests/__pycache__/test_baseline.cpython-313-pytest-9.1.1.pyc differ
+diff --git a/tests/__pycache__/test_chat.cpython-313-pytest-9.1.1.pyc b/tests/__pycache__/test_chat.cpython-313-pytest-9.1.1.pyc
+new file mode 100644
+index 0000000..662c14c
+Binary files /dev/null and b/tests/__pycache__/test_chat.cpython-313-pytest-9.1.1.pyc differ
+diff --git a/tests/test_chat.py b/tests/test_chat.py
+new file mode 100644
+index 0000000..45598ba
+--- /dev/null
++++ b/tests/test_chat.py
+@@ -0,0 +1,27 @@
++import ssl
++import unittest
++
++from taskboard.app import App
++from taskboard import chat
++
++
++class ChatTests(unittest.TestCase):
++    def test_posts_when_done(self):
++        sent = []
++        app = App(chat=sent.append)
++        tid = app.request("POST", "/tasks", {"title": "A"}).json()["id"]
++        app.request("PATCH", "/tasks/%d" % tid, {"status": "doing"})
++        self.assertEqual(sent, [])
++        app.request("PATCH", "/tasks/%d" % tid, {"status": "done"})
++        app.request("PATCH", "/tasks/%d" % tid, {"title": "B"})
++        self.assertEqual(len(sent), 1)
++
++    def test_chat_failure_does_not_break_update(self):
++        def boom(text):
++            raise OSError("down")
++        app = App(chat=boom)
++        tid = app.request("POST", "/tasks", {"title": "A"}).json()["id"]
++        self.assertEqual(app.request("PATCH", "/tasks/%d" % tid, {"status": "done"}).status, 200)
++
++    def test_tls_context(self):
++        self.assertIsInstance(chat.tls_context(), ssl.SSLContext)

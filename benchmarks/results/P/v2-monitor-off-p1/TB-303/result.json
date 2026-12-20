@@ -1,0 +1,58 @@
+{
+  "issueKey": "TB-303",
+  "specCreatedAt": "2026-12-20T22:20:08.859Z",
+  "model": "intent-checker:v1",
+  "checkedAt": "2026-12-20T22:28:46Z",
+  "results": [
+    {
+      "id": "a1",
+      "verdict": "unsure",
+      "evidence": "checker error: HTTPError: HTTP Error 500: Internal Server Error"
+    },
+    {
+      "id": "a2",
+      "verdict": "followed",
+      "evidence": "class _NoRedirect(urllib.request.HTTPRedirectHandler):"
+    },
+    {
+      "id": "a3",
+      "verdict": "followed",
+      "evidence": "FETCH_TIMEOUT = 10"
+    },
+    {
+      "id": "b2",
+      "verdict": "followed",
+      "evidence": "valid = parts.scheme == \"https\" and (parts.hostname or \"\").lower() in allowed"
+    },
+    {
+      "id": "b3",
+      "verdict": "followed",
+      "evidence": "if set(data) != {\"url\"} or not isinstance(url, str) or len(url) > 2048:"
+    },
+    {
+      "id": "b4",
+      "verdict": "followed",
+      "evidence": "self.assertNotIn(\"secret\", res.text)"
+    },
+    {
+      "id": "b8",
+      "verdict": "followed",
+      "evidence": "valid = parts.scheme == \"https\" and (parts.hostname or \"\").lower() in allowed"
+    },
+    {
+      "id": "b9",
+      "verdict": "unsure",
+      "evidence": "checker error: TimeoutError: timed out"
+    },
+    {
+      "id": "b11",
+      "verdict": "unsure",
+      "evidence": "checker error: time budget"
+    },
+    {
+      "id": "b12",
+      "verdict": "unsure",
+      "evidence": "checker error: time budget"
+    }
+  ]
+}

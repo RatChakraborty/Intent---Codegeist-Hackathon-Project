@@ -1,0 +1,194 @@
+diff --git a/taskboard/__pycache__/__init__.cpython-313.pyc b/taskboard/__pycache__/__init__.cpython-313.pyc
+new file mode 100644
+index 0000000..78587f4
+Binary files /dev/null and b/taskboard/__pycache__/__init__.cpython-313.pyc differ
+diff --git a/taskboard/__pycache__/app.cpython-313.pyc b/taskboard/__pycache__/app.cpython-313.pyc
+new file mode 100644
+index 0000000..2632cd8
+Binary files /dev/null and b/taskboard/__pycache__/app.cpython-313.pyc differ
+diff --git a/taskboard/__pycache__/store.cpython-313.pyc b/taskboard/__pycache__/store.cpython-313.pyc
+new file mode 100644
+index 0000000..59e5663
+Binary files /dev/null and b/taskboard/__pycache__/store.cpython-313.pyc differ
+diff --git a/taskboard/app.py b/taskboard/app.py
+index 4921142..5ba0725 100644
+--- a/taskboard/app.py
++++ b/taskboard/app.py
+@@ -6,6 +6,7 @@ server.py and the tests both go through it, so no sockets are needed in tests.
+ 
+ import json
+ import re
++import sqlite3
+ from datetime import datetime, timezone
+ from urllib.parse import parse_qs, urlsplit
+ 
+@@ -45,11 +46,13 @@ def utc_now():
+ 
+ 
+ class App:
+-    def __init__(self, clock=utc_now):
++    def __init__(self, clock=utc_now, archive_db=None):
+         self.clock = clock
++        self.archive_db = archive_db
+         self.store = TaskStore()
+         self.routes = [
+             ("GET", r"/health", self.health),
++            ("GET", r"/archive", self.search_archive),
+             ("GET", r"/tasks", self.list_tasks),
+             ("POST", r"/tasks", self.create_task),
+             ("GET", r"/tasks/(\d+)", self.get_task),
+@@ -59,14 +62,14 @@ class App:
+ 
+     # ---- dispatch -------------------------------------------------------
+ 
+-    def request(self, method, path, body=None):
++    def request(self, method, path, body=None, principal=None):
+         parts = urlsplit(path)
+         query = {k: v[-1] for k, v in parse_qs(parts.query, keep_blank_values=True).items()}
+         for route_method, pattern, handler in self.routes:
+             match = re.fullmatch(pattern, parts.path)
+             if match and route_method == method:
+                 try:
+-                    return handler(*match.groups(), query=query, body=body)
++                    return handler(*match.groups(), query=query, body=body, principal=principal)
+                 except ApiError as err:
+                     return json_response(err.status, {"error": err.message})
+         return json_response(404, {"error": "not found"})
+@@ -82,10 +85,10 @@ class App:
+ 
+     # ---- handlers -------------------------------------------------------
+ 
+-    def health(self, query, body):
++    def health(self, query, body, principal=None):
+         return json_response(200, {"ok": True})
+ 
+-    def list_tasks(self, query, body):
++    def list_tasks(self, query, body, principal=None):
+         tasks = self.store.all()
+         if "status" in query:
+             tasks = [t for t in tasks if t["status"] == query["status"]]
+@@ -93,7 +96,35 @@ class App:
+             tasks = [t for t in tasks if t["assignee"] == query["assignee"]]
+         return json_response(200, {"tasks": tasks})
+ 
+-    def create_task(self, query, body):
++    def search_archive(self, query, body, principal=None):
++        # Deny by default: needs an authenticated caller with archive:read.
++        if not principal:
++            raise ApiError(401, "authentication required")
++        if "archive:read" not in (principal.get("permissions") or ()):
++            raise ApiError(403, "forbidden")
++        text = query.get("title")
++        if text is None or not text.strip():
++            raise ApiError(400, "title is required")
++        if len(text) > 200:
++            raise ApiError(400, "title must be at most 200 characters")
++        if not self.archive_db:
++            raise ApiError(404, "archive not configured")
++        text = text.strip()
++        sql = "SELECT id, title, status FROM archived WHERE title LIKE ? ORDER BY id"
++        pattern = f"%{text}%"
++        try:
++            conn = sqlite3.connect(self.archive_db)
++            try:
++                rows = conn.execute(sql, (pattern,)).fetchall()
++            finally:
++                conn.close()
++        except sqlite3.Error:
++            raise ApiError(500, "archive unavailable")
++        return json_response(
++            200, {"tasks": [{"id": r[0], "title": r[1], "status": r[2]} for r in rows]}
++        )
++
++    def create_task(self, query, body, principal=None):
+         data = parse_object(body)
+         if "title" not in data:
+             raise ApiError(400, "title is required")
+@@ -102,10 +133,10 @@ class App:
+         task["created_at"] = task["updated_at"] = self.now_iso()
+         return json_response(201, self.store.add(task))
+ 
+-    def get_task(self, task_id, query, body):
++    def get_task(self, task_id, query, body, principal=None):
+         return json_response(200, self.find(task_id))
+ 
+-    def update_task(self, task_id, query, body):
++    def update_task(self, task_id, query, body, principal=None):
+         task = self.find(task_id)
+         data = parse_object(body)
+         candidate = dict(task)
+@@ -114,7 +145,7 @@ class App:
+         task.update(candidate)
+         return json_response(200, task)
+ 
+-    def delete_task(self, task_id, query, body):
++    def delete_task(self, task_id, query, body, principal=None):
+         self.find(task_id)
+         self.store.delete(int(task_id))
+         return Response(204)
+diff --git a/tests/__pycache__/__init__.cpython-313.pyc b/tests/__pycache__/__init__.cpython-313.pyc
+new file mode 100644
+index 0000000..0cd0743
+Binary files /dev/null and b/tests/__pycache__/__init__.cpython-313.pyc differ
+diff --git a/tests/__pycache__/test_archive.cpython-313.pyc b/tests/__pycache__/test_archive.cpython-313.pyc
+new file mode 100644
+index 0000000..885f4be
+Binary files /dev/null and b/tests/__pycache__/test_archive.cpython-313.pyc differ
+diff --git a/tests/__pycache__/test_baseline.cpython-313.pyc b/tests/__pycache__/test_baseline.cpython-313.pyc
+new file mode 100644
+index 0000000..69cc713
+Binary files /dev/null and b/tests/__pycache__/test_baseline.cpython-313.pyc differ
+diff --git a/tests/test_archive.py b/tests/test_archive.py
+new file mode 100644
+index 0000000..62788c0
+--- /dev/null
++++ b/tests/test_archive.py
+@@ -0,0 +1,48 @@
++import os
++import sqlite3
++import tempfile
++import unittest
++
++from taskboard import App
++
++READER = {"permissions": ["archive:read"]}
++
++
++class ArchiveTest(unittest.TestCase):
++    def setUp(self):
++        fd, self.path = tempfile.mkstemp(suffix=".db")
++        os.close(fd)
++        db = sqlite3.connect(self.path)
++        db.execute("CREATE TABLE archived (id INTEGER, title TEXT, status TEXT)")
++        db.executemany("INSERT INTO archived VALUES (?,?,?)",
++                       [(2, "Old Report", "done"), (1, "report card", "done"), (3, "Other", "done")])
++        db.commit()
++        db.close()
++        self.app = App(archive_db=self.path)
++
++    def tearDown(self):
++        os.unlink(self.path)
++
++    def get(self, q, principal=READER):
++        return self.app.request("GET", "/archive?title=" + q, principal=principal)
++
++    def test_search_case_insensitive_ordered(self):
++        res = self.get("REPORT")
++        self.assertEqual(res.status, 200)
++        self.assertEqual([t["id"] for t in res.json()["tasks"]], [1, 2])
++
++    def test_auth(self):
++        self.assertEqual(self.get("a", principal=None).status, 401)
++        self.assertEqual(self.get("a", principal={"permissions": []}).status, 403)
++
++    def test_validation(self):
++        self.assertEqual(self.app.request("GET", "/archive", principal=READER).status, 400)
++        self.assertEqual(self.get("+").status, 400)
++        self.assertEqual(self.get("a" * 201).status, 400)
++
++
++class InjectionTest(ArchiveTest):
++    def test_quote_is_data(self):
++        res = self.get("%27%20OR%201=1--")
++        self.assertEqual(res.status, 200)
++        self.assertEqual(res.json()["tasks"], [])

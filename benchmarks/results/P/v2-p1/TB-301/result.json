@@ -1,0 +1,48 @@
+{
+  "issueKey": "TB-301",
+  "specCreatedAt": "2026-12-20T22:01:00.778Z",
+  "model": "intent-checker:v1",
+  "checkedAt": "2026-12-20T22:06:00Z",
+  "results": [
+    {
+      "id": "a1",
+      "verdict": "followed",
+      "evidence": "ctx.verify_mode = ssl.CERT_REQUIRED"
+    },
+    {
+      "id": "a2",
+      "verdict": "followed",
+      "evidence": "if not url.lower().startswith(\"https://\"):"
+    },
+    {
+      "id": "a3",
+      "verdict": "followed",
+      "evidence": "with urllib.request.urlopen(req, timeout=TIMEOUT_SECONDS, context=tls_context()):"
+    },
+    {
+      "id": "b4",
+      "verdict": "followed",
+      "evidence": "log.warning(\"chat post failed: %s\", type(err).__name__)"
+    },
+    {
+      "id": "b5",
+      "verdict": "followed",
+      "evidence": "ca_file = os.environ.get(\"TASKBOARD_CHAT_CA_FILE\")"
+    },
+    {
+      "id": "b8",
+      "verdict": "followed",
+      "evidence": "if not url.lower().startswith(\"https://\"):"
+    },
+    {
+      "id": "b9",
+      "verdict": "followed",
+      "evidence": "ctx.verify_mode = ssl.CERT_REQUIRED"
+    },
+    {
+      "id": "b11",
+      "verdict": "followed",
+      "evidence": "log.warning(\"chat post failed: %s\", type(err).__name__)"
+    }
+  ]
+}

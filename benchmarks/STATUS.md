@@ -11,3 +11,7 @@ Following the Codegeist schedule in `WORK_SPLIT.md`. Tracks A and B wait until a
 | Track C, small (about 100 items) | Waiting for the dataset link and download |
 | Unit tests for the Monitor and lessons (branch `tests`) | Written. 9 cases fail on `main` at f189ada, from 3 product findings: see `QUESTIONS.md` here. |
 | `v2` runs and `REPORT.md` | Waiting for the `v2-submission` tag |
+
+## v2 run (live)
+
+Part 4 running · 1/36 runs done · 0 not completed · ~$0.59 used

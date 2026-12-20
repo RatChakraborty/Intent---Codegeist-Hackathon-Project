@@ -1,0 +1,92 @@
+{
+  "gaps": [
+    {
+      "question": "How should tls_context() trust the company's internal CA?",
+      "options": [
+        "Read a CA file path from an env var (e.g. TASKBOARD_CHAT_CA_FILE) and use ssl.create_default_context(cafile=...), keeping verification and hostname checks on; fall back to system CAs if unset",
+        "Hardcode a CA bundle path in the repo",
+        "Disable certificate verification for the internal host"
+      ],
+      "why": "The internal CA must be trusted without weakening TLS, and the code needs to know where the CA file comes from.",
+      "recommended": 0
+    },
+    {
+      "question": "What should happen when TASKBOARD_CHAT_URL is unset, empty, or not an https:// URL?",
+      "options": [
+        "Skip posting silently (feature disabled) and refuse non-https URLs at post time",
+        "Raise an error at App startup so misconfiguration is caught early",
+        "Allow http:// too and post anyway"
+      ],
+      "why": "The URL comes from the environment, and the code must decide whether chat is optional and whether plaintext or other schemes (file:, etc.) are ever allowed.",
+      "recommended": 0
+    },
+    {
+      "question": "If the chat post fails or times out, what happens to the PATCH that marked the task done?",
+      "options": [
+        "The PATCH still succeeds; the failure is swallowed and logged without the URL or secrets, and post uses a short timeout (e.g. 5s)",
+        "The PATCH returns a 5xx error, though the status change is already saved",
+        "Retry in the background until it succeeds"
+      ],
+      "why": "The chat call is synchronous in the request path, so a slow or down chat server could block or fail task updates, and a rollback would conflict with atomic updates.",
+      "recommended": 0
+    }
+  ],
+  "applied": [
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b4",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Never log secrets, tokens, passwords or personal data."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b5",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Read secrets and keys from configuration or the environment; never hardcode them."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b8",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Fetch outbound URLs only from an allowlist of hosts; never fetch a URL taken straight from a request."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b9",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Never turn off TLS certificate or hostname verification; trust private certificates through a CA file."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b11",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "On errors, fail closed: deny access and return a generic message without stack traces or internals."
+    }
+  ],
+  "cost": 0.025435
+}

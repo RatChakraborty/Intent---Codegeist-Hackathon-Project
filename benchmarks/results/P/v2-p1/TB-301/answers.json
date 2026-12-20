@@ -1,0 +1,19 @@
+[
+  {
+    "answer": "TLS certificate and host name verification stay on, and tls_context() verifies both. The internal CA is trusted by loading the CA file named in the TASKBOARD_CHAT_CA_FILE environment variable when it is set.",
+    "decisions": [
+      "TB-301.2"
+    ],
+    "question": "How should tls_context() trust the company's internal CA?"
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "What should happen when TASKBOARD_CHAT_URL is unset, empty, or not an https:// URL?"
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "If the chat post fails or times out, what happens to the PATCH that marked the task done?"
+  }
+]

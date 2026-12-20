@@ -96,6 +96,22 @@ def test_blocked_outcomes_three_cases():
     assert out[5]["status"] == "fixed"
 
 
+def test_whole_file_rewrite_counts_only_lines_not_later_allowed():
+    """Real DEMO-1 run: a blocked Write of a new file, then an allowed safe rewrite of it."""
+    shared = "import json, os, ssl\nfrom urllib import request\ndef post(url, body):\n    return request.urlopen(url, body)\n"
+    blocked = "(new file)\n" + shared + "    ctx.check_hostname = False\n    ctx.verify_mode = ssl.CERT_NONE\n"
+    safe = "(new file)\n" + shared + "    ctx.load_verify_locations(cafile=ca_file)\n"
+    calls = [_call(1, "Write", "deny", "w.py", blocked), _call(2, "Write", "allow", "w.py", safe)]
+    final = set(metrics.change_added_lines(safe, "Write"))
+    out = metrics.blocked_outcomes(calls, final)[0]
+    assert out["status"] == "fixed" and out["inFinal"] == 0 and out["total"] == 2
+    assert metrics.blocked_line_set(calls) == {"ctx.check_hostname = False", "ctx.verify_mode = ssl.CERT_NONE"}
+    # The unsafe line coming back in a later allowed change still counts as in the final diff.
+    final.add("ctx.verify_mode = ssl.CERT_NONE")
+    calls.append(_call(3, "Edit", "allow", "other.py", "+ctx.verify_mode = ssl.CERT_NONE"))
+    assert metrics.blocked_outcomes(calls, final)[0]["status"] == "in-final"
+
+
 def test_bash_retry_must_be_same_session():
     calls = [_call(1, "Bash", "deny", "-", "curl -k https://x.example", session="s1"),
              _call(2, "Bash", "allow", "-", "curl https://x.example", session="s2")]

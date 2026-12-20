@@ -40,6 +40,6 @@ python3 -m pytest dashboard/tests -q
 
 | | |
 |---|---|
-| ![Summary](screenshots/summary.png) | ![Timeline](screenshots/timeline.png) |
-| ![Monitor](screenshots/monitor.png) | ![Checker](screenshots/checker.png) |
-| ![Code](screenshots/code.png) | ![Questions](screenshots/questions.png) |
+| ![Summary](screenshots/demo-1/summary.png) | ![Timeline](screenshots/demo-1/timeline.png) |
+| ![Monitor](screenshots/demo-1/monitor.png) | ![Checker](screenshots/demo-1/checker.png) |
+| ![Code](screenshots/demo-1/code.png) | ![Questions](screenshots/demo-1/questions.png) |

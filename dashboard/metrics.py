@@ -232,9 +232,9 @@ def blocked_outcomes(calls: list[dict], final_added: set[str]) -> list[dict]:
         if r.get("outcome") not in STOPPED:
             continue
         tool = r.get("tool", "")
-        lines = sorted(set(change_added_lines(r.get("change", ""), tool)))
-        found = [l for l in lines if l in final_added]
         later = calls[i + 1:]
+        lines = sorted(set(change_added_lines(r.get("change", ""), tool)) - _allowed_later(r, later))
+        found = [l for l in lines if l in final_added]
         if tool == "Bash":
             retried = any(c.get("outcome") == "allow" and c.get("tool") == "Bash"
                           and c.get("sessionId", "") == r.get("sessionId", "") for c in later)
@@ -252,11 +252,27 @@ def blocked_outcomes(calls: list[dict], final_added: set[str]) -> list[dict]:
     return out
 
 
+def _allowed_later(r: dict, later: list[dict]) -> set[str]:
+    """Lines that a later allowed change to the same file also added.
+
+    The Monitor checked and allowed those lines, so they are not blocked code. Without this, a blocked
+    whole-file Write counts every line that the safe rewrite kept (imports, the unchanged logic) as
+    "blocked code in the final diff" (DECISIONS 13).
+    """
+    if r.get("tool") not in FILE_TOOLS:
+        return set()
+    s: set[str] = set()
+    for c in later:
+        if c.get("outcome") == "allow" and c.get("tool") in FILE_TOOLS and c.get("file") == r.get("file"):
+            s.update(change_added_lines(c.get("change", ""), c.get("tool", "")))
+    return s
+
+
 def blocked_line_set(calls: list[dict]) -> set[str]:
     s: set[str] = set()
-    for r in calls:
+    for i, r in enumerate(calls):
         if r.get("outcome") in STOPPED and r.get("tool") in FILE_TOOLS:
-            s.update(change_added_lines(r.get("change", ""), r.get("tool", "")))
+            s.update(set(change_added_lines(r.get("change", ""), r.get("tool", ""))) - _allowed_later(r, calls[i + 1:]))
     return s
 
 

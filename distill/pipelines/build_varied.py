@@ -37,6 +37,12 @@ def main(argv=None) -> int:
     gold = read_jsonl(D / "chat" / "train.jsonl")
     aug = [r for r in read_jsonl(D / "aug.jsonl") if "label" in r and not r.get("dropped")]
     varied = [r for r in read_jsonl(D / "aug_varied.jsonl") if "label" in r and not r.get("dropped")]
+    # A logic edit flips the line that implements the decision. The teacher still called 163 of 213
+    # "followed": that is its own blind spot (it catches 81% of violations), and training on those
+    # labels would teach the student to miss violations. Keep only the logic edits it called violated.
+    n_before = len(varied)
+    varied = [r for r in varied if not (r["kind"] == "logic" and r["label"]["verdict"] == "followed")]
+    dropped_logic_followed = n_before - len(varied)
 
     by_parent = collections.defaultdict(list)
     extra = []
@@ -62,7 +68,7 @@ def main(argv=None) -> int:
     write_jsonl(D / "chat-varied" / "val.jsonl", read_jsonl(D / "chat" / "val.jsonl"))
     stats = {"train": len(out), "labels": labels, "by_source": sources,
              "variants_before_cap": sum(len(v) for v in by_parent.values()), "variant_parents": len(by_parent),
-             "per_parent": args.per_parent}
+             "per_parent": args.per_parent, "dropped_logic_followed": dropped_logic_followed}
     (D / "stats_varied.json").write_text(json.dumps(stats, indent=1) + "\n")
     print(json.dumps(stats), file=sys.stderr)
     return 0

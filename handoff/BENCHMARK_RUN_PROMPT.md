@@ -90,6 +90,13 @@ The run plan is `handoff/V2_BENCHMARK_PLAN.md` on `origin/main`. Read it in full
       - Run Track D, `v2`, 2 passes, with `INTENT_MODEL` / `INTENT_MONITOR_MODEL` set to the student tags. Where the hand-over says `none`, use the ft tag.
    3. **Part 4** (optional pressure track), only if both hold: Parts 1 and 3 are done, and it is before Dec 21, 15:00 Pacific.
 
+**Progress on GitHub (runner role only):** the project owner watches the run from GitHub. Keep a section at the top of `benchmarks/STATUS.md` on the `benchmarks` branch titled `## v2 run (live)`, and update it, then commit and push:
+- when a part starts or finishes;
+- at most once an hour while a part runs;
+- whenever something blocks the run.
+
+Each update is one line, for example: `2026-12-21 03:10 UTC · Part 1 running · 34/80 runs done · 0 failed · ~$9 used · ft Monitor intent-monitor:v1`. Counts only: no item names, ticket text or code.
+
 8. **When the last part has finished:**
    - Write `benchmarks/REPORT.md` as the plan says: aggregates only, the new v2 columns, the deny appendix, known limits.
    - Commit and push it on the `benchmarks` branch.

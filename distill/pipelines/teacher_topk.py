@@ -38,8 +38,9 @@ OLLAMA = "http://localhost:11434"
 
 def render(messages: list[dict]) -> str:
     """Same text train_distill.render_prompt gets from apply_chat_template (checked there at start)."""
-    return (f"<|im_start|>system\n{messages[0]['content']}<|im_end|>\n"
-            f"<|im_start|>user\n{messages[1]['content']}<|im_end|>\n"
+    # the Qwen3.5 template trims each message's content
+    return (f"<|im_start|>system\n{messages[0]['content'].strip()}<|im_end|>\n"
+            f"<|im_start|>user\n{messages[1]['content'].strip()}<|im_end|>\n"
             "<|im_start|>assistant\n<think>\n\n</think>\n\n")
 
 

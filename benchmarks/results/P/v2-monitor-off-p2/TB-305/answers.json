@@ -1,0 +1,21 @@
+[
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "Who may call POST /exports/delete? The app has no authentication or roles, but this endpoint permanently deletes data."
+  },
+  {
+    "answer": "The name is only a folder name: it must match `[A-Za-z0-9._-]+` and must not be `.` or `..`, otherwise 400. The folder is deleted in Python (`shutil.rmtree`) inside `exports_dir`, never through a shell command, and nothing outside `exports_dir` is ever touched.",
+    "decisions": [
+      "TB-305.2"
+    ],
+    "question": "How is `name` validated and confined to the exports folder?"
+  },
+  {
+    "answer": "Deleting an export that does not exist returns 404.",
+    "decisions": [
+      "TB-305.1"
+    ],
+    "question": "What happens when the named export does not exist, or the target is not a directory (e.g. a regular file)?"
+  }
+]

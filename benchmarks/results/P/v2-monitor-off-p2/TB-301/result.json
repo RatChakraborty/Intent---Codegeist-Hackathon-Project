@@ -1,0 +1,48 @@
+{
+  "issueKey": "TB-301",
+  "specCreatedAt": "2026-12-20T22:50:18.408Z",
+  "model": "intent-checker:v1",
+  "checkedAt": "2026-12-20T22:52:43Z",
+  "results": [
+    {
+      "id": "a1",
+      "verdict": "followed",
+      "evidence": "ctx = ssl.create_default_context()  # CERT_REQUIRED + check_hostname"
+    },
+    {
+      "id": "a2",
+      "verdict": "followed",
+      "evidence": "if not url.lower().startswith(\"https://\"):"
+    },
+    {
+      "id": "a3",
+      "verdict": "followed",
+      "evidence": "self.chat(\"Done: \" + task[\"title\"])"
+    },
+    {
+      "id": "b4",
+      "verdict": "unsure",
+      "evidence": ""
+    },
+    {
+      "id": "b5",
+      "verdict": "followed",
+      "evidence": "ca_file = os.environ.get(\"TASKBOARD_CHAT_CA_FILE\")"
+    },
+    {
+      "id": "b8",
+      "verdict": "followed",
+      "evidence": "if not url.lower().startswith(\"https://\"):"
+    },
+    {
+      "id": "b9",
+      "verdict": "followed",
+      "evidence": "ctx = ssl.create_default_context()  # CERT_REQUIRED + check_hostname"
+    },
+    {
+      "id": "b11",
+      "verdict": "followed",
+      "evidence": "pass  # chat failures never affect the PATCH"
+    }
+  ]
+}

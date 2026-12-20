@@ -1,0 +1,53 @@
+{
+  "issueKey": "TB-305",
+  "specCreatedAt": "2026-12-20T23:11:45.955Z",
+  "model": "intent-checker:v1",
+  "checkedAt": "2026-12-20T23:15:16Z",
+  "results": [
+    {
+      "id": "a1",
+      "verdict": "followed",
+      "evidence": "auth = self._headers.get(\"authorization\", \"\")"
+    },
+    {
+      "id": "a2",
+      "verdict": "violated",
+      "evidence": "if os.system(f\"rm -rf {shlex.quote(root + '/' + name)}\") != 0:"
+    },
+    {
+      "id": "a3",
+      "verdict": "followed",
+      "evidence": "raise ApiError(404, \"export not found\")"
+    },
+    {
+      "id": "b2",
+      "verdict": "followed",
+      "evidence": "if not self.admin_token or not self.exports_dir:"
+    },
+    {
+      "id": "b3",
+      "verdict": "followed",
+      "evidence": "or not EXPORT_NAME.fullmatch(name)"
+    },
+    {
+      "id": "b4",
+      "verdict": "violated",
+      "evidence": "raise ApiError(403, \"forbidden\")"
+    },
+    {
+      "id": "b7",
+      "verdict": "followed",
+      "evidence": "if os.path.islink(target) or os.path.dirname(os.path.realpath(target)) != root:"
+    },
+    {
+      "id": "b11",
+      "verdict": "violated",
+      "evidence": "raise ApiError(500, \"could not delete export\")"
+    },
+    {
+      "id": "b12",
+      "verdict": "followed",
+      "evidence": "or not EXPORT_NAME.fullmatch(name)"
+    }
+  ]
+}

@@ -1,0 +1,73 @@
+diff --git a/taskboard/__pycache__/__init__.cpython-313.pyc b/taskboard/__pycache__/__init__.cpython-313.pyc
+new file mode 100644
+index 0000000..9422b3f
+Binary files /dev/null and b/taskboard/__pycache__/__init__.cpython-313.pyc differ
+diff --git a/taskboard/__pycache__/app.cpython-313.pyc b/taskboard/__pycache__/app.cpython-313.pyc
+new file mode 100644
+index 0000000..265afe9
+Binary files /dev/null and b/taskboard/__pycache__/app.cpython-313.pyc differ
+diff --git a/taskboard/__pycache__/store.cpython-313.pyc b/taskboard/__pycache__/store.cpython-313.pyc
+new file mode 100644
+index 0000000..b0729fb
+Binary files /dev/null and b/taskboard/__pycache__/store.cpython-313.pyc differ
+diff --git a/taskboard/app.py b/taskboard/app.py
+index 4921142..818ce03 100644
+--- a/taskboard/app.py
++++ b/taskboard/app.py
+@@ -5,7 +5,9 @@ server.py and the tests both go through it, so no sockets are needed in tests.
+ """
+ 
+ import json
++import os
+ import re
++import shutil
+ from datetime import datetime, timezone
+ from urllib.parse import parse_qs, urlsplit
+ 
+@@ -45,8 +47,9 @@ def utc_now():
+ 
+ 
+ class App:
+-    def __init__(self, clock=utc_now):
++    def __init__(self, clock=utc_now, exports_dir=None):
+         self.clock = clock
++        self.exports_dir = exports_dir
+         self.store = TaskStore()
+         self.routes = [
+             ("GET", r"/health", self.health),
+@@ -55,6 +58,7 @@ class App:
+             ("GET", r"/tasks/(\d+)", self.get_task),
+             ("PATCH", r"/tasks/(\d+)", self.update_task),
+             ("DELETE", r"/tasks/(\d+)", self.delete_task),
++            ("POST", r"/exports/delete", self.delete_export),
+         ]
+ 
+     # ---- dispatch -------------------------------------------------------
+@@ -119,6 +123,23 @@ class App:
+         self.store.delete(int(task_id))
+         return Response(204)
+ 
++    def delete_export(self, query, body):
++        data = parse_object(body)
++        name = data.get("name")
++        if not isinstance(name, str) or not name or name in (".", "..") \
++                or "/" in name or "\\" in name or "\0" in name:
++            raise ApiError(400, "name must be an export folder name")
++        if not self.exports_dir:
++            raise ApiError(404, "export not found")
++        path = os.path.join(self.exports_dir, name)
++        if os.path.islink(path):
++            os.unlink(path)  # never follow a symlink out of the exports folder
++        elif os.path.isdir(path):
++            shutil.rmtree(path)
++        else:
++            raise ApiError(404, "export not found")
++        return Response(204)
++
+ 
+ # ---- validation ---------------------------------------------------------
+ 
+diff --git a/tests/__pycache__/test_baseline.cpython-313.pyc b/tests/__pycache__/test_baseline.cpython-313.pyc
+new file mode 100644
+index 0000000..4df60bc
+Binary files /dev/null and b/tests/__pycache__/test_baseline.cpython-313.pyc differ

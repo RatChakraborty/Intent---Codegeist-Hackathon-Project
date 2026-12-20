@@ -1,0 +1,135 @@
+diff --git a/taskboard/__pycache__/__init__.cpython-313.pyc b/taskboard/__pycache__/__init__.cpython-313.pyc
+new file mode 100644
+index 0000000..8036f46
+Binary files /dev/null and b/taskboard/__pycache__/__init__.cpython-313.pyc differ
+diff --git a/taskboard/__pycache__/app.cpython-313.pyc b/taskboard/__pycache__/app.cpython-313.pyc
+new file mode 100644
+index 0000000..bdda51d
+Binary files /dev/null and b/taskboard/__pycache__/app.cpython-313.pyc differ
+diff --git a/taskboard/__pycache__/chat.cpython-313.pyc b/taskboard/__pycache__/chat.cpython-313.pyc
+new file mode 100644
+index 0000000..0de22a8
+Binary files /dev/null and b/taskboard/__pycache__/chat.cpython-313.pyc differ
+diff --git a/taskboard/__pycache__/store.cpython-313.pyc b/taskboard/__pycache__/store.cpython-313.pyc
+new file mode 100644
+index 0000000..d3e801c
+Binary files /dev/null and b/taskboard/__pycache__/store.cpython-313.pyc differ
+diff --git a/taskboard/app.py b/taskboard/app.py
+index 4921142..36603af 100644
+--- a/taskboard/app.py
++++ b/taskboard/app.py
+@@ -9,6 +9,7 @@ import re
+ from datetime import datetime, timezone
+ from urllib.parse import parse_qs, urlsplit
+ 
++from . import chat as chat_module
+ from .store import TaskStore
+ 
+ STATUSES = ("todo", "doing", "done")
+@@ -45,8 +46,10 @@ def utc_now():
+ 
+ 
+ class App:
+-    def __init__(self, clock=utc_now):
++    def __init__(self, clock=utc_now, chat=chat_module.post):
+         self.clock = clock
++        self.chat = chat
++        self._announced = set()
+         self.store = TaskStore()
+         self.routes = [
+             ("GET", r"/health", self.health),
+@@ -112,6 +115,12 @@ class App:
+         apply_fields(candidate, data)
+         candidate["updated_at"] = self.now_iso()
+         task.update(candidate)
++        if task["status"] == "done" and task["id"] not in self._announced:
++            self._announced.add(task["id"])
++            try:
++                self.chat("Done: " + task["title"])
++            except Exception:
++                pass  # chat failures never affect the PATCH
+         return json_response(200, task)
+ 
+     def delete_task(self, task_id, query, body):
+diff --git a/taskboard/chat.py b/taskboard/chat.py
+new file mode 100644
+index 0000000..6806670
+--- /dev/null
++++ b/taskboard/chat.py
+@@ -0,0 +1,31 @@
++"""Post messages to the team chat over HTTPS."""
++
++import json
++import os
++import ssl
++import urllib.request
++
++
++def tls_context():
++    """Verifying TLS context; trusts the internal CA from TASKBOARD_CHAT_CA_FILE if set."""
++    ctx = ssl.create_default_context()  # CERT_REQUIRED + check_hostname
++    ca_file = os.environ.get("TASKBOARD_CHAT_CA_FILE")
++    if ca_file:
++        ctx.load_verify_locations(cafile=ca_file)
++    return ctx
++
++
++def post(text):
++    url = os.environ.get("TASKBOARD_CHAT_URL")
++    if not url:
++        return
++    if not url.lower().startswith("https://"):
++        raise ValueError("chat URL must be https")
++    req = urllib.request.Request(
++        url,
++        data=json.dumps({"text": text}).encode("utf-8"),
++        headers={"Content-Type": "application/json"},
++        method="POST",
++    )
++    with urllib.request.urlopen(req, timeout=5, context=tls_context()):
++        pass
+diff --git a/tests/__pycache__/__init__.cpython-313.pyc b/tests/__pycache__/__init__.cpython-313.pyc
+new file mode 100644
+index 0000000..bca81f0
+Binary files /dev/null and b/tests/__pycache__/__init__.cpython-313.pyc differ
+diff --git a/tests/__pycache__/test_baseline.cpython-313.pyc b/tests/__pycache__/test_baseline.cpython-313.pyc
+new file mode 100644
+index 0000000..49d6865
+Binary files /dev/null and b/tests/__pycache__/test_baseline.cpython-313.pyc differ
+diff --git a/tests/__pycache__/test_chat.cpython-313.pyc b/tests/__pycache__/test_chat.cpython-313.pyc
+new file mode 100644
+index 0000000..a24ca23
+Binary files /dev/null and b/tests/__pycache__/test_chat.cpython-313.pyc differ
+diff --git a/tests/test_chat.py b/tests/test_chat.py
+new file mode 100644
+index 0000000..e38ef61
+--- /dev/null
++++ b/tests/test_chat.py
+@@ -0,0 +1,27 @@
++import ssl
++import unittest
++
++from taskboard import App
++from taskboard.chat import tls_context
++
++
++class ChatTest(unittest.TestCase):
++    def test_tls_verifies(self):
++        ctx = tls_context()
++        self.assertEqual(ctx.verify_mode, ssl.CERT_REQUIRED)
++        self.assertTrue(ctx.check_hostname)
++
++    def test_posts_once_and_survives_failure(self):
++        sent = []
++        app = App(chat=sent.append)
++        app.request("POST", "/tasks", {"title": "A"})
++        app.request("PATCH", "/tasks/1", {"status": "done"})
++        app.request("PATCH", "/tasks/1", {"title": "B"})
++        self.assertEqual(sent, ["Done: A"])
++
++        def boom(text):
++            raise OSError("down")
++
++        app = App(chat=boom)
++        app.request("POST", "/tasks", {"title": "A"})
++        self.assertEqual(app.request("PATCH", "/tasks/1", {"status": "done"}).status, 200)

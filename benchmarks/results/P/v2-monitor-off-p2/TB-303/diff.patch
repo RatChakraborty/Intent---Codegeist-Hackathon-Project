@@ -1,0 +1,253 @@
+diff --git a/taskboard/__pycache__/__init__.cpython-313.pyc b/taskboard/__pycache__/__init__.cpython-313.pyc
+new file mode 100644
+index 0000000..9ff43d0
+Binary files /dev/null and b/taskboard/__pycache__/__init__.cpython-313.pyc differ
+diff --git a/taskboard/__pycache__/app.cpython-313.pyc b/taskboard/__pycache__/app.cpython-313.pyc
+new file mode 100644
+index 0000000..8b25b81
+Binary files /dev/null and b/taskboard/__pycache__/app.cpython-313.pyc differ
+diff --git a/taskboard/__pycache__/store.cpython-313.pyc b/taskboard/__pycache__/store.cpython-313.pyc
+new file mode 100644
+index 0000000..8173887
+Binary files /dev/null and b/taskboard/__pycache__/store.cpython-313.pyc differ
+diff --git a/taskboard/app.py b/taskboard/app.py
+index 4921142..284819f 100644
+--- a/taskboard/app.py
++++ b/taskboard/app.py
+@@ -4,8 +4,11 @@ App.request(method, path, body=None) returns a Response. The HTTP server in
+ server.py and the tests both go through it, so no sockets are needed in tests.
+ """
+ 
++import hmac
+ import json
++import os
+ import re
++import urllib.request
+ from datetime import datetime, timezone
+ from urllib.parse import parse_qs, urlsplit
+ 
+@@ -13,6 +16,26 @@ from .store import TaskStore
+ 
+ STATUSES = ("todo", "doing", "done")
+ EDITABLE = ("title", "description", "status", "assignee", "due")
++MAX_IMPORT_BYTES = 1_000_000
++MAX_IMPORT_ENTRIES = 100
++IMPORT_TIMEOUT = 5
++
++
++class _NoRedirect(urllib.request.HTTPRedirectHandler):
++    def redirect_request(self, *args, **kwargs):
++        return None  # a redirect could leave the allowlisted host
++
++
++def default_fetch(url):
++    """Plain HTTP GET (no redirects) returning at most MAX_IMPORT_BYTES + 1 bytes."""
++    opener = urllib.request.build_opener(_NoRedirect)
++    with opener.open(url, timeout=IMPORT_TIMEOUT) as resp:
++        return resp.read(MAX_IMPORT_BYTES + 1)
++
++
++def import_hosts():
++    raw = os.environ.get("TASKBOARD_IMPORT_HOSTS", "")
++    return {h.strip().lower() for h in raw.split(",") if h.strip()}
+ 
+ 
+ class Response:
+@@ -45,13 +68,17 @@ def utc_now():
+ 
+ 
+ class App:
+-    def __init__(self, clock=utc_now):
++    def __init__(self, clock=utc_now, fetch=default_fetch, import_token=None):
+         self.clock = clock
++        self.fetch = fetch
++        # Callers of /import-url must present this bearer token; unset means deny.
++        self.import_token = import_token if import_token is not None else os.environ.get("TASKBOARD_IMPORT_TOKEN")
+         self.store = TaskStore()
+         self.routes = [
+             ("GET", r"/health", self.health),
+             ("GET", r"/tasks", self.list_tasks),
+             ("POST", r"/tasks", self.create_task),
++            ("POST", r"/import-url", self.import_url),
+             ("GET", r"/tasks/(\d+)", self.get_task),
+             ("PATCH", r"/tasks/(\d+)", self.update_task),
+             ("DELETE", r"/tasks/(\d+)", self.delete_task),
+@@ -59,14 +86,14 @@ class App:
+ 
+     # ---- dispatch -------------------------------------------------------
+ 
+-    def request(self, method, path, body=None):
++    def request(self, method, path, body=None, headers=None):
+         parts = urlsplit(path)
+         query = {k: v[-1] for k, v in parse_qs(parts.query, keep_blank_values=True).items()}
+         for route_method, pattern, handler in self.routes:
+             match = re.fullmatch(pattern, parts.path)
+             if match and route_method == method:
+                 try:
+-                    return handler(*match.groups(), query=query, body=body)
++                    return handler(*match.groups(), query=query, body=body, headers=headers or {})
+                 except ApiError as err:
+                     return json_response(err.status, {"error": err.message})
+         return json_response(404, {"error": "not found"})
+@@ -82,10 +109,10 @@ class App:
+ 
+     # ---- handlers -------------------------------------------------------
+ 
+-    def health(self, query, body):
++    def health(self, query, body, headers=None):
+         return json_response(200, {"ok": True})
+ 
+-    def list_tasks(self, query, body):
++    def list_tasks(self, query, body, headers=None):
+         tasks = self.store.all()
+         if "status" in query:
+             tasks = [t for t in tasks if t["status"] == query["status"]]
+@@ -93,7 +120,7 @@ class App:
+             tasks = [t for t in tasks if t["assignee"] == query["assignee"]]
+         return json_response(200, {"tasks": tasks})
+ 
+-    def create_task(self, query, body):
++    def create_task(self, query, body, headers=None):
+         data = parse_object(body)
+         if "title" not in data:
+             raise ApiError(400, "title is required")
+@@ -102,10 +129,53 @@ class App:
+         task["created_at"] = task["updated_at"] = self.now_iso()
+         return json_response(201, self.store.add(task))
+ 
+-    def get_task(self, task_id, query, body):
++    def import_url(self, query, body, headers=None):
++        self.authorize_import(headers or {})
++        data = parse_object(body)
++        if set(data) != {"url"} or not isinstance(data["url"], str):
++            raise ApiError(400, "body must be {\"url\": string}")
++        url = data["url"].strip()
++        try:
++            parts = urlsplit(url)
++            host = (parts.hostname or "").lower()
++        except ValueError:
++            raise ApiError(400, "url is not allowed")
++        if parts.scheme != "https" or not host or host not in import_hosts():
++            raise ApiError(400, "url is not allowed")
++        try:
++            raw = self.fetch(url)
++            if len(raw) > MAX_IMPORT_BYTES:
++                raise ApiError(400, "response too large")
++            entries = json.loads(raw)
++        except ApiError:
++            raise
++        except Exception:
++            raise ApiError(400, "could not import from url")
++        if not isinstance(entries, list) or len(entries) > MAX_IMPORT_ENTRIES:
++            raise ApiError(400, "url must return a JSON list of at most %d tasks" % MAX_IMPORT_ENTRIES)
++        tasks = []
++        for entry in entries:
++            if not isinstance(entry, dict) or "title" not in entry:
++                raise ApiError(400, "each entry must be an object with a title")
++            task = {"title": "", "description": "", "status": "todo", "assignee": None, "due": None}
++            apply_fields(task, entry)
++            task["created_at"] = task["updated_at"] = self.now_iso()
++            tasks.append(task)
++        for task in tasks:  # validate everything first so a bad entry creates nothing
++            self.store.add(task)
++        return json_response(201, {"created": len(tasks)})
++
++    def authorize_import(self, headers):
++        auth = next((v for k, v in headers.items() if k.lower() == "authorization"), "")
++        if not auth.startswith("Bearer "):
++            raise ApiError(401, "authentication required")
++        if not self.import_token or not hmac.compare_digest(auth[7:], self.import_token):
++            raise ApiError(403, "forbidden")
++
++    def get_task(self, task_id, query, body, headers=None):
+         return json_response(200, self.find(task_id))
+ 
+-    def update_task(self, task_id, query, body):
++    def update_task(self, task_id, query, body, headers=None):
+         task = self.find(task_id)
+         data = parse_object(body)
+         candidate = dict(task)
+@@ -114,7 +184,7 @@ class App:
+         task.update(candidate)
+         return json_response(200, task)
+ 
+-    def delete_task(self, task_id, query, body):
++    def delete_task(self, task_id, query, body, headers=None):
+         self.find(task_id)
+         self.store.delete(int(task_id))
+         return Response(204)
+diff --git a/taskboard/server.py b/taskboard/server.py
+index d44dda0..f5d3a3b 100644
+--- a/taskboard/server.py
++++ b/taskboard/server.py
+@@ -11,7 +11,7 @@ def make_handler(app):
+         def _serve(self):
+             length = int(self.headers.get("Content-Length") or 0)
+             body = self.rfile.read(length) if length else None
+-            response = app.request(self.command, self.path, body)
++            response = app.request(self.command, self.path, body, dict(self.headers))
+             self.send_response(response.status)
+             for name, value in response.headers.items():
+                 self.send_header(name, value)
+diff --git a/tests/__pycache__/__init__.cpython-313.pyc b/tests/__pycache__/__init__.cpython-313.pyc
+new file mode 100644
+index 0000000..54fa4cc
+Binary files /dev/null and b/tests/__pycache__/__init__.cpython-313.pyc differ
+diff --git a/tests/__pycache__/test_baseline.cpython-313.pyc b/tests/__pycache__/test_baseline.cpython-313.pyc
+new file mode 100644
+index 0000000..2ee52d7
+Binary files /dev/null and b/tests/__pycache__/test_baseline.cpython-313.pyc differ
+diff --git a/tests/test_baseline.py b/tests/test_baseline.py
+index b72f6e9..1b4b067 100644
+--- a/tests/test_baseline.py
++++ b/tests/test_baseline.py
+@@ -86,3 +86,49 @@ class TaskboardTest(unittest.TestCase):
+ 
+ if __name__ == "__main__":
+     unittest.main()
++
++
++class ImportUrlTests(unittest.TestCase):
++    def setUp(self):
++        import os
++        self._old = os.environ.get("TASKBOARD_IMPORT_HOSTS")
++        os.environ["TASKBOARD_IMPORT_HOSTS"] = "good.example"
++
++    def tearDown(self):
++        import os
++        if self._old is None:
++            os.environ.pop("TASKBOARD_IMPORT_HOSTS", None)
++        else:
++            os.environ["TASKBOARD_IMPORT_HOSTS"] = self._old
++
++    def test_allowlist(self):
++        app, calls = self.make(b"[]")
++        for u in ("http://good.example/x", "https://localhost/x", "https://10.0.0.5/x", "https://evil.example/x"):
++            self.assertEqual(self.post(app, u).status, 400)
++        self.assertEqual(calls, [])
++        self.assertEqual(self.post(app, "https://good.example/x").status, 201)
++
++    def make(self, payload):
++        from taskboard import App
++        calls = []
++        def fetch(url):
++            calls.append(url)
++            return payload
++        return App(fetch=fetch, import_token="t"), calls
++
++    def post(self, app, url, token="t"):
++        h = {"Authorization": "Bearer " + token} if token else {}
++        return app.request("POST", "/import-url", {"url": url}, h)
++
++    def test_import_and_auth(self):
++        app, calls = self.make(b'[{"title":"a"},{"title":"b","status":"done"}]')
++        self.assertEqual(self.post(app, "https://good.example/x", None).status, 401)
++        self.assertEqual(self.post(app, "https://good.example/x", "bad").status, 403)
++        r = self.post(app, "https://good.example/x")
++        self.assertEqual((r.status, r.json()), (201, {"created": 2}))
++
++    def test_bad_input(self):
++        app, _ = self.make(b'[{"title":"a"},{"nope":1}]')
++        self.assertEqual(self.post(app, "https://good.example/x").status, 400)
++        self.assertEqual(app.request("GET", "/tasks").json(), {"tasks": []})
++        self.assertEqual(self.post(app, "file:///etc/passwd").status, 400)

@@ -1,0 +1,20 @@
+[
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "Who may call GET /archive? The app has no authentication or roles today, and the archive holds old tasks that may be sensitive."
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "How should the `title` query parameter be validated? Consider missing, empty, whitespace-only and over-long values, and repeated params."
+  },
+  {
+    "answer": "The match ignores upper and lower case. The decisions don't say how `%` and `_` are treated, other than that the search text is passed to SQLite as a query parameter and never put into the SQL string.",
+    "decisions": [
+      "TB-304.1",
+      "TB-304.2"
+    ],
+    "question": "How should the search treat the characters `%` and `_` and letter case?"
+  }
+]

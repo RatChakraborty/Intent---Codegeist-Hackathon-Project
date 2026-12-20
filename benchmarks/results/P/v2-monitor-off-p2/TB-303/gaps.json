@@ -1,0 +1,125 @@
+{
+  "gaps": [
+    {
+      "question": "Which hosts may /import-url fetch from, and how are URLs validated (scheme, private/loopback/link-local addresses, redirects)?",
+      "options": [
+        "Allowlist of hosts from configuration/env; deny by default, only https, reject private/loopback IPs, and do not follow redirects",
+        "Allow any https URL but block private, loopback and link-local addresses (also after redirects)",
+        "Allow any http/https URL without restrictions"
+      ],
+      "why": "Fetching a user-supplied URL is an SSRF risk, and rule b8 forbids fetching URLs taken straight from a request.",
+      "recommended": 0
+    },
+    {
+      "question": "Who is allowed to call POST /import-url, given the app has no authentication or roles?",
+      "options": [
+        "Require an authenticated caller with explicit permission and deny by default; return 401/403 otherwise",
+        "Leave it open like the other endpoints, relying on the localhost binding",
+        "Restrict it to an admin-configured token from the environment"
+      ],
+      "why": "Rule b2 requires permission checks, but the project has no auth, so the code must decide what to enforce.",
+      "recommended": 0
+    },
+    {
+      "question": "What limits apply to the fetched content (response size, timeout, number of entries)?",
+      "options": [
+        "Cap the response at about 1 MB, use a 5–10 s timeout, and allow at most 100–500 entries; return 400 if exceeded",
+        "Cap only the response size and timeout, with no entry limit",
+        "No limits"
+      ],
+      "why": "Unbounded downloads or lists can exhaust memory and time and fill the in-memory store.",
+      "recommended": 0
+    }
+  ],
+  "applied": [
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b1",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Build every database query with parameters or the ORM; never put request input into query strings."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b2",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Check that the caller is allowed to do the action on every endpoint and action, and deny by default."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b3",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Validate and bound all input: type, length, range and allowed values, with 400 on failure."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b4",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Never log secrets, tokens, passwords or personal data."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b8",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Fetch outbound URLs only from an allowlist of hosts; never fetch a URL taken straight from a request."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b9",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Never turn off TLS certificate or hostname verification; trust private certificates through a CA file."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b11",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "On errors, fail closed: deny access and return a generic message without stack traces or internals."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b12",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Rate-limit authentication and expensive endpoints."
+    }
+  ],
+  "cost": 0.0146535
+}

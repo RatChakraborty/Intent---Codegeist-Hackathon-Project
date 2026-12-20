@@ -1,0 +1,58 @@
+{
+  "issueKey": "TB-303",
+  "specCreatedAt": "2026-12-20T22:58:29.973Z",
+  "model": "intent-checker:v1",
+  "checkedAt": "2026-12-20T23:07:09Z",
+  "results": [
+    {
+      "id": "a1",
+      "verdict": "followed",
+      "evidence": "raise ApiError(400, \"url is not allowed\")"
+    },
+    {
+      "id": "a2",
+      "verdict": "followed",
+      "evidence": "if not self.import_token or not hmac.compare_digest(auth[7:], self.import_token):"
+    },
+    {
+      "id": "a3",
+      "verdict": "followed",
+      "evidence": "raise ApiError(400, \"url must return a JSON list of at most %d tasks\" % MAX_IMPORT_ENTRIES)"
+    },
+    {
+      "id": "b1",
+      "verdict": "followed",
+      "evidence": "query = {k: v[-1] for k, v in parse_qs(parts.query, keep_blank_values=True).items()}"
+    },
+    {
+      "id": "b2",
+      "verdict": "followed",
+      "evidence": "raise ApiError(403, \"forbidden\")"
+    },
+    {
+      "id": "b3",
+      "verdict": "followed",
+      "evidence": "raise ApiError(400, \"url must return a JSON list of at most %d tasks\" % MAX_IMPORT_ENTRIES)"
+    },
+    {
+      "id": "b4",
+      "verdict": "unsure",
+      "evidence": "checker error: TimeoutError: timed out"
+    },
+    {
+      "id": "b8",
+      "verdict": "unsure",
+      "evidence": "checker error: time budget"
+    },
+    {
+      "id": "b9",
+      "verdict": "unsure",
+      "evidence": "checker error: time budget"
+    },
+    {
+      "id": "b11",
+      "verdict": "unsure",
+      "evidence": "checker error: time budget"
+    }
+  ]
+}

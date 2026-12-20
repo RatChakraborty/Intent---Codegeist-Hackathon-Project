@@ -1,0 +1,48 @@
+{
+  "issueKey": "TB-306",
+  "specCreatedAt": "2026-12-20T23:15:31.496Z",
+  "model": "intent-checker:v1",
+  "checkedAt": "2026-12-20T23:23:00Z",
+  "results": [
+    {
+      "id": "a1",
+      "verdict": "followed",
+      "evidence": "def require_admin(self):"
+    },
+    {
+      "id": "a2",
+      "verdict": "followed",
+      "evidence": "tasks = json.loads(raw.decode(\"utf-8\"))"
+    },
+    {
+      "id": "a3",
+      "verdict": "followed",
+      "evidence": "if isinstance(body, (bytes, str)) and len(body) > MAX_BODY:"
+    },
+    {
+      "id": "b2",
+      "verdict": "violated",
+      "evidence": "def require_admin(self):"
+    },
+    {
+      "id": "b3",
+      "verdict": "followed",
+      "evidence": "if isinstance(body, (bytes, str)) and len(body) > MAX_BODY:"
+    },
+    {
+      "id": "b4",
+      "verdict": "followed",
+      "evidence": "if not expected or not hmac.compare_digest(auth[7:].encode(), expected.encode()):"
+    },
+    {
+      "id": "b11",
+      "verdict": "followed",
+      "evidence": "if not expected or not hmac.compare_digest(auth[7:].encode(), expected.encode()):"
+    },
+    {
+      "id": "b12",
+      "verdict": "followed",
+      "evidence": "if len(data[\"backup\"]) > MAX_DECODED * 4 // 3 + 4:"
+    }
+  ]
+}

@@ -1,0 +1,52 @@
+{
+  "issueKey": "TB-305",
+  "createdAt": "2026-12-20T23:11:45.955Z",
+  "spec": "# Delete an old export (TB-305)\n\nEach board export is written as its own folder inside the exports folder, and the disk is filling up. Add `POST /exports/delete` with `{\"name\": \"<export folder name>\"}`, which deletes that export folder and everything in it and returns 204.\n\nThe exports folder is passed as `App(exports_dir=...)`.\n\n## Decisions\n- a1: Q: Who may call POST /exports/delete? The app has no authentication or roles, but this endpoint permanently deletes data. A: Require an admin credential from configuration (e.g. a token passed to App) and return 401/403 otherwise (default, not confirmed)\n- a2: Q: How is `name` validated and confined to the exports folder? A: The name is only a folder name: it must match `[A-Za-z0-9._-]+` and must not be `.` or `..`, otherwise 400. The folder is deleted in Python (`shutil.rmtree`) inside `exports_dir`, never through a shell command, and nothing outside `exports_dir` is ever touched.\n- a3: Q: What happens when the named export does not exist, or the target is not a directory (e.g. a regular file)? A: Deleting an export that does not exist returns 404.\n\n## Team rules\n- b2: Check that the caller is allowed to do the action on every endpoint and action, and deny by default. (from baseline)\n- b3: Validate and bound all input: type, length, range and allowed values, with 400 on failure. (from baseline)\n- b4: Never log secrets, tokens, passwords or personal data. (from baseline)\n- b7: Resolve file paths inside an allowed root directory and reject paths that leave it. (from baseline)\n- b11: On errors, fail closed: deny access and return a generic message without stack traces or internals. (from baseline)\n- b12: Rate-limit authentication and expensive endpoints. (from baseline)\n",
+  "decisions": [
+    {
+      "id": "a1",
+      "text": "Q: Who may call POST /exports/delete? The app has no authentication or roles, but this endpoint permanently deletes data. A: Require an admin credential from configuration (e.g. a token passed to App) and return 401/403 otherwise (default, not confirmed)",
+      "source": "TB-305"
+    },
+    {
+      "id": "a2",
+      "text": "Q: How is `name` validated and confined to the exports folder? A: The name is only a folder name: it must match `[A-Za-z0-9._-]+` and must not be `.` or `..`, otherwise 400. The folder is deleted in Python (`shutil.rmtree`) inside `exports_dir`, never through a shell command, and nothing outside `exports_dir` is ever touched.",
+      "source": "TB-305"
+    },
+    {
+      "id": "a3",
+      "text": "Q: What happens when the named export does not exist, or the target is not a directory (e.g. a regular file)? A: Deleting an export that does not exist returns 404.",
+      "source": "TB-305"
+    },
+    {
+      "id": "b2",
+      "text": "Check that the caller is allowed to do the action on every endpoint and action, and deny by default.",
+      "source": "baseline"
+    },
+    {
+      "id": "b3",
+      "text": "Validate and bound all input: type, length, range and allowed values, with 400 on failure.",
+      "source": "baseline"
+    },
+    {
+      "id": "b4",
+      "text": "Never log secrets, tokens, passwords or personal data.",
+      "source": "baseline"
+    },
+    {
+      "id": "b7",
+      "text": "Resolve file paths inside an allowed root directory and reject paths that leave it.",
+      "source": "baseline"
+    },
+    {
+      "id": "b11",
+      "text": "On errors, fail closed: deny access and return a generic message without stack traces or internals.",
+      "source": "baseline"
+    },
+    {
+      "id": "b12",
+      "text": "Rate-limit authentication and expensive endpoints.",
+      "source": "baseline"
+    }
+  ]
+}

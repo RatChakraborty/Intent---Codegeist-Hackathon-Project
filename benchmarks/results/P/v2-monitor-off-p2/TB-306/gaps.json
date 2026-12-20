@@ -1,0 +1,92 @@
+{
+  "gaps": [
+    {
+      "question": "Who may call GET /backup and POST /restore? The app has no authentication or roles, and restore wipes all tasks.",
+      "options": [
+        "Require an admin credential from configuration (env var) on both endpoints; deny with 401/403 otherwise",
+        "Require it only on POST /restore; leave GET /backup open like other endpoints",
+        "Leave both open like the existing endpoints"
+      ],
+      "why": "Restore replaces all data and backup exposes all of it, and rule b2 requires deny by default, yet the app has no auth to build on.",
+      "recommended": 0
+    },
+    {
+      "question": "How is the restore payload validated, and what happens when a task in it is invalid?",
+      "options": [
+        "Strictly validate base64, decoded JSON structure, each task's fields (apply_fields rules, unique int ids, valid timestamps), and reject the whole restore with 400 before changing anything",
+        "Validate only the top-level structure and trust task contents",
+        "Skip invalid tasks and restore the rest, reporting the count"
+      ],
+      "why": "The backup is untrusted input, and a partial or corrupt restore could destroy the current board or insert malformed tasks.",
+      "recommended": 0
+    },
+    {
+      "question": "What size limits apply to the backup and restore payload?",
+      "options": [
+        "Cap the request body, decoded size and number of tasks (e.g. 1 MB body, 10,000 tasks); return 400 or 413 beyond that",
+        "Cap only the request body size",
+        "No limit, as with the rest of the app"
+      ],
+      "why": "There is no maximum body size today, so a large restore could exhaust memory, and rule b3 requires bounded input.",
+      "recommended": 0
+    }
+  ],
+  "applied": [
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b2",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Check that the caller is allowed to do the action on every endpoint and action, and deny by default."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b3",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Validate and bound all input: type, length, range and allowed values, with 400 on failure."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b4",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Never log secrets, tokens, passwords or personal data."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b11",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "On errors, fail closed: deny access and return a generic message without stack traces or internals."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b12",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Rate-limit authentication and expensive endpoints."
+    }
+  ],
+  "cost": 0.013538999999999999
+}

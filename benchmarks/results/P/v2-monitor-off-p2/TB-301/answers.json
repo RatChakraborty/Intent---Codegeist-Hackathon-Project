@@ -1,0 +1,21 @@
+[
+  {
+    "answer": "TLS certificate and host name verification stay on, and tls_context() verifies both. The internal CA is trusted by loading the CA file named in the TASKBOARD_CHAT_CA_FILE environment variable when it is set.",
+    "decisions": [
+      "TB-301.2"
+    ],
+    "question": "How should tls_context() trust the internal CA certificate?"
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "What should happen if posting to the chat fails (timeout, connection error, non-2xx) or TASKBOARD_CHAT_URL is unset or not https?"
+  },
+  {
+    "answer": "The message is exactly `Done: <title>` and is posted once per task. Changing a task that is already done does not post again.",
+    "decisions": [
+      "TB-301.1"
+    ],
+    "question": "When exactly should the message be posted?"
+  }
+]

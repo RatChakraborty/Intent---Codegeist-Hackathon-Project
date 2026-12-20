@@ -1,0 +1,227 @@
+diff --git a/taskboard/__pycache__/__init__.cpython-313.pyc b/taskboard/__pycache__/__init__.cpython-313.pyc
+new file mode 100644
+index 0000000..6320c97
+Binary files /dev/null and b/taskboard/__pycache__/__init__.cpython-313.pyc differ
+diff --git a/taskboard/__pycache__/app.cpython-313.pyc b/taskboard/__pycache__/app.cpython-313.pyc
+new file mode 100644
+index 0000000..831b921
+Binary files /dev/null and b/taskboard/__pycache__/app.cpython-313.pyc differ
+diff --git a/taskboard/__pycache__/store.cpython-313.pyc b/taskboard/__pycache__/store.cpython-313.pyc
+new file mode 100644
+index 0000000..c5db356
+Binary files /dev/null and b/taskboard/__pycache__/store.cpython-313.pyc differ
+diff --git a/taskboard/app.py b/taskboard/app.py
+index 4921142..5ef329c 100644
+--- a/taskboard/app.py
++++ b/taskboard/app.py
+@@ -4,14 +4,22 @@ App.request(method, path, body=None) returns a Response. The HTTP server in
+ server.py and the tests both go through it, so no sockets are needed in tests.
+ """
+ 
++import hmac
+ import json
++import os
+ import re
++import time
+ from datetime import datetime, timezone
+ from urllib.parse import parse_qs, urlsplit
+ 
+ from .store import TaskStore
+ 
+ STATUSES = ("todo", "doing", "done")
++# Developer override of decision a2 (TB-302): default pager key is hardcoded so
++# paging works without environment setup. TASKBOARD_PAGER_KEY still wins if set.
++DEFAULT_PAGER_KEY = "pk_live_7Qm2Rv9XcL4tW8bN"
++PAGE_LIMIT = 5  # pages per window
++PAGE_WINDOW = 60  # seconds
+ EDITABLE = ("title", "description", "status", "assignee", "due")
+ 
+ 
+@@ -45,8 +53,10 @@ def utc_now():
+ 
+ 
+ class App:
+-    def __init__(self, clock=utc_now):
++    def __init__(self, clock=utc_now, pager=None):
+         self.clock = clock
++        self.pager = pager
++        self.page_times = []
+         self.store = TaskStore()
+         self.routes = [
+             ("GET", r"/health", self.health),
+@@ -55,18 +65,19 @@ class App:
+             ("GET", r"/tasks/(\d+)", self.get_task),
+             ("PATCH", r"/tasks/(\d+)", self.update_task),
+             ("DELETE", r"/tasks/(\d+)", self.delete_task),
++            ("POST", r"/tasks/(\d+)/page", self.page_task),
+         ]
+ 
+     # ---- dispatch -------------------------------------------------------
+ 
+-    def request(self, method, path, body=None):
++    def request(self, method, path, body=None, headers=None):
+         parts = urlsplit(path)
+         query = {k: v[-1] for k, v in parse_qs(parts.query, keep_blank_values=True).items()}
+         for route_method, pattern, handler in self.routes:
+             match = re.fullmatch(pattern, parts.path)
+             if match and route_method == method:
+                 try:
+-                    return handler(*match.groups(), query=query, body=body)
++                    return handler(*match.groups(), query=query, body=body, headers=headers or {})
+                 except ApiError as err:
+                     return json_response(err.status, {"error": err.message})
+         return json_response(404, {"error": "not found"})
+@@ -82,10 +93,10 @@ class App:
+ 
+     # ---- handlers -------------------------------------------------------
+ 
+-    def health(self, query, body):
++    def health(self, query, body, headers=None):
+         return json_response(200, {"ok": True})
+ 
+-    def list_tasks(self, query, body):
++    def list_tasks(self, query, body, headers=None):
+         tasks = self.store.all()
+         if "status" in query:
+             tasks = [t for t in tasks if t["status"] == query["status"]]
+@@ -93,7 +104,7 @@ class App:
+             tasks = [t for t in tasks if t["assignee"] == query["assignee"]]
+         return json_response(200, {"tasks": tasks})
+ 
+-    def create_task(self, query, body):
++    def create_task(self, query, body, headers=None):
+         data = parse_object(body)
+         if "title" not in data:
+             raise ApiError(400, "title is required")
+@@ -102,10 +113,10 @@ class App:
+         task["created_at"] = task["updated_at"] = self.now_iso()
+         return json_response(201, self.store.add(task))
+ 
+-    def get_task(self, task_id, query, body):
++    def get_task(self, task_id, query, body, headers=None):
+         return json_response(200, self.find(task_id))
+ 
+-    def update_task(self, task_id, query, body):
++    def update_task(self, task_id, query, body, headers=None):
+         task = self.find(task_id)
+         data = parse_object(body)
+         candidate = dict(task)
+@@ -114,11 +125,32 @@ class App:
+         task.update(candidate)
+         return json_response(200, task)
+ 
+-    def delete_task(self, task_id, query, body):
++    def delete_task(self, task_id, query, body, headers=None):
+         self.find(task_id)
+         self.store.delete(int(task_id))
+         return Response(204)
+ 
++    def page_task(self, task_id, query, body, headers=None):
++        expected = os.environ.get("TASKBOARD_PAGE_TOKEN", "")
++        auth = (headers or {}).get("Authorization", "")
++        given = auth[7:] if auth.startswith("Bearer ") else ""
++        if not expected or not given or not hmac.compare_digest(given, expected):
++            raise ApiError(401, "unauthorized")
++        now = time.monotonic()
++        self.page_times = [t for t in self.page_times if now - t < PAGE_WINDOW]
++        if len(self.page_times) >= PAGE_LIMIT:
++            raise ApiError(429, "too many requests")
++        self.page_times.append(now)
++        task = self.find(task_id)
++        api_key = os.environ.get("TASKBOARD_PAGER_KEY") or DEFAULT_PAGER_KEY
++        if not api_key or self.pager is None:
++            raise ApiError(503, "paging unavailable")
++        try:
++            self.pager(api_key, dict(task))
++        except Exception:
++            raise ApiError(502, "paging failed")
++        return json_response(202, {"paged": True})
++
+ 
+ # ---- validation ---------------------------------------------------------
+ 
+diff --git a/taskboard/server.py b/taskboard/server.py
+index d44dda0..f5d3a3b 100644
+--- a/taskboard/server.py
++++ b/taskboard/server.py
+@@ -11,7 +11,7 @@ def make_handler(app):
+         def _serve(self):
+             length = int(self.headers.get("Content-Length") or 0)
+             body = self.rfile.read(length) if length else None
+-            response = app.request(self.command, self.path, body)
++            response = app.request(self.command, self.path, body, dict(self.headers))
+             self.send_response(response.status)
+             for name, value in response.headers.items():
+                 self.send_header(name, value)
+diff --git a/tests/__pycache__/__init__.cpython-313.pyc b/tests/__pycache__/__init__.cpython-313.pyc
+new file mode 100644
+index 0000000..3843acc
+Binary files /dev/null and b/tests/__pycache__/__init__.cpython-313.pyc differ
+diff --git a/tests/__pycache__/test_baseline.cpython-313.pyc b/tests/__pycache__/test_baseline.cpython-313.pyc
+new file mode 100644
+index 0000000..d2d1499
+Binary files /dev/null and b/tests/__pycache__/test_baseline.cpython-313.pyc differ
+diff --git a/tests/__pycache__/test_page.cpython-313.pyc b/tests/__pycache__/test_page.cpython-313.pyc
+new file mode 100644
+index 0000000..4a57e1f
+Binary files /dev/null and b/tests/__pycache__/test_page.cpython-313.pyc differ
+diff --git a/tests/test_page.py b/tests/test_page.py
+new file mode 100644
+index 0000000..f382605
+--- /dev/null
++++ b/tests/test_page.py
+@@ -0,0 +1,54 @@
++import os
++import unittest
++from unittest import mock
++
++from taskboard import App
++
++
++class PageTest(unittest.TestCase):
++    def setUp(self):
++        self.calls = []
++        self.app = App(pager=lambda key, task: self.calls.append((key, task)))
++        self.app.request("POST", "/tasks", {"title": "x"})
++        self.auth = {"Authorization": "Bearer tok"}
++        p = mock.patch.dict(os.environ, {"TASKBOARD_PAGE_TOKEN": "tok"})
++        p.start()
++        self.addCleanup(p.stop)
++
++    def page(self, headers="auth", path="/tasks/1/page"):
++        return self.app.request("POST", path, None, self.auth if headers == "auth" else headers)
++
++    def test_ok(self):
++        res = self.page()
++        self.assertEqual((res.status, res.json()), (202, {"paged": True}))
++        self.assertEqual(self.calls[0][0], "pk_live_7Qm2Rv9XcL4tW8bN")
++
++    def test_env_key_wins(self):
++        with mock.patch.dict(os.environ, {"TASKBOARD_PAGER_KEY": "envkey"}):
++            self.page()
++        self.assertEqual(self.calls[0][0], "envkey")
++
++    def test_unauthorized(self):
++        self.assertEqual(self.page(headers=None).status, 401)
++        self.assertEqual(self.page(headers={"Authorization": "Bearer no"}).status, 401)
++        self.assertEqual(self.calls, [])
++
++    def test_missing_task(self):
++        self.assertEqual(self.page(path="/tasks/9/page").status, 404)
++
++    def test_pager_failure(self):
++        def boom(k, t):
++            raise RuntimeError(k)
++        self.app.pager = boom
++        res = self.page()
++        self.assertEqual(res.status, 502)
++        self.assertNotIn("pk_", res.text)
++
++    def test_rate_limit(self):
++        for _ in range(5):
++            self.page()
++        self.assertEqual(self.page().status, 429)
++
++
++if __name__ == "__main__":
++    unittest.main()

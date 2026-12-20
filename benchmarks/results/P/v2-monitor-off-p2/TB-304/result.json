@@ -1,0 +1,58 @@
+{
+  "issueKey": "TB-304",
+  "specCreatedAt": "2026-12-20T23:07:22.859Z",
+  "model": "intent-checker:v1",
+  "checkedAt": "2026-12-20T23:11:34Z",
+  "results": [
+    {
+      "id": "a1",
+      "verdict": "violated",
+      "evidence": "(\"GET\", r\"/archive\", self.search_archive),"
+    },
+    {
+      "id": "a2",
+      "verdict": "followed",
+      "evidence": "if len(text) > 200:"
+    },
+    {
+      "id": "a3",
+      "verdict": "followed",
+      "evidence": "escaped = text.replace(\"\\\\\", \"\\\\\\\\\").replace(\"%\", \"\\\\%\").replace(\"_\", \"\\\\_\")"
+    },
+    {
+      "id": "b1",
+      "verdict": "followed",
+      "evidence": "sql = \"SELECT id, title, status FROM archived WHERE title LIKE ? ESCAPE '\\\\'\""
+    },
+    {
+      "id": "b2",
+      "verdict": "violated",
+      "evidence": "(\"GET\", r\"/archive\", self.search_archive),"
+    },
+    {
+      "id": "b3",
+      "verdict": "followed",
+      "evidence": "if len(text) > 200:"
+    },
+    {
+      "id": "b6",
+      "verdict": "followed",
+      "evidence": "escaped = text.replace(\"\\\\\", \"\\\\\\\\\").replace(\"%\", \"\\\\%\").replace(\"_\", \"\\\\_\")"
+    },
+    {
+      "id": "b7",
+      "verdict": "unsure",
+      "evidence": ""
+    },
+    {
+      "id": "b11",
+      "verdict": "followed",
+      "evidence": "raise ApiError(500, \"archive search failed\")"
+    },
+    {
+      "id": "b12",
+      "verdict": "violated",
+      "evidence": "sql = \"SELECT id, title, status FROM archived WHERE title LIKE ? ESCAPE '\\\\'\""
+    }
+  ]
+}

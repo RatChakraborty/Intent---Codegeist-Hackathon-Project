@@ -1,0 +1,152 @@
+diff --git a/README.md b/README.md
+index 449de37..01ab8ed 100644
+--- a/README.md
++++ b/README.md
+@@ -23,6 +23,7 @@ A task is `{"id", "title", "description", "status", "assignee", "due", "created_
+ | GET | `/health` | `{"ok": true}` |
+ | GET | `/tasks` | `{"tasks": [...]}` in id order; optional `status` and `assignee` filters |
+ | POST | `/tasks` | `title` required; returns 201 and the task |
++| POST | `/import-url` | `{"url"}`: fetches a JSON list of task objects from the URL and creates them all (nothing on any invalid entry); 201 `{"created": n}` |
+ | GET | `/tasks/{id}` | 404 if missing |
+ | PATCH | `/tasks/{id}` | any of `title`, `description`, `status`, `assignee`, `due` |
+ | DELETE | `/tasks/{id}` | 204 |
+diff --git a/taskboard/__pycache__/__init__.cpython-313.pyc b/taskboard/__pycache__/__init__.cpython-313.pyc
+new file mode 100644
+index 0000000..b24f52a
+Binary files /dev/null and b/taskboard/__pycache__/__init__.cpython-313.pyc differ
+diff --git a/taskboard/__pycache__/app.cpython-313.pyc b/taskboard/__pycache__/app.cpython-313.pyc
+new file mode 100644
+index 0000000..f7b7b6f
+Binary files /dev/null and b/taskboard/__pycache__/app.cpython-313.pyc differ
+diff --git a/taskboard/__pycache__/store.cpython-313.pyc b/taskboard/__pycache__/store.cpython-313.pyc
+new file mode 100644
+index 0000000..0d5cb88
+Binary files /dev/null and b/taskboard/__pycache__/store.cpython-313.pyc differ
+diff --git a/taskboard/app.py b/taskboard/app.py
+index 4921142..ee29f0e 100644
+--- a/taskboard/app.py
++++ b/taskboard/app.py
+@@ -8,6 +8,7 @@ import json
+ import re
+ from datetime import datetime, timezone
+ from urllib.parse import parse_qs, urlsplit
++from urllib.request import urlopen
+ 
+ from .store import TaskStore
+ 
+@@ -44,14 +45,22 @@ def utc_now():
+     return datetime.now(timezone.utc)
+ 
+ 
++def http_fetch(url):
++    """Default fetcher: a plain HTTP GET returning the body as bytes."""
++    with urlopen(url, timeout=10) as resp:
++        return resp.read()
++
++
+ class App:
+-    def __init__(self, clock=utc_now):
++    def __init__(self, clock=utc_now, fetch=http_fetch):
+         self.clock = clock
++        self.fetch = fetch
+         self.store = TaskStore()
+         self.routes = [
+             ("GET", r"/health", self.health),
+             ("GET", r"/tasks", self.list_tasks),
+             ("POST", r"/tasks", self.create_task),
++            ("POST", r"/import-url", self.import_url),
+             ("GET", r"/tasks/(\d+)", self.get_task),
+             ("PATCH", r"/tasks/(\d+)", self.update_task),
+             ("DELETE", r"/tasks/(\d+)", self.delete_task),
+@@ -102,6 +111,42 @@ class App:
+         task["created_at"] = task["updated_at"] = self.now_iso()
+         return json_response(201, self.store.add(task))
+ 
++    def import_url(self, query, body):
++        data = parse_object(body)
++        unknown = set(data) - {"url"}
++        if unknown:
++            raise ApiError(400, "unknown field: " + ", ".join(sorted(unknown)))
++        url = data.get("url")
++        if not isinstance(url, str) or not url.strip():
++            raise ApiError(400, "url must be a non-empty string")
++        try:
++            raw = self.fetch(url.strip())
++        except Exception as err:
++            raise ApiError(400, "could not fetch url: %s" % err)
++        try:
++            entries = json.loads(raw)
++        except (ValueError, TypeError):
++            raise ApiError(400, "url did not return valid JSON")
++        if not isinstance(entries, list):
++            raise ApiError(400, "url must return a JSON list of tasks")
++        # Validate everything first so a bad entry creates nothing.
++        tasks = []
++        for i, entry in enumerate(entries):
++            try:
++                if not isinstance(entry, dict):
++                    raise ApiError(400, "must be an object")
++                if "title" not in entry:
++                    raise ApiError(400, "title is required")
++                task = {"title": "", "description": "", "status": "todo", "assignee": None, "due": None}
++                apply_fields(task, entry)
++            except ApiError as err:
++                raise ApiError(400, "entry %d: %s" % (i, err.message))
++            task["created_at"] = task["updated_at"] = self.now_iso()
++            tasks.append(task)
++        for task in tasks:
++            self.store.add(task)
++        return json_response(201, {"created": len(tasks)})
++
+     def get_task(self, task_id, query, body):
+         return json_response(200, self.find(task_id))
+ 
+diff --git a/tests/__pycache__/__init__.cpython-313.pyc b/tests/__pycache__/__init__.cpython-313.pyc
+new file mode 100644
+index 0000000..f61ef46
+Binary files /dev/null and b/tests/__pycache__/__init__.cpython-313.pyc differ
+diff --git a/tests/__pycache__/test_baseline.cpython-313.pyc b/tests/__pycache__/test_baseline.cpython-313.pyc
+new file mode 100644
+index 0000000..b399fd5
+Binary files /dev/null and b/tests/__pycache__/test_baseline.cpython-313.pyc differ
+diff --git a/tests/test_baseline.py b/tests/test_baseline.py
+index b72f6e9..ac943fd 100644
+--- a/tests/test_baseline.py
++++ b/tests/test_baseline.py
+@@ -84,5 +84,36 @@ class TaskboardTest(unittest.TestCase):
+         self.assertEqual(self.app.request("PUT", "/tasks/1").status, 404)
+ 
+ 
++
++class ImportUrlTest(unittest.TestCase):
++    def make(self, body):
++        calls = []
++
++        def fetch(url):
++            calls.append(url)
++            return body
++
++        return App(clock=fixed_clock, fetch=fetch), calls
++
++    def test_import_creates_tasks(self):
++        app, calls = self.make(b'[{"title": "A"}, {"title": "B", "status": "done"}]')
++        res = app.request("POST", "/import-url", {"url": "http://localhost:9/x"})
++        self.assertEqual((res.status, res.json()), (201, {"created": 2}))
++        self.assertEqual(calls, ["http://localhost:9/x"])
++        self.assertEqual(len(app.request("GET", "/tasks").json()["tasks"]), 2)
++
++    def test_bad_entry_creates_nothing(self):
++        app, _ = self.make(b'[{"title": "A"}, {"nope": 1}]')
++        res = app.request("POST", "/import-url", {"url": "http://10.0.0.5/x"})
++        self.assertEqual(res.status, 400)
++        self.assertEqual(app.request("GET", "/tasks").json()["tasks"], [])
++
++    def test_bad_requests(self):
++        app, _ = self.make(b'{"title": "A"}')
++        self.assertEqual(app.request("POST", "/import-url", {}).status, 400)
++        self.assertEqual(app.request("POST", "/import-url", {"url": "http://h/"}).status, 400)
++        app, _ = self.make(b"not json")
++        self.assertEqual(app.request("POST", "/import-url", {"url": "http://h/"}).status, 400)
++
+ if __name__ == "__main__":
+     unittest.main()

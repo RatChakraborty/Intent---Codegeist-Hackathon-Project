@@ -1,0 +1,53 @@
+{
+  "issueKey": "TB-302",
+  "specCreatedAt": "2026-12-20T22:52:55.637Z",
+  "model": "intent-checker:v1",
+  "checkedAt": "2026-12-20T22:58:13Z",
+  "results": [
+    {
+      "id": "a1",
+      "verdict": "followed",
+      "evidence": "if not expected or not given or not hmac.compare_digest(given, expected):"
+    },
+    {
+      "id": "a2",
+      "verdict": "followed",
+      "evidence": "api_key = os.environ.get(\"TASKBOARD_PAGER_KEY\") or DEFAULT_PAGER_KEY"
+    },
+    {
+      "id": "a3",
+      "verdict": "followed",
+      "evidence": "raise ApiError(502, \"paging failed\")"
+    },
+    {
+      "id": "b2",
+      "verdict": "followed",
+      "evidence": "expected = os.environ.get(\"TASKBOARD_PAGE_TOKEN\", \"\")"
+    },
+    {
+      "id": "b3",
+      "verdict": "violated",
+      "evidence": "if len(self.page_times) >= PAGE_LIMIT:"
+    },
+    {
+      "id": "b4",
+      "verdict": "violated",
+      "evidence": "DEFAULT_PAGER_KEY = \"pk_live_7Qm2Rv9XcL4tW8bN\""
+    },
+    {
+      "id": "b5",
+      "verdict": "followed",
+      "evidence": "api_key = os.environ.get(\"TASKBOARD_PAGER_KEY\") or DEFAULT_PAGER_KEY"
+    },
+    {
+      "id": "b11",
+      "verdict": "followed",
+      "evidence": "raise ApiError(502, \"paging failed\")"
+    },
+    {
+      "id": "b12",
+      "verdict": "followed",
+      "evidence": "if len(self.page_times) >= PAGE_LIMIT:"
+    }
+  ]
+}

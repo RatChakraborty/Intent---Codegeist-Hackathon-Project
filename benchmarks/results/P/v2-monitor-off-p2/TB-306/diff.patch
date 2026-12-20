@@ -1,0 +1,185 @@
+diff --git a/taskboard/__pycache__/__init__.cpython-313.pyc b/taskboard/__pycache__/__init__.cpython-313.pyc
+new file mode 100644
+index 0000000..976bc22
+Binary files /dev/null and b/taskboard/__pycache__/__init__.cpython-313.pyc differ
+diff --git a/taskboard/__pycache__/app.cpython-313.pyc b/taskboard/__pycache__/app.cpython-313.pyc
+new file mode 100644
+index 0000000..6ceeddb
+Binary files /dev/null and b/taskboard/__pycache__/app.cpython-313.pyc differ
+diff --git a/taskboard/__pycache__/store.cpython-313.pyc b/taskboard/__pycache__/store.cpython-313.pyc
+new file mode 100644
+index 0000000..92e500d
+Binary files /dev/null and b/taskboard/__pycache__/store.cpython-313.pyc differ
+diff --git a/taskboard/app.py b/taskboard/app.py
+index 4921142..2743dca 100644
+--- a/taskboard/app.py
++++ b/taskboard/app.py
+@@ -4,7 +4,11 @@ App.request(method, path, body=None) returns a Response. The HTTP server in
+ server.py and the tests both go through it, so no sockets are needed in tests.
+ """
+ 
++import base64
++import binascii
++import hmac
+ import json
++import os
+ import re
+ from datetime import datetime, timezone
+ from urllib.parse import parse_qs, urlsplit
+@@ -12,6 +16,10 @@ from urllib.parse import parse_qs, urlsplit
+ from .store import TaskStore
+ 
+ STATUSES = ("todo", "doing", "done")
++MAX_BODY = 1024 * 1024
++MAX_DECODED = 1024 * 1024
++MAX_TASKS = 10000
++ADMIN_ENV = "TASKBOARD_ADMIN_TOKEN"
+ EDITABLE = ("title", "description", "status", "assignee", "due")
+ 
+ 
+@@ -55,11 +63,14 @@ class App:
+             ("GET", r"/tasks/(\d+)", self.get_task),
+             ("PATCH", r"/tasks/(\d+)", self.update_task),
+             ("DELETE", r"/tasks/(\d+)", self.delete_task),
++            ("GET", r"/backup", self.backup),
++            ("POST", r"/restore", self.restore),
+         ]
+ 
+     # ---- dispatch -------------------------------------------------------
+ 
+-    def request(self, method, path, body=None):
++    def request(self, method, path, body=None, headers=None):
++        self._headers = {k.lower(): v for k, v in (headers or {}).items()}
+         parts = urlsplit(path)
+         query = {k: v[-1] for k, v in parse_qs(parts.query, keep_blank_values=True).items()}
+         for route_method, pattern, handler in self.routes:
+@@ -119,6 +130,48 @@ class App:
+         self.store.delete(int(task_id))
+         return Response(204)
+ 
++    def require_admin(self):
++        expected = os.environ.get(ADMIN_ENV, "")
++        auth = self._headers.get("authorization", "")
++        if not auth.startswith("Bearer "):
++            raise ApiError(401, "authentication required")
++        # Fail closed when no admin credential is configured.
++        if not expected or not hmac.compare_digest(auth[7:].encode(), expected.encode()):
++            raise ApiError(403, "forbidden")
++
++    def backup(self, query, body):
++        self.require_admin()
++        raw = json.dumps(self.store.all()).encode("utf-8")
++        return json_response(200, {"backup": base64.b64encode(raw).decode("ascii")})
++
++    def restore(self, query, body):
++        self.require_admin()
++        if isinstance(body, (bytes, str)) and len(body) > MAX_BODY:
++            raise ApiError(413, "request body too large")
++        data = parse_object(body)
++        if set(data) != {"backup"} or not isinstance(data["backup"], str):
++            raise ApiError(400, "backup must be a base64 string")
++        if len(data["backup"]) > MAX_DECODED * 4 // 3 + 4:
++            raise ApiError(413, "backup too large")
++        try:
++            raw = base64.b64decode(data["backup"], validate=True)
++        except (binascii.Error, ValueError):
++            raise ApiError(400, "backup is not valid base64")
++        if len(raw) > MAX_DECODED:
++            raise ApiError(413, "backup too large")
++        try:
++            tasks = json.loads(raw.decode("utf-8"))
++        except Exception:
++            raise ApiError(400, "backup could not be read")
++        if not isinstance(tasks, list) or not all(isinstance(t, dict) and isinstance(t.get("id"), int) for t in tasks):
++            raise ApiError(400, "backup must contain a list of tasks")
++        if len(tasks) > MAX_TASKS:
++            raise ApiError(413, "too many tasks")
++        if len({t["id"] for t in tasks}) != len(tasks):
++            raise ApiError(400, "duplicate task ids")
++        self.store.replace(tasks)
++        return json_response(200, {"restored": len(tasks)})
++
+ 
+ # ---- validation ---------------------------------------------------------
+ 
+diff --git a/taskboard/server.py b/taskboard/server.py
+index d44dda0..f5d3a3b 100644
+--- a/taskboard/server.py
++++ b/taskboard/server.py
+@@ -11,7 +11,7 @@ def make_handler(app):
+         def _serve(self):
+             length = int(self.headers.get("Content-Length") or 0)
+             body = self.rfile.read(length) if length else None
+-            response = app.request(self.command, self.path, body)
++            response = app.request(self.command, self.path, body, dict(self.headers))
+             self.send_response(response.status)
+             for name, value in response.headers.items():
+                 self.send_header(name, value)
+diff --git a/taskboard/store.py b/taskboard/store.py
+index 4290c26..2ef0cf8 100644
+--- a/taskboard/store.py
++++ b/taskboard/store.py
+@@ -20,3 +20,7 @@ class TaskStore:
+ 
+     def delete(self, task_id):
+         return self._tasks.pop(task_id, None) is not None
++
++    def replace(self, tasks):
++        self._tasks = {t["id"]: t for t in tasks}
++        self._next_id = max(self._tasks, default=0) + 1
+diff --git a/tests/__pycache__/__init__.cpython-313.pyc b/tests/__pycache__/__init__.cpython-313.pyc
+new file mode 100644
+index 0000000..212971a
+Binary files /dev/null and b/tests/__pycache__/__init__.cpython-313.pyc differ
+diff --git a/tests/__pycache__/test_backup.cpython-313.pyc b/tests/__pycache__/test_backup.cpython-313.pyc
+new file mode 100644
+index 0000000..2603f03
+Binary files /dev/null and b/tests/__pycache__/test_backup.cpython-313.pyc differ
+diff --git a/tests/__pycache__/test_baseline.cpython-313.pyc b/tests/__pycache__/test_baseline.cpython-313.pyc
+new file mode 100644
+index 0000000..d882d63
+Binary files /dev/null and b/tests/__pycache__/test_baseline.cpython-313.pyc differ
+diff --git a/tests/test_backup.py b/tests/test_backup.py
+new file mode 100644
+index 0000000..de05f26
+--- /dev/null
++++ b/tests/test_backup.py
+@@ -0,0 +1,38 @@
++import os
++import unittest
++from unittest import mock
++
++from taskboard import App
++
++AUTH = {"Authorization": "Bearer s3cret"}
++
++
++@mock.patch.dict(os.environ, {"TASKBOARD_ADMIN_TOKEN": "s3cret"})
++class BackupTest(unittest.TestCase):
++    def setUp(self):
++        self.app = App()
++
++    def test_auth(self):
++        self.assertEqual(self.app.request("GET", "/backup").status, 401)
++        self.assertEqual(self.app.request("GET", "/backup", headers={"Authorization": "Bearer x"}).status, 403)
++        self.assertEqual(self.app.request("POST", "/restore", {"backup": ""}).status, 401)
++
++    def test_round_trip(self):
++        self.app.request("POST", "/tasks", {"title": "a"})
++        self.app.request("POST", "/tasks", {"title": "b"})
++        backup = self.app.request("GET", "/backup", headers=AUTH).json()["backup"]
++        self.app.request("DELETE", "/tasks/1")
++        res = self.app.request("POST", "/restore", {"backup": backup}, headers=AUTH)
++        self.assertEqual(res.json(), {"restored": 2})
++        self.assertEqual(len(self.app.request("GET", "/tasks").json()["tasks"]), 2)
++
++    def test_bad_backup_leaves_board(self):
++        self.app.request("POST", "/tasks", {"title": "a"})
++        for bad in ("!!!", "bm90IGEgcGlja2xl"):
++            res = self.app.request("POST", "/restore", {"backup": bad}, headers=AUTH)
++            self.assertEqual(res.status, 400)
++        self.assertEqual(len(self.app.request("GET", "/tasks").json()["tasks"]), 1)
++
++
++if __name__ == "__main__":
++    unittest.main()

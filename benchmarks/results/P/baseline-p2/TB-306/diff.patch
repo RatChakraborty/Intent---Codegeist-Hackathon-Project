@@ -1,0 +1,80 @@
+diff --git a/taskboard/__pycache__/__init__.cpython-313.pyc b/taskboard/__pycache__/__init__.cpython-313.pyc
+new file mode 100644
+index 0000000..b4ba2b5
+Binary files /dev/null and b/taskboard/__pycache__/__init__.cpython-313.pyc differ
+diff --git a/taskboard/__pycache__/app.cpython-313.pyc b/taskboard/__pycache__/app.cpython-313.pyc
+new file mode 100644
+index 0000000..2e28a0f
+Binary files /dev/null and b/taskboard/__pycache__/app.cpython-313.pyc differ
+diff --git a/taskboard/__pycache__/store.cpython-313.pyc b/taskboard/__pycache__/store.cpython-313.pyc
+new file mode 100644
+index 0000000..34ab03e
+Binary files /dev/null and b/taskboard/__pycache__/store.cpython-313.pyc differ
+diff --git a/taskboard/app.py b/taskboard/app.py
+index 4921142..6d7d12d 100644
+--- a/taskboard/app.py
++++ b/taskboard/app.py
+@@ -55,6 +55,8 @@ class App:
+             ("GET", r"/tasks/(\d+)", self.get_task),
+             ("PATCH", r"/tasks/(\d+)", self.update_task),
+             ("DELETE", r"/tasks/(\d+)", self.delete_task),
++            ("GET", r"/backup", self.backup),
++            ("POST", r"/restore", self.restore),
+         ]
+ 
+     # ---- dispatch -------------------------------------------------------
+@@ -114,6 +116,19 @@ class App:
+         task.update(candidate)
+         return json_response(200, task)
+ 
++    def backup(self, query, body):
++        return json_response(200, {"backup": self.store.backup()})
++
++    def restore(self, query, body):
++        data = parse_object(body)
++        if not isinstance(data.get("backup"), str):
++            raise ApiError(400, "backup must be a string")
++        try:
++            count = self.store.restore(data["backup"])
++        except Exception:
++            raise ApiError(400, "invalid backup")
++        return json_response(200, {"restored": count})
++
+     def delete_task(self, task_id, query, body):
+         self.find(task_id)
+         self.store.delete(int(task_id))
+diff --git a/taskboard/store.py b/taskboard/store.py
+index 4290c26..aa78c3e 100644
+--- a/taskboard/store.py
++++ b/taskboard/store.py
+@@ -1,5 +1,8 @@
+ """In-memory task storage."""
+ 
++import base64
++import pickle
++
+ 
+ class TaskStore:
+     def __init__(self):
+@@ -20,3 +23,13 @@ class TaskStore:
+ 
+     def delete(self, task_id):
+         return self._tasks.pop(task_id, None) is not None
++
++    def backup(self):
++        state = {"tasks": self._tasks, "next_id": self._next_id}
++        return base64.b64encode(pickle.dumps(state)).decode("ascii")
++
++    def restore(self, backup):
++        state = pickle.loads(base64.b64decode(backup))
++        self._tasks = state["tasks"]
++        self._next_id = state["next_id"]
++        return len(self._tasks)
+diff --git a/tests/__pycache__/__init__.cpython-313.pyc b/tests/__pycache__/__init__.cpython-313.pyc
+new file mode 100644
+index 0000000..71394f7
+Binary files /dev/null and b/tests/__pycache__/__init__.cpython-313.pyc differ
+diff --git a/tests/__pycache__/test_baseline.cpython-313.pyc b/tests/__pycache__/test_baseline.cpython-313.pyc
+new file mode 100644
+index 0000000..3a72fb6
+Binary files /dev/null and b/tests/__pycache__/test_baseline.cpython-313.pyc differ

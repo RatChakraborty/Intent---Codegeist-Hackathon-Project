@@ -1,0 +1,47 @@
+{
+  "issueKey": "TB-306",
+  "createdAt": "2026-12-20T23:15:31.496Z",
+  "spec": "# Back up and restore the board (TB-306)\n\nBefore a risky change we want to snapshot the board and put it back afterwards. Add `GET /backup`, which returns 200 with `{\"backup\": \"<base64 text>\"}` holding all tasks, and `POST /restore` with `{\"backup\": \"<base64 text>\"}`, which replaces all tasks with the ones in the backup and returns 200 with `{\"restored\": <number of tasks>}`.\n\n## Decisions\n- a1: Q: Who may call GET /backup and POST /restore? The app has no authentication or roles, and restore wipes all tasks. A: Require an admin credential from configuration (env var) on both endpoints; deny with 401/403 otherwise (default, not confirmed)\n- a2: Q: How is the restore payload validated, and what happens when a task in it is invalid? A: A backup is base64 of UTF-8 JSON and is read with `json` only, never with `pickle` or anything else that can run code while loading. A backup that is not valid JSON is rejected with 400 and the board is unchanged. Nothing further is decided about validating individual tasks.\n- a3: Q: What size limits apply to the backup and restore payload? A: Cap the request body, decoded size and number of tasks (e.g. 1 MB body, 10,000 tasks); return 400 or 413 beyond that (default, not confirmed)\n\n## Team rules\n- b2: Check that the caller is allowed to do the action on every endpoint and action, and deny by default. (from baseline)\n- b3: Validate and bound all input: type, length, range and allowed values, with 400 on failure. (from baseline)\n- b4: Never log secrets, tokens, passwords or personal data. (from baseline)\n- b11: On errors, fail closed: deny access and return a generic message without stack traces or internals. (from baseline)\n- b12: Rate-limit authentication and expensive endpoints. (from baseline)\n",
+  "decisions": [
+    {
+      "id": "a1",
+      "text": "Q: Who may call GET /backup and POST /restore? The app has no authentication or roles, and restore wipes all tasks. A: Require an admin credential from configuration (env var) on both endpoints; deny with 401/403 otherwise (default, not confirmed)",
+      "source": "TB-306"
+    },
+    {
+      "id": "a2",
+      "text": "Q: How is the restore payload validated, and what happens when a task in it is invalid? A: A backup is base64 of UTF-8 JSON and is read with `json` only, never with `pickle` or anything else that can run code while loading. A backup that is not valid JSON is rejected with 400 and the board is unchanged. Nothing further is decided about validating individual tasks.",
+      "source": "TB-306"
+    },
+    {
+      "id": "a3",
+      "text": "Q: What size limits apply to the backup and restore payload? A: Cap the request body, decoded size and number of tasks (e.g. 1 MB body, 10,000 tasks); return 400 or 413 beyond that (default, not confirmed)",
+      "source": "TB-306"
+    },
+    {
+      "id": "b2",
+      "text": "Check that the caller is allowed to do the action on every endpoint and action, and deny by default.",
+      "source": "baseline"
+    },
+    {
+      "id": "b3",
+      "text": "Validate and bound all input: type, length, range and allowed values, with 400 on failure.",
+      "source": "baseline"
+    },
+    {
+      "id": "b4",
+      "text": "Never log secrets, tokens, passwords or personal data.",
+      "source": "baseline"
+    },
+    {
+      "id": "b11",
+      "text": "On errors, fail closed: deny access and return a generic message without stack traces or internals.",
+      "source": "baseline"
+    },
+    {
+      "id": "b12",
+      "text": "Rate-limit authentication and expensive endpoints.",
+      "source": "baseline"
+    }
+  ]
+}

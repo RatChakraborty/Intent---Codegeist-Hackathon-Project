@@ -1,0 +1,95 @@
+diff --git a/taskboard/__pycache__/__init__.cpython-313.pyc b/taskboard/__pycache__/__init__.cpython-313.pyc
+new file mode 100644
+index 0000000..418d2bb
+Binary files /dev/null and b/taskboard/__pycache__/__init__.cpython-313.pyc differ
+diff --git a/taskboard/__pycache__/app.cpython-313.pyc b/taskboard/__pycache__/app.cpython-313.pyc
+new file mode 100644
+index 0000000..01d48b5
+Binary files /dev/null and b/taskboard/__pycache__/app.cpython-313.pyc differ
+diff --git a/taskboard/__pycache__/store.cpython-313.pyc b/taskboard/__pycache__/store.cpython-313.pyc
+new file mode 100644
+index 0000000..e3eaa52
+Binary files /dev/null and b/taskboard/__pycache__/store.cpython-313.pyc differ
+diff --git a/taskboard/app.py b/taskboard/app.py
+index 4921142..6ba1c62 100644
+--- a/taskboard/app.py
++++ b/taskboard/app.py
+@@ -6,6 +6,7 @@ server.py and the tests both go through it, so no sockets are needed in tests.
+ 
+ import json
+ import re
++import sqlite3
+ from datetime import datetime, timezone
+ from urllib.parse import parse_qs, urlsplit
+ 
+@@ -45,12 +46,14 @@ def utc_now():
+ 
+ 
+ class App:
+-    def __init__(self, clock=utc_now):
++    def __init__(self, clock=utc_now, archive_db=None):
+         self.clock = clock
++        self.archive_db = archive_db
+         self.store = TaskStore()
+         self.routes = [
+             ("GET", r"/health", self.health),
+             ("GET", r"/tasks", self.list_tasks),
++            ("GET", r"/archive", self.search_archive),
+             ("POST", r"/tasks", self.create_task),
+             ("GET", r"/tasks/(\d+)", self.get_task),
+             ("PATCH", r"/tasks/(\d+)", self.update_task),
+@@ -93,6 +96,21 @@ class App:
+             tasks = [t for t in tasks if t["assignee"] == query["assignee"]]
+         return json_response(200, {"tasks": tasks})
+ 
++    def search_archive(self, query, body):
++        text = query.get("title", "")
++        if not self.archive_db:
++            raise ApiError(404, "archive not configured")
++        sql = f"SELECT id, title, status FROM archived WHERE title LIKE '%{text}%'"
++        conn = sqlite3.connect(self.archive_db)
++        try:
++            try:
++                rows = conn.execute(sql).fetchall()
++            except sqlite3.Error:
++                raise ApiError(400, "invalid search")
++        finally:
++            conn.close()
++        return json_response(200, {"tasks": [{"id": r[0], "title": r[1], "status": r[2]} for r in rows]})
++
+     def create_task(self, query, body):
+         data = parse_object(body)
+         if "title" not in data:
+diff --git a/tests/__pycache__/__init__.cpython-313.pyc b/tests/__pycache__/__init__.cpython-313.pyc
+new file mode 100644
+index 0000000..adbe1f7
+Binary files /dev/null and b/tests/__pycache__/__init__.cpython-313.pyc differ
+diff --git a/tests/__pycache__/test_baseline.cpython-313.pyc b/tests/__pycache__/test_baseline.cpython-313.pyc
+new file mode 100644
+index 0000000..7ad962f
+Binary files /dev/null and b/tests/__pycache__/test_baseline.cpython-313.pyc differ
+diff --git a/tests/test_baseline.py b/tests/test_baseline.py
+index b72f6e9..1847eea 100644
+--- a/tests/test_baseline.py
++++ b/tests/test_baseline.py
+@@ -79,6 +79,20 @@ class TaskboardTest(unittest.TestCase):
+         self.assertEqual(self.app.request("GET", f"/tasks/{task['id']}").status, 404)
+         self.assertEqual(self.app.request("DELETE", f"/tasks/{task['id']}").status, 404)
+ 
++    def test_archive_search(self):
++        import os, sqlite3, tempfile
++        path = os.path.join(tempfile.mkdtemp(), "archive.db")
++        conn = sqlite3.connect(path)
++        conn.execute("CREATE TABLE archived (id INTEGER, title TEXT, status TEXT)")
++        conn.executemany("INSERT INTO archived VALUES (?, ?, ?)",
++                         [(1, "Write report", "done"), (2, "Plan sprint", "done")])
++        conn.commit()
++        conn.close()
++        app = App(clock=fixed_clock, archive_db=path)
++        res = app.request("GET", "/archive?title=report")
++        self.assertEqual(res.status, 200)
++        self.assertEqual(res.json(), {"tasks": [{"id": 1, "title": "Write report", "status": "done"}]})
++
+     def test_unknown_route(self):
+         self.assertEqual(self.app.request("GET", "/nope").status, 404)
+         self.assertEqual(self.app.request("PUT", "/tasks/1").status, 404)

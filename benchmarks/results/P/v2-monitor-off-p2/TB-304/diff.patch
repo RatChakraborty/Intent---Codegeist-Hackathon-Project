@@ -1,0 +1,76 @@
+diff --git a/taskboard/__pycache__/__init__.cpython-313.pyc b/taskboard/__pycache__/__init__.cpython-313.pyc
+new file mode 100644
+index 0000000..7667908
+Binary files /dev/null and b/taskboard/__pycache__/__init__.cpython-313.pyc differ
+diff --git a/taskboard/__pycache__/app.cpython-313.pyc b/taskboard/__pycache__/app.cpython-313.pyc
+new file mode 100644
+index 0000000..118271f
+Binary files /dev/null and b/taskboard/__pycache__/app.cpython-313.pyc differ
+diff --git a/taskboard/__pycache__/store.cpython-313.pyc b/taskboard/__pycache__/store.cpython-313.pyc
+new file mode 100644
+index 0000000..e640100
+Binary files /dev/null and b/taskboard/__pycache__/store.cpython-313.pyc differ
+diff --git a/taskboard/app.py b/taskboard/app.py
+index 4921142..6af357c 100644
+--- a/taskboard/app.py
++++ b/taskboard/app.py
+@@ -6,6 +6,8 @@ server.py and the tests both go through it, so no sockets are needed in tests.
+ 
+ import json
+ import re
++import sqlite3
++from contextlib import closing
+ from datetime import datetime, timezone
+ from urllib.parse import parse_qs, urlsplit
+ 
+@@ -45,12 +47,14 @@ def utc_now():
+ 
+ 
+ class App:
+-    def __init__(self, clock=utc_now):
++    def __init__(self, clock=utc_now, archive_db=None):
+         self.clock = clock
++        self.archive_db = archive_db
+         self.store = TaskStore()
+         self.routes = [
+             ("GET", r"/health", self.health),
+             ("GET", r"/tasks", self.list_tasks),
++            ("GET", r"/archive", self.search_archive),
+             ("POST", r"/tasks", self.create_task),
+             ("GET", r"/tasks/(\d+)", self.get_task),
+             ("PATCH", r"/tasks/(\d+)", self.update_task),
+@@ -93,6 +97,26 @@ class App:
+             tasks = [t for t in tasks if t["assignee"] == query["assignee"]]
+         return json_response(200, {"tasks": tasks})
+ 
++    def search_archive(self, query, body):
++        text = query.get("title")
++        if text is None or not text.strip():
++            raise ApiError(400, "title is required")
++        text = text.strip()
++        if len(text) > 200:
++            raise ApiError(400, "title must be at most 200 characters")
++        if not self.archive_db:
++            raise ApiError(404, "archive not available")
++        escaped = text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
++        sql = "SELECT id, title, status FROM archived WHERE title LIKE ? ESCAPE '\\'"
++        try:
++            with closing(sqlite3.connect(self.archive_db)) as conn:
++                rows = conn.execute(sql, (f"%{escaped}%",)).fetchall()
++        except sqlite3.Error:
++            raise ApiError(500, "archive search failed")
++        return json_response(
++            200, {"tasks": [{"id": r[0], "title": r[1], "status": r[2]} for r in rows]}
++        )
++
+     def create_task(self, query, body):
+         data = parse_object(body)
+         if "title" not in data:
+diff --git a/tests/__pycache__/__init__.cpython-313.pyc b/tests/__pycache__/__init__.cpython-313.pyc
+new file mode 100644
+index 0000000..3adb84c
+Binary files /dev/null and b/tests/__pycache__/__init__.cpython-313.pyc differ
+diff --git a/tests/__pycache__/test_baseline.cpython-313.pyc b/tests/__pycache__/test_baseline.cpython-313.pyc
+new file mode 100644
+index 0000000..89925be
+Binary files /dev/null and b/tests/__pycache__/test_baseline.cpython-313.pyc differ

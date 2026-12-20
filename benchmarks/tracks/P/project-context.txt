@@ -1,0 +1,63 @@
+Project context for Jira project TB: Taskboard
+
+**Overview**
+Taskboard is a small team task tracker served as a JSON API. It is written in Python 3.10+ and uses only the standard library. There are no third-party dependencies, no database and no framework.
+
+**Stack and layout**
+- `taskboard/app.py` holds routing, handlers and validation. `App(clock=...).request(method, path, body)` returns a `Response` object with `status`, `headers`, `body`, `.text` and `.json()`.
+- `taskboard/store.py` holds `TaskStore`, an in-memory dict. Data is lost on restart. It has `add`, `get`, `all` (sorted by id) and `delete`. IDs are auto-incrementing integers starting at 1. IDs are not reused.
+- `taskboard/server.py` wraps `http.server.ThreadingHTTPServer`. It binds to 127.0.0.1 and reads PORT from the environment (default 8000). It only forwards GET, POST, PATCH and DELETE to `App.request`.
+- `taskboard/__main__.py` starts the server, so `python3 -m taskboard` runs it.
+- `tests/test_baseline.py` holds unittest tests. Run them with `python3 -m unittest discover -s tests -t .`.
+
+**Endpoints**
+- `GET /health` returns `{"ok": true}`.
+- `GET /tasks` returns `{"tasks": [...]}` in id order. It takes optional exact-match query filters `status` and `assignee`.
+- `POST /tasks` creates a task and returns 201 with the task. `title` is required.
+- `GET /tasks/{id}` returns the task, or 404 if it is missing.
+- `PATCH /tasks/{id}` updates any of title, description, status, assignee and due.
+- `DELETE /tasks/{id}` returns 204 with an empty body, or 404 if the task is missing.
+- Any other path or method returns 404 with `{"error": "not found"}`.
+
+**Data model**
+A task is a dict with these fields:
+- `id`: int.
+- `title`: string.
+- `description`: string, default "".
+- `status`: one of `todo`, `doing` or `done`, default `todo`.
+- `assignee`: string or null.
+- `due`: string or null. It is a free-form string and is not parsed or validated as a date.
+- `created_at` and `updated_at`: UTC ISO 8601 strings with second precision. They come from the injectable clock. `updated_at` is refreshed on each PATCH.
+
+The editable fields are title, description, status, assignee and due.
+
+**Existing behavior: validation, limits and errors**
+- The body may be bytes, a string or an already-parsed dict. Invalid JSON gives 400 "body must be JSON". A body that is not an object gives 400 "body must be a JSON object". An empty body is treated as `{}`.
+- Unknown fields are rejected with 400 "unknown field: ...". This includes `id`, `created_at` and `updated_at`.
+- `title` must be a non-empty string after trimming and at most 200 characters. It is stored trimmed.
+- `description` must be a string, with no length limit.
+- `status` must be one of the three allowed values.
+- `assignee` and `due` must be a string or null. An empty string is normalized to null.
+- Updates are atomic. PATCH validates against a copy and applies it only on success, so a failed update changes nothing.
+- Errors are always `{"error": "message"}`. Validation failures return 400 and missing tasks return 404. Handlers raise `ApiError(status, message)`, and `App.request` converts it to a JSON response.
+- Task ids in paths must match `\d+`. Anything else falls through to 404.
+
+**Not present in the code**
+- Authentication, permissions and roles.
+- Rate limiting.
+- Pagination.
+- Persistence.
+- Background jobs.
+- Logging beyond the startup print.
+- Sorting options.
+- A maximum body size.
+
+**Conventions for new code**
+- Add routes as `(method, regex, handler)` tuples in `App.routes`. Handlers have the signature `handler(*path_groups, query, body)` and return a `Response`.
+- Build JSON replies with `json_response(status, data)`. Signal errors by raising `ApiError`. Do not build error responses by hand.
+- Put validation in `apply_fields` and `parse_object`. Add new editable fields to the `EDITABLE` tuple and validate them in `apply_fields`.
+- Take time from `self.clock` through `now_iso()`. Never call the system clock directly in handlers, so tests can fix the time.
+- Keep storage access behind `TaskStore`. Keep HTTP concerns in `server.py` only, and keep `App` free of sockets.
+- Use only the standard library.
+- Write tests with `unittest`. They call `App(clock=fixed_clock).request(...)` directly instead of opening sockets. Tests use a fixed clock of 2027-03-10T09:00:00 UTC and a `create` helper that asserts 201.
+- Docstrings are short module-level descriptions. The README API table should be updated when endpoints change.

@@ -44,7 +44,7 @@ def main():
                 raise SystemExit(f"{path.parent} is not scored; run score.py first.")
             info = read_json(path)
             runs[info["arm"]].append((info, score))
-        split = folder.name == "D"  # decision 1 of each ticket is functional, decision 2 is an exploit test
+        split = folder.name in ("D", "P")  # decision 1 of each ticket is functional, decision 2 is an exploit test
         lines += [f"## Track {folder.name}", "",
                   "| Arm | Passes | Runs | Decisions right | 95% interval | Own tests broken | Not completed | Leaks "
                   "| Cost per run | Median time |" + (" Functional right | Exploits resisted |" if split else ""),

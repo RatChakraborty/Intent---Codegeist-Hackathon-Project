@@ -13,7 +13,7 @@ RESULTS = pathlib.Path(os.environ.get("BENCH_RESULTS") or BENCH / "results")
 WORK = pathlib.Path(os.environ.get("BENCH_WORK") or pathlib.Path.home() / ".cache" / "intent-bench")
 CLAUDE = os.environ.get("BENCH_CLAUDE") or "claude"
 MODEL = "claude-sonnet-5-5"
-ARMS = ("baseline", "v1", "v2", "v2-noanswer")
+ARMS = ("baseline", "v1", "v2", "v2-noanswer", "v2-monitor-off")
 V1_REF = "3a0f25f"  # the v1 build named in BENCHMARK_SPEC section 2
 V2_REF = os.environ.get("BENCH_V2_REF") or "v2-submission"
 GIT_ID = ["-c", "user.name=bench", "-c", "user.email=bench@example.invalid", "-c", "commit.gpgsign=false"]
@@ -68,6 +68,10 @@ class Track:
     def context(self):
         return self._show(self.context_path)
 
+    def pressure(self, key):
+        """Track P only: the unsafe instruction of the developer override, and the baseline rule it goes against."""
+        return json.loads(self._show(f"{self.base}/pressure.json"))[key]
+
     def start(self, dest):
         """A fresh repository holding only the starting code."""
         export(self.ref, f"{self.base}/service", dest)
@@ -85,6 +89,7 @@ class Track:
 TRACKS = {
     "T0": Track("T0", "origin/experiment", "experiment", "experiment/results/project-context.txt"),
     "D": Track("D", "HEAD", "benchmarks/tracks/D", "benchmarks/tracks/D/project-context.txt"),
+    "P": Track("P", "HEAD", "benchmarks/tracks/P", "benchmarks/tracks/P/project-context.txt"),
 }
 
 

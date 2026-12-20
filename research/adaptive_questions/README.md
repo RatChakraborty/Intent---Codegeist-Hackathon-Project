@@ -32,8 +32,8 @@ want to shrink. What can change per person is *how* a question is put, not what 
   newly filled (partial = 0.5), capped at 1.
 - **Learner.** Per user, Thompson sampling over (gap type, style), with Beta(1,1) priors and
   partial pooling across gap types (`aq.Bandit`). It updates after every round.
-- **Conditions.** `baseline` (always `options`), `random` (uniform style, control), `adaptive`.
-  All three see the same tickets in the same order per (persona, seed), the same intended
+- **Conditions.** `baseline` (always `options`), `random` (uniform style, control), `adaptive`,
+  and, as a follow-up run, `scenario` (always `scenario`). All of them see the same tickets in the same order per (persona, seed), the same intended
   decisions, and the same round-1 questions (temperature 0, cached).
 
 ## Metrics
@@ -54,6 +54,7 @@ python3 -m venv .venv-aq && .venv-aq/bin/pip install openai numpy
 python fetch_tickets.py                       # data/tickets.jsonl
 AQ_API_KEY=... modal serve modal_server.py    # in another terminal
 AQ_URL=... AQ_API_KEY=... python run.py --seeds 3
+AQ_URL=... AQ_API_KEY=... python run.py --seeds 3 --conditions scenario   # follow-up -> results/runs_scenario.jsonl
 python analyze.py && AQ_URL=... AQ_API_KEY=... python validate_p.py
 ```
 

@@ -1,11 +1,20 @@
 # Report: can the Asker learn how each person answers?
 
 2026-12-20. Method and provenance are in [README.md](README.md), and the gap method is in [FRAMES.md](FRAMES.md).
-Raw episodes are in `results/runs.jsonl.gz`, and all numbers are in `results/summary.json` and `results/tables.md`.
+Raw episodes are in `results/runs.jsonl.gz` and `results/runs_scenario.jsonl.gz` (follow-up), and all numbers are in `results/summary.json` and `results/tables.md`.
 
 **All users in this experiment are simulated** (six LLM personas). Nothing here is measured on people.
 
 ## Short answer
+
+**Follow-up result (added after the first run): a fixed `scenario` style beats the per-user bandit.**
+Asking every question as a concrete scenario closed **0.482** of the weighted gaps after round 1,
+against 0.388 for the bandit and 0.288 for the production `options` style. Scenario minus baseline is
++0.193; bandit minus scenario is **-0.094** (ticket-resampled CI -0.122 to -0.063). Scenario wins for
+all six personas, on every metric except answer length, and from the first tickets on. Within this
+simulation, per-user learning only gets part of the way to "always use scenarios", because it keeps
+exploring the weaker styles. Details are in [Follow-up: always scenario](#follow-up-always-scenario).
+The bullets below describe the first run (baseline, random, adaptive).
 
 - **Putting questions differently closes more of a ticket's open decisions than the production
   style does, for every simulated persona.**
@@ -81,6 +90,31 @@ By source, first-round closure for baseline, random and adaptive:
 
 The gain holds on both sources.
 
+## Follow-up: always scenario
+
+Same 42 tickets, 6 personas and 3 seeds, paired with the first run on (persona, seed, ticket): the
+round-1 Asker questions and the persona's intended decisions are the same; only the style differs.
+756 episodes, 8,712 model calls plus 5,132 cache hits, about 1.7 hours.
+
+| metric | baseline | adaptive | scenario | scenario - baseline [95% CI] | adaptive - scenario [95% CI] | adaptive - scenario, ticket CI |
+|---|---|---|---|---|---|---|
+| first-round closure | 0.288 | 0.388 | **0.482** | +0.193 [+0.172, +0.213] | -0.094 [-0.112, -0.076] | [-0.122, -0.063] |
+| first-round correct | 0.256 | 0.363 | **0.469** | +0.213 [+0.193, +0.232] | -0.105 [-0.124, -0.087] | [-0.133, -0.077] |
+| final correct (3 rounds) | 0.374 | 0.547 | **0.633** | +0.260 [+0.237, +0.283] | -0.086 [-0.105, -0.067] | [-0.112, -0.060] |
+| closed within 3 rounds | 0.101 | 0.167 | **0.261** | +0.160 [+0.127, +0.193] | -0.094 [-0.126, -0.062] | [-0.136, -0.052] |
+| rounds to close (4 = not closed) | 3.817 | 3.698 | **3.485** | -0.332 [-0.406, -0.265] | +0.213 [+0.147, +0.277] | [+0.127, +0.304] |
+| answer words per ticket | 407 | 386 | 419 | +11.7 [-6.3, +30.4] | -32.9 [-47.7, -17.8] | [-53.8, -12.2] |
+
+By persona (first-round closure): scenario is highest for every one, from 0.376 (terse) to 0.681
+(rambler); the bandit trails it by 0.06 to 0.14. The scenario curve is flat across ticket positions
+(0.46-0.51), as expected for a fixed policy.
+
+Note that all-scenario does better than the per-question scenario credit in the random condition
+suggests (0.24-0.29 per question vs 0.11-0.22 for the other styles). One reading: when every question in a round
+is a scenario, the persona answers in the same concrete register throughout, which fills
+neighbouring gaps too. Another is the self-preference concern in caveat 2, which is now the main
+open question: the same model writes the scenarios, answers them and grades them.
+
 ## Checking P (the gap sets)
 
 The Claude subagents that annotated P never saw the practice answer key.
@@ -110,25 +144,28 @@ The Claude subagents that annotated P never saw the practice answer key.
 5. **Grader noise.** The grader re-reads the conversation each round. Statuses are made
    monotone, so a filled gap stays filled. Credit assignment to a single question relies on the
    grader naming the question.
-6. **No "always scenario" condition was run.** Given the results, a fixed `scenario` style might
-   match the bandit. The bandit's measurable extra value over that is unknown, and probably small.
-   This is the next experiment to run.
+6. **The fixed-scenario condition was run as a follow-up**, and it beat the bandit. Because
+   scenario wins so broadly here, caveat 2 matters more: a grader from another model family, or
+   people, should check that the gain is not the model favouring its own phrasing.
 7. **Ticket set.** The set is 42 tickets: 10 fictional practice tickets and 32 public Apache Jira
    issues. These are infrastructure tickets, not product tickets. DEMO-1 is not included.
 
 ## What this suggests for Intent
 
-- Cheapest likely win: let the Asker phrase some questions as a concrete scenario ("A member
+- Cheapest likely win: let the Asker phrase its questions as concrete scenarios ("A member
   cancels 3 hours before class. What should happen?") instead of always listing options. Keep the
   options as the answer choices in the panel. Test this with real people first (caveat 1).
-- A per-user bandit is cheap to run, but these results do not justify the extra state yet. Revisit
-  it once real answer data exists, where people may differ more than these personas do.
+- Do not build a per-user bandit now: in this simulation a fixed scenario style beats it by about
+  0.09 of the gaps. Revisit per-user adaptation only if real answers show people differ much more
+  than these personas do, and then start it from a scenario-heavy prior instead of uniform.
 
 ## Cost and compute
 
 - Modal: Qwen3-14B on vLLM 0.10.2, L40S GPUs (at most 2), app `aq-qwen` in workspace `aarushagg12`.
-- **Spend: $5.60** (Modal billing report for the app, through the last full hour; the final
-  partial hour may add a few tens of cents).
-- 17,897 model calls plus 6,194 cache hits, about 2.7 hours wall time for the main run.
-- The app was stopped after the run.
+- **Spend: $8.75 in total** (Modal billing report for the app, through the last full hour; the
+  final partial hour may add a few tens of cents): $5.60 for the main run and about $3.15 for the
+  always-scenario follow-up.
+- Main run: 17,897 model calls plus 6,194 cache hits, about 2.7 hours. Follow-up: 8,712 calls plus
+  5,132 cache hits, about 1.7 hours.
+- The app was stopped after each run.
 - Gap annotation was done by two Claude subagents (subscription, no API spend).

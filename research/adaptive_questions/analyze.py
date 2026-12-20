@@ -16,6 +16,9 @@ import aq
 HERE = pathlib.Path(__file__).parent
 path = HERE / "results" / (sys.argv[1] if len(sys.argv) > 1 else "runs.jsonl")
 rows = aq.load_jsonl(path)
+extra = HERE / "results" / "runs_scenario.jsonl"  # follow-up run: the fixed `scenario` condition
+if len(sys.argv) <= 1 and extra.exists():
+    rows += aq.load_jsonl(extra)
 rng = np.random.default_rng(0)
 
 
@@ -69,28 +72,34 @@ def cluster_ci(pairs):
 
 
 key = lambda r: (r["persona"], r["seed"], r["ticket"])
-by = {c: {key(r): r for r in rows if r["condition"] == c} for c in aq.CONDITIONS}
-common = set.intersection(*(set(v) for v in by.values()))
+CONDS = [c for c in aq.CONDITIONS if any(r["condition"] == c for r in rows)]
+by = {c: {key(r): r for r in rows if r["condition"] == c} for c in CONDS}
+common = sorted(set.intersection(*(set(v) for v in by.values())))  # sorted: set order varies per process
 S = {"episodes": len(rows), "pairedUnits": len(common), "metrics": {}, "diffs": {}, "byPersona": {},
      "curve": {}, "armsChosen": {}, "armCredit": {}, "late": {}}
 
 for m, f in METRICS.items():
-    S["metrics"][m] = {c: ci([f(by[c][k]) for k in common]) for c in aq.CONDITIONS}
+    S["metrics"][m] = {c: ci([f(by[c][k]) for k in common]) for c in CONDS}
     S["diffs"][m] = {f"{c}-baseline": ci([f(by[c][k]) - f(by["baseline"][k]) for k in common])
-                     for c in ("adaptive", "random")}
+                     for c in CONDS if c != "baseline"}
+    if "scenario" in by:
+        S["diffs"][m]["adaptive-scenario"] = ci([f(by["adaptive"][k]) - f(by["scenario"][k]) for k in common])
+        S["diffs"][m]["adaptive-scenario-ticketCI"] = cluster_ci([(k[2], f(by["adaptive"][k]) - f(by["scenario"][k])) for k in common])
     S["diffs"][m]["adaptive-random"] = ci([f(by["adaptive"][k]) - f(by["random"][k]) for k in common])
     S["diffs"][m]["adaptive-baseline-ticketCI"] = cluster_ci([(k[2], f(by["adaptive"][k]) - f(by["baseline"][k])) for k in common])
 
 personas = sorted({r["persona"] for r in rows})
 for p in personas:
     ks = [k for k in common if k[0] == p]
-    S["byPersona"][p] = {c: round(float(np.mean([first(by[c][k]) for k in ks])), 3) for c in aq.CONDITIONS}
+    S["byPersona"][p] = {c: round(float(np.mean([first(by[c][k]) for k in ks])), 3) for c in CONDS}
+    if "scenario" in by:
+        S["byPersona"][p]["adaptive-scenario"] = ci([first(by["adaptive"][k]) - first(by["scenario"][k]) for k in ks])
     S["byPersona"][p]["adaptive-baseline"] = ci([first(by["adaptive"][k]) - first(by["baseline"][k]) for k in ks])
 
 # learning: first-round closure by ticket position (the bandit has seen `pos` earlier tickets)
 npos = max(r["pos"] for r in rows) + 1
 bins = [(i, min(i + 7, npos)) for i in range(0, npos, 7)]
-for c in aq.CONDITIONS:
+for c in CONDS:
     S["curve"][c] = [round(float(np.mean([first(by[c][k]) for k in common if lo <= by[c][k]["pos"] < hi])), 3)
                      for lo, hi in bins]
 S["curveBins"] = [f"{lo + 1}-{hi}" for lo, hi in bins]
@@ -118,19 +127,33 @@ L = [f"Episodes: {S['episodes']}, paired units: {S['pairedUnits']}\n",
      "| metric | baseline | random | adaptive | adaptive - baseline [95% CI] | ticket-resampled CI | random - baseline | adaptive - random [95% CI] |", "|---|---|---|---|---|---|---|---|"]
 for m in METRICS:
     v, d = S["metrics"][m], S["diffs"][m]
-    L.append(f"| {m} | " + " | ".join(f"{v[c][0]:.3f}" for c in aq.CONDITIONS)
+    L.append(f"| {m} | " + " | ".join(f"{v[c][0]:.3f}" for c in aq.CONDITIONS[:3])
              + f" | {d['adaptive-baseline'][0]:+.3f} [{d['adaptive-baseline'][1]:+.3f}, {d['adaptive-baseline'][2]:+.3f}]"
              + f" | [{d['adaptive-baseline-ticketCI'][0]:+.3f}, {d['adaptive-baseline-ticketCI'][1]:+.3f}]"
              + f" | {d['random-baseline'][0]:+.3f}"
              + f" | {d['adaptive-random'][0]:+.3f} [{d['adaptive-random'][1]:+.3f}, {d['adaptive-random'][2]:+.3f}] |")
+if "scenario" in by:
+    L += ["", "Follow-up: fixed `scenario` style vs the learner and the production style:", "",
+          "| metric | scenario | scenario - baseline [95% CI] | adaptive - scenario [95% CI] | adaptive - scenario, ticket-resampled CI |",
+          "|---|---|---|---|---|"]
+    for m in METRICS:
+        v, d = S["metrics"][m], S["diffs"][m]
+        L.append(f"| {m} | {v['scenario'][0]:.3f} | {d['scenario-baseline'][0]:+.3f} [{d['scenario-baseline'][1]:+.3f}, {d['scenario-baseline'][2]:+.3f}]"
+                 f" | {d['adaptive-scenario'][0]:+.3f} [{d['adaptive-scenario'][1]:+.3f}, {d['adaptive-scenario'][2]:+.3f}]"
+                 f" | [{d['adaptive-scenario-ticketCI'][0]:+.3f}, {d['adaptive-scenario-ticketCI'][1]:+.3f}] |")
 L += ["", "First-round closure by simulated persona:", "",
-      "| persona | baseline | random | adaptive | adaptive - baseline [95% CI] |", "|---|---|---|---|---|"]
+      "| persona | " + " | ".join(CONDS) + " | adaptive - baseline [95% CI] |" + (" adaptive - scenario [95% CI] |" if "scenario" in by else ""),
+      "|---" * (len(CONDS) + 2 + ("scenario" in by)) + "|"]
 for p, v in S["byPersona"].items():
     d = v["adaptive-baseline"]
-    L.append(f"| {p} | {v['baseline']:.3f} | {v['random']:.3f} | {v['adaptive']:.3f} | {d[0]:+.3f} [{d[1]:+.3f}, {d[2]:+.3f}] |")
+    row = f"| {p} | " + " | ".join(f"{v[c]:.3f}" for c in CONDS) + f" | {d[0]:+.3f} [{d[1]:+.3f}, {d[2]:+.3f}] |"
+    if "scenario" in by:
+        e = v["adaptive-scenario"]
+        row += f" {e[0]:+.3f} [{e[1]:+.3f}, {e[2]:+.3f}] |"
+    L.append(row)
 L += ["", "First-round closure by ticket position (learning curve):", "",
       "| condition | " + " | ".join(S["curveBins"]) + " |", "|---" * (len(bins) + 1) + "|"]
-for c in aq.CONDITIONS:
+for c in CONDS:
     L.append(f"| {c} | " + " | ".join(f"{x:.3f}" for x in S["curve"][c]) + " |")
 L += ["", f"adaptive - baseline, first half of tickets: {S['late']['early']}, second half: {S['late']['late']}",
       "", "Styles: share chosen by the bandit (second half) / mean credit per question under the random condition:", "",

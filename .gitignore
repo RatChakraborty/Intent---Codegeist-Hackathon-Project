@@ -12,3 +12,4 @@ dist/
 .venv-aq/
 research/adaptive_questions/cache/
 research/adaptive_questions/results/runs.jsonl
+research/adaptive_questions/results/runs_scenario.jsonl

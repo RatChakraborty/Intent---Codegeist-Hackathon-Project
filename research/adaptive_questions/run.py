@@ -2,6 +2,7 @@
 
     python run.py --smoke                 # 1 persona x 3 conditions x 2 tickets
     python run.py --seeds 3               # full run -> results/runs.jsonl (resumable through the cache)
+    python run.py --conditions scenario   # extra conditions -> results/runs_scenario.jsonl
 """
 import argparse
 import asyncio
@@ -22,10 +23,11 @@ async def main(a):
         seeds = list(range(a.seeds))
     out = pathlib.Path(__file__).parent / "results"
     out.mkdir(exist_ok=True)
-    path = out / ("smoke.jsonl" if a.smoke else "runs.jsonl")
+    conds = a.conditions.split(",") if a.conditions else aq.CONDITIONS[:3]
+    path = out / ("smoke.jsonl" if a.smoke else f"runs_{'_'.join(conds)}.jsonl" if a.conditions else "runs.jsonl")
     t0 = time.time()
     with path.open("w") as log:
-        jobs = [aq.run(llm, tickets, gaps, p, c, s, log) for p in personas for c in aq.CONDITIONS for s in seeds]
+        jobs = [aq.run(llm, tickets, gaps, p, c, s, log) for p in personas for c in conds for s in seeds]
 
         async def tick():
             while True:
@@ -45,4 +47,5 @@ if __name__ == "__main__":
     p.add_argument("--smoke", action="store_true")
     p.add_argument("--seeds", type=int, default=3)
     p.add_argument("--concurrency", type=int, default=64)
+    p.add_argument("--conditions", default="", help="comma-separated; default: baseline,random,adaptive")
     asyncio.run(main(p.parse_args()))

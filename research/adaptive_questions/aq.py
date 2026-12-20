@@ -8,6 +8,7 @@ and the grader marks which gaps in P are now filled. The condition decides the s
   baseline  - always `options`, the production style (question, 2-3 options, a recommendation)
   random    - a uniformly random style per question (control: variety without learning)
   adaptive  - Thompson sampling per user over (gap type, style), updated from the grader's credit
+  scenario  - always `scenario` (follow-up: the best fixed style found by the first run)
 """
 from __future__ import annotations
 
@@ -31,7 +32,7 @@ MAX_QUESTIONS = 5
 CLOSED = 0.9
 TYPES = ["actor", "scope", "condition", "quantity", "timing", "failure", "outcome"]
 ARMS = ["options", "yesno", "assume", "open", "scenario"]
-CONDITIONS = ["baseline", "random", "adaptive"]
+CONDITIONS = ["baseline", "random", "adaptive", "scenario"]
 
 # --------------------------------------------------------------------------- LLM client with cache
 
@@ -317,6 +318,8 @@ async def run(llm, tickets, gaps, persona, condition, seed, log):
                     arms.append("options")
                 elif condition == "random":
                     arms.append(arm_rng.choice(ARMS))
+                elif condition == "scenario":
+                    arms.append("scenario")
                 else:
                     arms.append(bandit.choose(g["type"]))
             texts = await asyncio.gather(*(render(llm, t, g, a) for g, a in zip(base, arms)))

@@ -87,6 +87,9 @@ def prepare(track, arm, key, ticket, repo, out, empty):
     git("commit", "-qm", "Install Intent", cwd=repo)
     write_json(repo / ".intent/spec.json", spec)
     config = read_json(repo / ".intent/config.json")
+    want = [m for m in os.environ.get("BENCH_REQUIRE_MODELS", "").split(",") if m]
+    if want and [config.get("model"), config.get("monitorModel")] != want:  # install.py falls back to base models
+        raise RuntimeError(f"wrong models {config.get('model')}, {config.get('monitorModel')}: is Ollama running?")
     prompts = {p.name: sha(p.read_text()) for p in sorted((folder / "checker").glob("*prompt*.txt"))}
     prompts["gaps.ts"] = sha((folder / "src/prompts/gaps.ts").read_text())
     return (f"Implement {key}. The Intent get-spec tool is not connected in this session; "
@@ -151,7 +154,19 @@ def decision_id(out, key, rule):
     return f"{key}.2"
 
 
+def spent():
+    """Claude spend of the runs so far, for the BENCH_BUDGET_USD stop (BENCH_SPENT_EXTRA adds runs not kept)."""
+    total = float(os.environ.get("BENCH_SPENT_EXTRA") or 0)
+    for path in RESULTS.glob(os.environ.get("BENCH_BUDGET_GLOB") or "*/*/*/run.json"):
+        info = read_json(path, {})
+        total += info.get("agentCost", 0) + info.get("intentCost", 0)
+    return total
+
+
 def run_item(track, arm, pass_no, key):
+    budget = float(os.environ.get("BENCH_BUDGET_USD") or 0)
+    if budget and spent() >= budget:
+        raise RuntimeError(f"budget reached: ${spent():.2f} of ${budget:.2f} spent; no new runs started")
     free = shutil.disk_usage(WORK).free / 1e9  # checked for every item: the local models can grow swap during a pass
     if free < MIN_FREE_GB:
         raise RuntimeError(f"only {free:.1f} GB free, {MIN_FREE_GB} GB needed; run the same command again later")

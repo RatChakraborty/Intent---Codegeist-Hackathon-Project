@@ -30,7 +30,7 @@ def code_units(source):
 
 entries = [json.loads(line) for line in OUT.read_text().splitlines() if line.strip()] if OUT.exists() else []
 entries.append({"type": "repo", "value": "github.com/RatChakraborty/Intent---Codegeist-Hackathon-Project"})
-entries += [{"type": "issue", "value": f"TB-{n}"} for n in [*range(101, 111), *range(201, 211)]]
+entries += [{"type": "issue", "value": f"TB-{n}"} for n in [*range(101, 111), *range(201, 211), *range(301, 307)]]
 entries += [{"type": "issue", "value": f"FS-{n:02d}"} for n in range(1, 13)]
 for path in git("ls-tree", "-r", "--name-only", EXPERIMENT, "experiment/service").split():
     if path.endswith(".py"):

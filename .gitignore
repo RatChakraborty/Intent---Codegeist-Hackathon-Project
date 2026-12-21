@@ -9,3 +9,5 @@ __pycache__/
 .forge/
 coverage/
 dist/
+.claude/
+CLAUDE.md

@@ -1,6 +1,6 @@
 # Decisions
 
-Small gaps in SPEC.md and ADDENDUM.md, and the option chosen.
+Engineering decisions made while building Intent, and why. Section references (SPEC, ADDENDUM, ADDENDUM-2) point to the build specifications, which are in the repository history at commit `7d154e2`.
 
 1. **No `forge create` output existed.** The repository was empty, so the TypeScript Forge app was written by hand to match the UI Kit issue panel template. `manifest.yml` carries a placeholder `app.id`. A person runs `forge register intent` in the repository, which replaces it with a real id (see STATUS.md).
 2. **TypeScript 5.9, not 7.** `npm install typescript` resolved to 7.x. It was pinned to 5.9 so that `moduleResolution: node` and the Forge bundler's TypeScript handling stay compatible.

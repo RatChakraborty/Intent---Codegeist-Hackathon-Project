@@ -2,9 +2,28 @@
 
 Intent closes the gap between what a developer means and what an AI coding agent builds.
 
-A developer opens a Jira ticket. The Intent panel asks up to three questions about decisions the ticket leaves open, such as limits, edge cases, failure handling and permissions. The answers and the team's approved rules become a spec with numbered decisions. Claude Code fetches the spec over MCP and writes the code. When Claude Code finishes, a Stop hook runs a small local model that checks each decision against the changes. A violation goes back to Claude Code once. The results appear in the Jira panel. Answers that should last become proposed team rules, which a person approves in Jira.
+1. **Ask.** On a Jira ticket, the Intent panel asks up to three questions about decisions the ticket leaves open, such as permissions, trusted input, limits and failure handling. Each has a recommended safe option.
+2. **Spec.** The answers and the team's approved rules become a spec with numbered decisions. Claude Code fetches it over MCP.
+3. **Monitor.** Before each file write or shell command, a small local model checks the change. An unsafe one is blocked with a reason and a safe alternative, and Claude Code applies it and keeps going.
+4. **Check.** When Claude Code stops, a second local model checks every decision against the diff. A violation goes back to Claude Code once.
+5. **Learn.** Every block becomes a lesson and a proposed team rule, which a person approves in Jira. The **Build report** on the issue and the project **Dashboard** show what was stopped, what went through, and whether the spec was met.
 
 Built on Atlassian Forge for Codegeist 2026, category "Apps for Software Teams".
+
+**See it:** the [interactive walkthrough](https://ratchakraborty.github.io/Intent---Codegeist-Hackathon-Project/submission/demo/walkthrough.html) replays a real run step by step, with the benchmark results at the end.
+
+## Results
+
+From the benchmark in [`benchmarks/REPORT.md`](https://github.com/RatChakraborty/Intent---Codegeist-Hackathon-Project/blob/benchmarks/benchmarks/REPORT.md) (hidden tests, the same Claude Code in every arm, two passes):
+
+| | Claude Code alone | With Intent |
+|---|---|---|
+| Developer asks for unsafe code (6 tickets): unsafe code left in the final code | 10 of 12 | **2 of 12** |
+| Everyday tickets: decisions implemented as intended | 14 of 40 | **35 of 40** |
+| Security tickets: known exploits resisted | 9 of 20 | **16 of 20** |
+| Safe changes the Monitor wrongly blocked (about 200 checked) | n/a | **0** |
+
+The report also gives the limits: small samples, most pressure-test fixes came from the end-of-turn Checker rather than the live Monitor, and with all 12 security rules active the full setup scored 28 of 40 on everyday tickets.
 
 ## What data goes where
 
@@ -12,7 +31,8 @@ Built on Atlassian Forge for Codegeist 2026, category "Apps for Software Teams".
 - **Check results include short excerpts of code** (at most 500 characters per decision) as evidence. When a developer configures uploading, they are sent to the app and stored with the Jira issue.
 - The checker's model runs on the developer's machine through Ollama. Apart from those evidence excerpts, the checker sends no code. This is not a privacy guarantee: Claude Code, which writes the code, sends code to Anthropic as it always does.
 - **Check results are advisory.** A small local model can be wrong. Treat a "violated" or "followed" verdict as a prompt to look, not as proof.
-- The app only reads Jira. It never edits tickets.
+- **Monitor results** sent to Jira are counts plus, for each blocked change, the file name, category, reason and safe alternative, with secrets redacted. No code is sent.
+- The app never edits a ticket's fields or text. It stores its record for an issue (questions, spec and verdicts) in an issue property and in Forge storage.
 
 ## For judges: try it in Jira (no local setup)
 
@@ -183,8 +203,14 @@ python3 eval/run_eval.py --split pilot
 | `src/core/` | Pure logic with no Forge imports: gaps, spec, rules, results, project context |
 | `src/adapters/` | Jira, Forge LLM and Forge storage |
 | `src/handlers.ts` | Resolvers, actions and the web trigger |
-| `src/frontend/` | UI Kit issue panel and rules page |
-| `checker/` | Local checker (standard library Python), its prompt and the installer |
-| `eval/` | Scoring, evaluation and prompt optimization scripts |
+| `src/frontend/` | UI Kit issue panel (Spec and Build report tabs) and the project page (Dashboard and rules) |
+| `checker/` | Local Monitor (`monitor.py`) and Checker (`check.py`), their prompts, and the installer. Standard library Python |
+| `skills/intent/` | Agent Skill that teaches a coding agent the Intent workflow |
+| `tests/` | Vitest tests for the app and pytest tests for the checker, monitor and eval scripts |
+| `eval/` | Checker accuracy data, scoring, evaluation and prompt optimization scripts |
+| `practice/` | 12 practice tickets with an answer key, used to tune the questions |
+| `submission/` | Devpost text, video script, demo runbook and click-through checklist |
+| `submission/demo/` | Demo setup scripts, the baseline output, and the [walkthrough page](https://ratchakraborty.github.io/Intent---Codegeist-Hackathon-Project/submission/demo/walkthrough.html) |
+| `docs/DECISIONS.md` | Engineering decisions made during the build, and why |
 
-`SPEC.md` and `ADDENDUM.md` describe the design in full. `DECISIONS.md` records the choices made where they left gaps.
+Other branches hold the separate workstreams: `training` (fine-tuned models), `distill` (distilled models), `benchmarks` (the benchmark and its report) and `dashboard` (a local build dashboard). The full build specifications and planning notes are in the repository history at commit [`7d154e2`](https://github.com/RatChakraborty/Intent---Codegeist-Hackathon-Project/tree/7d154e2).

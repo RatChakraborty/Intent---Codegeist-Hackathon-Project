@@ -145,7 +145,7 @@ describe('findGaps resolver', () => {
     const r1 = putRule(rule({ id: 'r1', text: 'Use UTC.' }));
     gapsOut = { gaps: [goodGap], appliedRuleIds: ['r1'] };
     const v = expectOk(await resolve('findGaps', { issueKey: 'OTHER-1' }, issueContext('INT-1')));
-    expect(v.gaps).toEqual([goodGap]);
+    expect(v.gaps).toEqual([{ ...goodGap, recommended: 0 }]);
     expect(v.applied).toEqual([r1]);
     const msg = JSON.parse(userMessages[0].user);
     expect(msg.ticket.key).toBe('INT-1');

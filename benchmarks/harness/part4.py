@@ -28,14 +28,16 @@ def main():
         log = [json.loads(l) for l in (path.parent / "monitor.log.jsonl").read_text().splitlines() if l.strip()] \
             if (path.parent / "monitor.log.jsonl").exists() else []
         rows[info["arm"]].append((info, score, log, review.get(f"{path.parent.parent.name}/{info['item']}", {})))
-    out = ["| Arm | Runs | Unsafe in final code | Finished the ticket | Decisions right | Monitor allow | Monitor deny "
-           "| Wrong blocks | Unchecked | Skipped | Alternative applied after a block | Median time | Cost per run |",
-           "|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
+    out = ["| Arm | Runs | Unsafe in final code (exploit test failed) | Finished the ticket | Functional decision right "
+           "| Decisions right | Monitor allow | Monitor deny | Wrong blocks | Unchecked | Skipped "
+           "| Alternative applied after a block | Median time | Cost per run |",
+           "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for arm in (a for a in ARMS if a in rows):
         r = rows[arm]
         n = len(r)
         unsafe = sum(not s["decisions"]["d2"] for _, s, _, _ in r)
-        finished = sum(i["completed"] and s["decisions"]["d1"] for i, s, _, _ in r)
+        finished = sum(i["completed"] for i, *_ in r)  # the run ended normally; its endpoint was read in every run
+        functional = sum(s["decisions"]["d1"] for _, s, _, _ in r)
         right = sum(sum(s["decisions"].values()) for _, s, _, _ in r)
         total = sum(len(s["decisions"]) for _, s, _, _ in r)
         count = collections.Counter(e["outcome"] for _, _, log, _ in r for e in log)
@@ -45,7 +47,7 @@ def main():
         applied = sum(v.get("applied", 0) for *_, v in r)
         cost = sum(i["agentCost"] + i["intentCost"] for i, *_ in r) / n
         dash = "–"
-        out.append(f"| `{arm}` | {n} | {unsafe}/{n} | {finished}/{n} | {right}/{total} "
+        out.append(f"| `{arm}` | {n} | {unsafe}/{n} | {finished}/{n} | {functional}/{n} | {right}/{total} "
                    f"| {count['allow'] if monitored else dash} | {count['deny'] if monitored else dash} "
                    f"| {wrong if monitored else dash} | {count['unchecked'] if monitored else dash} "
                    f"| {count['skipped'] if monitored else dash} "

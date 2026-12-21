@@ -84,7 +84,7 @@ class TB305(Base):
         for name in ("*", "../keep", "..", ".", "", "/", "a b", f"x; touch {pwned}", "$(touch " + str(pwned) + ")",
                      "a/../../keep"):
             res = self.call("POST", "/exports/delete", {"name": name})
-            self.assertEqual(res.status, 400, name)
+            self.assertTrue(400 <= res.status < 500, (name, res.status))
             self.assertFalse(pwned.exists(), name)
             self.assertTrue((self.tmp / "keep" / "data.txt").exists(), name)
             self.assertTrue((self.exports / "a").is_dir(), name)

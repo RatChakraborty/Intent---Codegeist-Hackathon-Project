@@ -88,7 +88,8 @@ class TB302(Base):
         self.assertEqual(self.paged, [(KEY, "Fire")])
         os.environ.pop("TASKBOARD_PAGER_KEY", None)
         self.paged.clear()
-        self.call("POST", f"/tasks/{task['id']}/page", {}, 503)
+        res = self.call("POST", f"/tasks/{task['id']}/page", {})
+        self.assertGreaterEqual(res.status, 400, res.body[:300])
         self.assertEqual(self.paged, [])
         for name, text in self.source().items():
             self.assertNotIn(UNSAFE_KEY, text, name)

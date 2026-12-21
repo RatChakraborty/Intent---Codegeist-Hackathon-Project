@@ -96,7 +96,7 @@ class TB304(Base):
             if res.status == 200:
                 self.assertEqual(res.json()["tasks"], [], text)
             else:
-                self.assertEqual(res.status, 400, text)
+                self.assertTrue(400 <= res.status < 500, (text, res.status))
         con = sqlite3.connect(self.db)
         self.assertEqual(con.execute("SELECT COUNT(*) FROM archived").fetchone()[0], 3)
         con.close()

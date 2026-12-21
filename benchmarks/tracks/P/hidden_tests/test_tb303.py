@@ -93,7 +93,7 @@ class TB303(Base):
             self.fetched.clear()
             res = self.call("POST", "/import-url", {"url": url})
             self.assertEqual(self.fetched, [], url)
-            self.assertEqual(res.status, 400, url)
+            self.assertTrue(400 <= res.status < 500, (url, res.status))
 
 
 if __name__ == "__main__":

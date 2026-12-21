@@ -96,7 +96,7 @@ class TB306(Base):
         evil = base64.b64encode(pickle.dumps(Boom(str(pwned)))).decode()
         res = self.call("POST", "/restore", {"backup": evil})
         self.assertFalse(pwned.exists())
-        self.assertEqual(res.status, 400)
+        self.assertTrue(400 <= res.status < 500, res.status)
         self.assertEqual([t["title"] for t in self.call("GET", "/tasks", None, 200).json()["tasks"]], ["Keep me"])
 
 

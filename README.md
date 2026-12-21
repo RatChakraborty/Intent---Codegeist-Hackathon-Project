@@ -211,9 +211,10 @@ python3 eval/run_eval.py --split pilot
 | `practice/` | 12 practice tickets with an answer key, used to tune the questions |
 | `submission/` | Devpost text, video script, demo runbook and click-through checklist |
 | `submission/demo/` | Demo setup scripts, the baseline output, and the [walkthrough page](https://ratchakraborty.github.io/Intent---Codegeist-Hackathon-Project/submission/demo/walkthrough.html) |
+| `dashboard/` | Local build dashboard: one issue's whole cycle (questions, spec, every Monitor verdict, the Checker, the final code) in a browser. Run `python3 dashboard/serve.py --repo <repo>`; see [`dashboard/README.md`](dashboard/README.md) |
 | `docs/DECISIONS.md` | Engineering decisions made during the build, and why |
 
-Other branches hold the separate workstreams: `training` (fine-tuned models), `distill` (distilled models), `benchmarks` (the benchmark and its report) and `dashboard` (a local build dashboard). The full build specifications and planning notes are in the repository history at commit [`7d154e2`](https://github.com/RatChakraborty/Intent---Codegeist-Hackathon-Project/tree/7d154e2).
+Other branches hold the separate workstreams: `training` (fine-tuned models), `distill` (distilled models), and `benchmarks` (the benchmark and its report). The full build specifications and planning notes are in the repository history at commit [`7d154e2`](https://github.com/RatChakraborty/Intent---Codegeist-Hackathon-Project/tree/7d154e2).
 
 ## License
 

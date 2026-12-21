@@ -2,7 +2,7 @@
 
 A local, read-only web page that shows one Jira issue's whole Intent cycle: the ticket and project context, the questions and answers, the spec, every tool call the Monitor stopped or let through, the Checker's verdicts, and how much of Claude's code ended up in the final diff. It updates every 2 seconds while Claude Code works, and it can re-run the Checker on the current code.
 
-Spec: `DISTILL_DASHBOARD_SPEC.md` Part A.
+Design: Part A of the distillation and dashboard spec, in the repository history at commit `7d154e2`. Decisions made while building it are in [`DECISIONS.md`](DECISIONS.md).
 
 ## Run it
 

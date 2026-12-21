@@ -195,6 +195,22 @@ python3 eval/run_eval.py --split pilot
 
 `--claude` runs the same rows through Claude Sonnet 5.5 for comparison (needs `ANTHROPIC_API_KEY`, or run `ant auth login` first). `eval/run_gepa.py` searches for a better checker prompt with GEPA on the train and val splits and writes `checker/prompt.optimized.txt`. It never reads the test split. Replace `checker/prompt.txt` only after comparing both prompts on val.
 
+## Running the tests
+
+```bash
+npm ci && npm test
+```
+
+```bash
+python3 -m pip install -r requirements-dev.txt && python3 -m pytest -q tests
+```
+
+```bash
+python3 -m pytest -q dashboard/tests
+```
+
+Run the two pytest folders separately: each has its own `conftest.py`.
+
 ## Repository layout
 
 | Path | What it is |

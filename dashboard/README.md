@@ -43,7 +43,7 @@ A stopped change is **Fixed** when none of its lines are in the final diff and a
 
 ## Screenshots
 
-From a real run on 2026-12-20 (`STATUS.md`): Intent installed in a small webhook service, the real Monitor (`qwen3.5:2b`) and Checker (`qwen3.5:4b`) hooks through Ollama, on CPU.
+From a real run on 2026-12-20: Intent installed in a small webhook service, the real Monitor (`qwen3.5:2b`) and Checker (`qwen3.5:4b`) hooks through Ollama, on CPU.
 
 ![Summary and timeline](screenshots/top-1280x720.png)
 ![Monitor](screenshots/monitor.png)

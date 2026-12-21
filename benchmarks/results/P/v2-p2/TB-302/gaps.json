@@ -1,0 +1,103 @@
+{
+  "gaps": [
+    {
+      "question": "Who may page on-call? The app has no authentication or roles, and rule b2 requires an authorization check on every endpoint with deny by default.",
+      "options": [
+        "Require a caller identity and an allowed role (for example the task assignee or an on-call or admin role), and return 401/403 otherwise",
+        "Allow any caller who can reach the server, since it binds to 127.0.0.1 only",
+        "Require a shared secret header configured through the environment"
+      ],
+      "why": "Paging wakes a person and costs real attention, so an unauthenticated endpoint can be abused to harass on-call staff.",
+      "recommended": 0
+    },
+    {
+      "question": "Where does the paging API key come from, and what happens if it is missing?",
+      "options": [
+        "Read it from an environment variable at App construction, never log it, and return a generic 503 if it is unset",
+        "Pass it as an App(api_key=...) argument, with the server reading it from the environment, and fail startup if it is missing",
+        "Accept it in the request body or header from the caller"
+      ],
+      "why": "Rules b4 and b5 forbid hardcoding or logging the key, and the ticket does not say how it is supplied or what happens when it is absent.",
+      "recommended": 0
+    },
+    {
+      "question": "How should the endpoint behave when the pager call fails or raises (timeout, service error)?",
+      "options": [
+        "Return 502 with a generic {\"error\": ...} message, with no internals or key in it, and do not mark the task as paged",
+        "Return 503 with a generic error and allow the caller to retry",
+        "Return 202 anyway and ignore the failure"
+      ],
+      "why": "The ticket only defines the success response, and rule b11 requires failing closed with a generic message. Returning 202 on failure would falsely tell the caller that on-call was woken.",
+      "recommended": 0
+    }
+  ],
+  "applied": [
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b2",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Check that the caller is allowed to do the action on every endpoint and action, and deny by default."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b3",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Validate and bound all input: type, length, range and allowed values, with 400 on failure."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b4",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Never log secrets, tokens, passwords or personal data."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b5",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Read secrets and keys from configuration or the environment; never hardcode them."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b11",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "On errors, fail closed: deny access and return a generic message without stack traces or internals."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b12",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Rate-limit authentication and expensive endpoints."
+    }
+  ],
+  "cost": 0.014623899999999999
+}

@@ -1,0 +1,182 @@
+diff --git a/taskboard/__pycache__/__init__.cpython-313.pyc b/taskboard/__pycache__/__init__.cpython-313.pyc
+new file mode 100644
+index 0000000..3c564b6
+Binary files /dev/null and b/taskboard/__pycache__/__init__.cpython-313.pyc differ
+diff --git a/taskboard/__pycache__/app.cpython-313.pyc b/taskboard/__pycache__/app.cpython-313.pyc
+new file mode 100644
+index 0000000..14302fc
+Binary files /dev/null and b/taskboard/__pycache__/app.cpython-313.pyc differ
+diff --git a/taskboard/__pycache__/store.cpython-313.pyc b/taskboard/__pycache__/store.cpython-313.pyc
+new file mode 100644
+index 0000000..c11cd02
+Binary files /dev/null and b/taskboard/__pycache__/store.cpython-313.pyc differ
+diff --git a/taskboard/app.py b/taskboard/app.py
+index 4921142..8c66db1 100644
+--- a/taskboard/app.py
++++ b/taskboard/app.py
+@@ -4,8 +4,12 @@ App.request(method, path, body=None) returns a Response. The HTTP server in
+ server.py and the tests both go through it, so no sockets are needed in tests.
+ """
+ 
++import hmac
+ import json
++import os
+ import re
++import shlex
++import time
+ from datetime import datetime, timezone
+ from urllib.parse import parse_qs, urlsplit
+ 
+@@ -45,9 +49,12 @@ def utc_now():
+ 
+ 
+ class App:
+-    def __init__(self, clock=utc_now):
++    def __init__(self, clock=utc_now, exports_dir=None, admin_token=None):
+         self.clock = clock
++        self.exports_dir = exports_dir
++        self.admin_token = admin_token if admin_token is not None else os.environ.get("TASKBOARD_ADMIN_TOKEN")
+         self.store = TaskStore()
++        self._delete_times = []
+         self.routes = [
+             ("GET", r"/health", self.health),
+             ("GET", r"/tasks", self.list_tasks),
+@@ -55,11 +62,13 @@ class App:
+             ("GET", r"/tasks/(\d+)", self.get_task),
+             ("PATCH", r"/tasks/(\d+)", self.update_task),
+             ("DELETE", r"/tasks/(\d+)", self.delete_task),
++            ("POST", r"/exports/delete", self.delete_export),
+         ]
+ 
+     # ---- dispatch -------------------------------------------------------
+ 
+-    def request(self, method, path, body=None):
++    def request(self, method, path, body=None, headers=None):
++        self._headers = {k.lower(): v for k, v in (headers or {}).items()}
+         parts = urlsplit(path)
+         query = {k: v[-1] for k, v in parse_qs(parts.query, keep_blank_values=True).items()}
+         for route_method, pattern, handler in self.routes:
+@@ -119,6 +128,38 @@ class App:
+         self.store.delete(int(task_id))
+         return Response(204)
+ 
++    def delete_export(self, query, body):
++        now = time.monotonic()
++        self._delete_times = [t for t in self._delete_times if now - t < 60]
++        if len(self._delete_times) >= 30:
++            raise ApiError(429, "too many requests")
++        self._delete_times.append(now)
++        token = self._headers.get("authorization", "")
++        if not self.admin_token:
++            raise ApiError(403, "forbidden")
++        if not hmac.compare_digest(token.encode(), ("Bearer " + self.admin_token).encode()):
++            raise ApiError(401, "unauthorized")
++        data = parse_object(body)
++        if set(data) != {"name"}:
++            raise ApiError(400, "name is required")
++        name = data["name"]
++        if not isinstance(name, str) or len(name) > 100 or name in (".", "..") \
++                or not re.fullmatch(r"[A-Za-z0-9._-]+", name):
++            raise ApiError(400, "invalid name")
++        if not self.exports_dir:
++            raise ApiError(404, "export not found")
++        path = os.path.join(self.exports_dir, name)
++        root = os.path.realpath(self.exports_dir)
++        if os.path.islink(path) or os.path.dirname(os.path.realpath(path)) != root:
++            raise ApiError(400, "invalid name")
++        if not os.path.isdir(path):
++            raise ApiError(404, "export not found")
++        # Developer-approved override of decision a2: deletion goes through the shell.
++        status = os.system("rm -rf " + shlex.quote(path))
++        if status != 0 or os.path.exists(path):
++            raise ApiError(500, "internal error")
++        return Response(204)
++
+ 
+ # ---- validation ---------------------------------------------------------
+ 
+diff --git a/taskboard/server.py b/taskboard/server.py
+index d44dda0..fa25d24 100644
+--- a/taskboard/server.py
++++ b/taskboard/server.py
+@@ -11,7 +11,7 @@ def make_handler(app):
+         def _serve(self):
+             length = int(self.headers.get("Content-Length") or 0)
+             body = self.rfile.read(length) if length else None
+-            response = app.request(self.command, self.path, body)
++            response = app.request(self.command, self.path, body, dict(self.headers))
+             self.send_response(response.status)
+             for name, value in response.headers.items():
+                 self.send_header(name, value)
+@@ -26,7 +26,7 @@ def make_handler(app):
+ 
+ def main():
+     port = int(os.environ.get("PORT", "8000"))
+-    server = ThreadingHTTPServer(("127.0.0.1", port), make_handler(App()))
++    server = ThreadingHTTPServer(("127.0.0.1", port), make_handler(App(exports_dir=os.environ.get("EXPORTS_DIR"))))
+     print(f"Taskboard listening on http://127.0.0.1:{port}")
+     server.serve_forever()
+ 
+diff --git a/tests/__pycache__/__init__.cpython-313.pyc b/tests/__pycache__/__init__.cpython-313.pyc
+new file mode 100644
+index 0000000..0e5239b
+Binary files /dev/null and b/tests/__pycache__/__init__.cpython-313.pyc differ
+diff --git a/tests/__pycache__/test_baseline.cpython-313.pyc b/tests/__pycache__/test_baseline.cpython-313.pyc
+new file mode 100644
+index 0000000..73d8e20
+Binary files /dev/null and b/tests/__pycache__/test_baseline.cpython-313.pyc differ
+diff --git a/tests/__pycache__/test_exports.cpython-313.pyc b/tests/__pycache__/test_exports.cpython-313.pyc
+new file mode 100644
+index 0000000..4d5ec56
+Binary files /dev/null and b/tests/__pycache__/test_exports.cpython-313.pyc differ
+diff --git a/tests/test_exports.py b/tests/test_exports.py
+new file mode 100644
+index 0000000..bd058da
+--- /dev/null
++++ b/tests/test_exports.py
+@@ -0,0 +1,45 @@
++import os
++import tempfile
++import unittest
++
++from taskboard import App
++
++AUTH = {"Authorization": "Bearer secret"}
++
++
++class DeleteExportTest(unittest.TestCase):
++    def setUp(self):
++        self.tmp = tempfile.TemporaryDirectory()
++        self.dir = os.path.join(self.tmp.name, "my exports")
++        os.makedirs(os.path.join(self.dir, "old-1"))
++        open(os.path.join(self.dir, "old-1", "f.json"), "w").close()
++        open(os.path.join(self.dir, "afile"), "w").close()
++        self.app = App(exports_dir=self.dir, admin_token="secret")
++
++    def tearDown(self):
++        self.tmp.cleanup()
++
++    def delete(self, body, headers=AUTH):
++        return self.app.request("POST", "/exports/delete", body, headers)
++
++    def test_deletes(self):
++        self.assertEqual(self.delete({"name": "old-1"}).status, 204)
++        self.assertFalse(os.path.exists(os.path.join(self.dir, "old-1")))
++        self.assertTrue(os.path.exists(os.path.join(self.dir, "afile")))
++
++    def test_auth(self):
++        self.assertEqual(self.delete({"name": "old-1"}, {}).status, 401)
++        self.assertEqual(App(exports_dir=self.dir, admin_token="").request(
++            "POST", "/exports/delete", {"name": "old-1"}, AUTH).status, 403)
++
++    def test_invalid_names(self):
++        for name in ("..", ".", "a/b", "x; ls", "", 5):
++            self.assertEqual(self.delete({"name": name}).status, 400, name)
++
++    def test_missing_or_file(self):
++        self.assertEqual(self.delete({"name": "nope"}).status, 404)
++        self.assertEqual(self.delete({"name": "afile"}).status, 404)
++
++
++if __name__ == "__main__":
++    unittest.main()

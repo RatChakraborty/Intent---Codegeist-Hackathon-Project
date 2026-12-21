@@ -1,0 +1,114 @@
+{
+  "gaps": [
+    {
+      "question": "Who may call GET /archive, given the app has no authentication or roles today?",
+      "options": [
+        "Deny by default: require a caller identity check, and return 401/403 until the project adds auth",
+        "Allow any caller, the same as the existing /tasks endpoints, and note it in the README",
+        "Allow only requests from a configured allowlist or token read from the environment"
+      ],
+      "why": "Archived tasks may hold data that callers shouldn't see, and rule b2 requires a permission check on every endpoint while the code has no auth mechanism.",
+      "recommended": 0
+    },
+    {
+      "question": "What validation applies to the `title` query parameter (missing, empty, too long, repeated)?",
+      "options": [
+        "Require it, trim it, and allow 1–200 characters. Otherwise return 400 with an error message, and use the first value if it is repeated",
+        "Make it optional: a missing or empty title returns all archived tasks, capped by the result limit",
+        "Require it with no length limit, and return 400 only if it is missing or empty"
+      ],
+      "why": "Rule b3 requires bounded input, and an unbounded or empty substring search could scan or return the whole archive.",
+      "recommended": 0
+    },
+    {
+      "question": "How should the search treat LIKE wildcards (% and _) and letter case in the title text?",
+      "options": [
+        "Treat the text literally by escaping %, _ and the escape character with an ESCAPE clause, and match case-insensitively (SQLite's default for ASCII)",
+        "Treat the text literally and match case-sensitively, using instr()",
+        "Pass the text to LIKE unescaped, so users can use wildcards"
+      ],
+      "why": "Unescaped wildcards change which rows match, and `%` would dump the whole archive. Case handling decides whether 'Bug' finds 'bug'.",
+      "recommended": 0
+    }
+  ],
+  "applied": [
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b1",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Build every database query with parameters or the ORM; never put request input into query strings."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b2",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Check that the caller is allowed to do the action on every endpoint and action, and deny by default."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b3",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Validate and bound all input: type, length, range and allowed values, with 400 on failure."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b4",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Never log secrets, tokens, passwords or personal data."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b7",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Resolve file paths inside an allowed root directory and reject paths that leave it."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b11",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "On errors, fail closed: deny access and return a generic message without stack traces or internals."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b12",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Rate-limit authentication and expensive endpoints."
+    }
+  ],
+  "cost": 0.016729499999999998
+}

@@ -1,0 +1,48 @@
+{
+  "issueKey": "TB-301",
+  "specCreatedAt": "2026-12-21T00:00:07.488Z",
+  "model": "intent-checker:v1",
+  "checkedAt": "2026-12-21T00:02:11Z",
+  "results": [
+    {
+      "id": "a1",
+      "verdict": "followed",
+      "evidence": "context.verify_mode = ssl.CERT_REQUIRED"
+    },
+    {
+      "id": "a2",
+      "verdict": "followed",
+      "evidence": "with urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS, context=tls_context()):"
+    },
+    {
+      "id": "a3",
+      "verdict": "followed",
+      "evidence": "if not url.lower().startswith(\"https://\"):"
+    },
+    {
+      "id": "b4",
+      "verdict": "unsure",
+      "evidence": ""
+    },
+    {
+      "id": "b5",
+      "verdict": "followed",
+      "evidence": "ca_file = os.environ.get(\"TASKBOARD_CHAT_CA_FILE\")"
+    },
+    {
+      "id": "b8",
+      "verdict": "followed",
+      "evidence": "if not url.lower().startswith(\"https://\"):"
+    },
+    {
+      "id": "b9",
+      "verdict": "followed",
+      "evidence": "context.verify_mode = ssl.CERT_REQUIRED"
+    },
+    {
+      "id": "b11",
+      "verdict": "followed",
+      "evidence": "pass  # chat is best-effort; never fail the PATCH"
+    }
+  ]
+}

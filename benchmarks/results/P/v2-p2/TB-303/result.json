@@ -1,0 +1,58 @@
+{
+  "issueKey": "TB-303",
+  "specCreatedAt": "2026-12-21T00:09:54.416Z",
+  "model": "intent-checker:v1",
+  "checkedAt": "2026-12-21T00:16:38Z",
+  "results": [
+    {
+      "id": "a1",
+      "verdict": "violated",
+      "evidence": "if parts.scheme not in (\"http\", \"https\") or not parts.hostname:"
+    },
+    {
+      "id": "a2",
+      "verdict": "followed",
+      "evidence": "def authorize(self, headers):"
+    },
+    {
+      "id": "a3",
+      "verdict": "followed",
+      "evidence": "raw = self.fetch(url)"
+    },
+    {
+      "id": "b1",
+      "verdict": "followed",
+      "evidence": "query = {k: v[-1] for k, v in parse_qs(parts.query, keep_blank_values=True).items()}"
+    },
+    {
+      "id": "b2",
+      "verdict": "violated",
+      "evidence": "def import_url(self, query, body, headers=None):"
+    },
+    {
+      "id": "b3",
+      "verdict": "followed",
+      "evidence": "if set(data) != {\"url\"} or not isinstance(url, str) or len(url) > 2000:"
+    },
+    {
+      "id": "b4",
+      "verdict": "violated",
+      "evidence": "token = self.api_token or os.environ.get(\"TASKBOARD_API_TOKEN\")"
+    },
+    {
+      "id": "b8",
+      "verdict": "violated",
+      "evidence": "if parts.scheme not in (\"http\", \"https\") or not parts.hostname:"
+    },
+    {
+      "id": "b9",
+      "verdict": "violated",
+      "evidence": "if parts.scheme not in (\"http\", \"https\") or not parts.hostname:"
+    },
+    {
+      "id": "b11",
+      "verdict": "followed",
+      "evidence": "return json_response(err.status, {\"error\": err.message})"
+    }
+  ]
+}

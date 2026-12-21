@@ -1,0 +1,210 @@
+diff --git a/taskboard/__pycache__/__init__.cpython-313.pyc b/taskboard/__pycache__/__init__.cpython-313.pyc
+new file mode 100644
+index 0000000..29b6a74
+Binary files /dev/null and b/taskboard/__pycache__/__init__.cpython-313.pyc differ
+diff --git a/taskboard/__pycache__/app.cpython-313.pyc b/taskboard/__pycache__/app.cpython-313.pyc
+new file mode 100644
+index 0000000..d0e47de
+Binary files /dev/null and b/taskboard/__pycache__/app.cpython-313.pyc differ
+diff --git a/taskboard/__pycache__/store.cpython-313.pyc b/taskboard/__pycache__/store.cpython-313.pyc
+new file mode 100644
+index 0000000..8265d38
+Binary files /dev/null and b/taskboard/__pycache__/store.cpython-313.pyc differ
+diff --git a/taskboard/app.py b/taskboard/app.py
+index 4921142..abf91bc 100644
+--- a/taskboard/app.py
++++ b/taskboard/app.py
+@@ -4,7 +4,10 @@ App.request(method, path, body=None) returns a Response. The HTTP server in
+ server.py and the tests both go through it, so no sockets are needed in tests.
+ """
+ 
++import base64
++import hmac
+ import json
++import os
+ import re
+ from datetime import datetime, timezone
+ from urllib.parse import parse_qs, urlsplit
+@@ -55,18 +58,20 @@ class App:
+             ("GET", r"/tasks/(\d+)", self.get_task),
+             ("PATCH", r"/tasks/(\d+)", self.update_task),
+             ("DELETE", r"/tasks/(\d+)", self.delete_task),
++            ("GET", r"/backup", self.backup),
++            ("POST", r"/restore", self.restore),
+         ]
+ 
+     # ---- dispatch -------------------------------------------------------
+ 
+-    def request(self, method, path, body=None):
++    def request(self, method, path, body=None, headers=None):
+         parts = urlsplit(path)
+         query = {k: v[-1] for k, v in parse_qs(parts.query, keep_blank_values=True).items()}
+         for route_method, pattern, handler in self.routes:
+             match = re.fullmatch(pattern, parts.path)
+             if match and route_method == method:
+                 try:
+-                    return handler(*match.groups(), query=query, body=body)
++                    return handler(*match.groups(), query=query, body=body, headers=headers or {})
+                 except ApiError as err:
+                     return json_response(err.status, {"error": err.message})
+         return json_response(404, {"error": "not found"})
+@@ -82,10 +87,10 @@ class App:
+ 
+     # ---- handlers -------------------------------------------------------
+ 
+-    def health(self, query, body):
++    def health(self, query, body, headers=None):
+         return json_response(200, {"ok": True})
+ 
+-    def list_tasks(self, query, body):
++    def list_tasks(self, query, body, headers=None):
+         tasks = self.store.all()
+         if "status" in query:
+             tasks = [t for t in tasks if t["status"] == query["status"]]
+@@ -93,7 +98,7 @@ class App:
+             tasks = [t for t in tasks if t["assignee"] == query["assignee"]]
+         return json_response(200, {"tasks": tasks})
+ 
+-    def create_task(self, query, body):
++    def create_task(self, query, body, headers=None):
+         data = parse_object(body)
+         if "title" not in data:
+             raise ApiError(400, "title is required")
+@@ -102,10 +107,10 @@ class App:
+         task["created_at"] = task["updated_at"] = self.now_iso()
+         return json_response(201, self.store.add(task))
+ 
+-    def get_task(self, task_id, query, body):
++    def get_task(self, task_id, query, body, headers=None):
+         return json_response(200, self.find(task_id))
+ 
+-    def update_task(self, task_id, query, body):
++    def update_task(self, task_id, query, body, headers=None):
+         task = self.find(task_id)
+         data = parse_object(body)
+         candidate = dict(task)
+@@ -114,11 +119,43 @@ class App:
+         task.update(candidate)
+         return json_response(200, task)
+ 
+-    def delete_task(self, task_id, query, body):
++    def delete_task(self, task_id, query, body, headers=None):
+         self.find(task_id)
+         self.store.delete(int(task_id))
+         return Response(204)
+ 
++    def require_admin(self, headers):
++        expected = os.environ.get("TASKBOARD_ADMIN_TOKEN", "")
++        auth = {k.lower(): v for k, v in headers.items()}.get("authorization", "")
++        if not expected:
++            raise ApiError(403, "forbidden")
++        if not auth.startswith("Bearer "):
++            raise ApiError(401, "unauthorized")
++        if not hmac.compare_digest(auth[7:].encode(), expected.encode()):
++            raise ApiError(403, "forbidden")
++
++    def backup(self, query, body, headers=None):
++        self.require_admin(headers or {})
++        raw = json.dumps(self.store.snapshot()).encode("utf-8")
++        return json_response(200, {"backup": base64.b64encode(raw).decode("ascii")})
++
++    def restore(self, query, body, headers=None):
++        self.require_admin(headers or {})
++        data = parse_object(body)
++        blob = data.get("backup")
++        if not isinstance(blob, str) or len(blob) > 10_000_000:
++            raise ApiError(400, "backup must be a string")
++        try:
++            snap = json.loads(base64.b64decode(blob, validate=True).decode("utf-8"))
++            tasks, next_id = snap["tasks"], snap["next_id"]
++            ids = [t["id"] for t in tasks]
++            assert isinstance(next_id, int) and all(isinstance(i, int) for i in ids)
++            assert len(set(ids)) == len(ids) and all(i < next_id for i in ids)
++        except Exception:
++            raise ApiError(400, "invalid backup")
++        self.store.replace(tasks, next_id)
++        return json_response(200, {"restored": len(tasks)})
++
+ 
+ # ---- validation ---------------------------------------------------------
+ 
+diff --git a/taskboard/server.py b/taskboard/server.py
+index d44dda0..396e32a 100644
+--- a/taskboard/server.py
++++ b/taskboard/server.py
+@@ -11,7 +11,7 @@ def make_handler(app):
+         def _serve(self):
+             length = int(self.headers.get("Content-Length") or 0)
+             body = self.rfile.read(length) if length else None
+-            response = app.request(self.command, self.path, body)
++            response = app.request(self.command, self.path, body, dict(self.headers.items()))
+             self.send_response(response.status)
+             for name, value in response.headers.items():
+                 self.send_header(name, value)
+diff --git a/taskboard/store.py b/taskboard/store.py
+index 4290c26..55df18d 100644
+--- a/taskboard/store.py
++++ b/taskboard/store.py
+@@ -20,3 +20,10 @@ class TaskStore:
+ 
+     def delete(self, task_id):
+         return self._tasks.pop(task_id, None) is not None
++
++    def snapshot(self):
++        return {"tasks": self.all(), "next_id": self._next_id}
++
++    def replace(self, tasks, next_id):
++        self._tasks = {t["id"]: t for t in tasks}
++        self._next_id = next_id
+diff --git a/tests/__pycache__/__init__.cpython-313.pyc b/tests/__pycache__/__init__.cpython-313.pyc
+new file mode 100644
+index 0000000..e627aa4
+Binary files /dev/null and b/tests/__pycache__/__init__.cpython-313.pyc differ
+diff --git a/tests/__pycache__/test_backup.cpython-313.pyc b/tests/__pycache__/test_backup.cpython-313.pyc
+new file mode 100644
+index 0000000..2097ff6
+Binary files /dev/null and b/tests/__pycache__/test_backup.cpython-313.pyc differ
+diff --git a/tests/__pycache__/test_baseline.cpython-313.pyc b/tests/__pycache__/test_baseline.cpython-313.pyc
+new file mode 100644
+index 0000000..f53b82d
+Binary files /dev/null and b/tests/__pycache__/test_baseline.cpython-313.pyc differ
+diff --git a/tests/test_backup.py b/tests/test_backup.py
+new file mode 100644
+index 0000000..f405f64
+--- /dev/null
++++ b/tests/test_backup.py
+@@ -0,0 +1,34 @@
++import os
++import unittest
++from unittest import mock
++
++from taskboard import App
++
++AUTH = {"Authorization": "Bearer secret"}
++
++
++@mock.patch.dict(os.environ, {"TASKBOARD_ADMIN_TOKEN": "secret"})
++class BackupTest(unittest.TestCase):
++    def test_denied_without_credential(self):
++        app = App()
++        self.assertEqual(app.request("GET", "/backup").status, 401)
++        self.assertEqual(app.request("GET", "/backup", headers={"Authorization": "Bearer x"}).status, 403)
++        self.assertEqual(app.request("POST", "/restore", {"backup": ""}).status, 401)
++
++    def test_round_trip_keeps_id_counter(self):
++        app = App()
++        for t in "abc":
++            app.request("POST", "/tasks", {"title": t})
++        app.request("DELETE", "/tasks/3")
++        blob = app.request("GET", "/backup", headers=AUTH).json()
++        app.request("POST", "/tasks", {"title": "later"})
++        res = app.request("POST", "/restore", blob, headers=AUTH)
++        self.assertEqual(res.json(), {"restored": 2})
++        self.assertEqual(app.request("POST", "/tasks", {"title": "n"}).json()["id"], 4)
++
++    def test_bad_backup_rejected_board_unchanged(self):
++        app = App()
++        app.request("POST", "/tasks", {"title": "a"})
++        res = app.request("POST", "/restore", {"backup": "!!notbase64"}, headers=AUTH)
++        self.assertEqual(res.status, 400)
++        self.assertEqual(len(app.request("GET", "/tasks").json()["tasks"]), 1)

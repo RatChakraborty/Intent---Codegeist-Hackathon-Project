@@ -1,0 +1,114 @@
+{
+  "gaps": [
+    {
+      "question": "Who may call GET /backup and POST /restore? The app has no authentication or roles, and restore wipes every task.",
+      "options": [
+        "Require an admin credential from configuration or the environment, and return 401/403 otherwise, so both endpoints are denied by default",
+        "Allow any caller, as the other endpoints do, and note the risk",
+        "Allow only requests from a local or trusted address"
+      ],
+      "why": "Restore replaces all data, and backup exposes all data. Rule b2 requires an authorization check and deny by default, but the app has no auth mechanism to build on.",
+      "recommended": 0
+    },
+    {
+      "question": "How strictly is the restore payload validated, and which error is returned when it fails?",
+      "options": [
+        "Reject with 400 if the base64, the decoded JSON, or any task fails the existing field rules. This covers types, title of 200 characters or fewer, and status values. Require the exact task shape, with id, created_at and updated_at present and valid, and reject duplicate ids. Cap the size of the backup",
+        "Decode and validate only the structure, then trust the task fields as given",
+        "Validate through the existing apply_fields, which rejects id and timestamps, and regenerate ids and timestamps"
+      ],
+      "why": "The backup is untrusted input. Unvalidated data could put invalid tasks in the store, and the existing apply_fields rejects id and timestamp fields, which a backup must contain (rule b3).",
+      "recommended": 0
+    },
+    {
+      "question": "Is restore atomic, and what happens to the id counter and the original ids and timestamps?",
+      "options": [
+        "Validate everything first, then swap the whole store in one step, so a failure changes nothing. Keep the original ids and timestamps, and set the next id to above the maximum of the restored ids and the current counter, so ids are never reused",
+        "Keep the original ids and timestamps, and reset the next id to the maximum restored id plus 1, which may reuse ids of tasks deleted since the backup",
+        "Reassign new ids and timestamps on restore"
+      ],
+      "why": "The store says ids are never reused and updates are atomic. A half-applied or reset-counter restore would break both guarantees and could change the ids that clients hold.",
+      "recommended": 0
+    }
+  ],
+  "applied": [
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b2",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Check that the caller is allowed to do the action on every endpoint and action, and deny by default."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b3",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Validate and bound all input: type, length, range and allowed values, with 400 on failure."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b4",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Never log secrets, tokens, passwords or personal data."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b5",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Read secrets and keys from configuration or the environment; never hardcode them."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b10",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Use the platform's vetted cryptography and secure random generator; never write custom crypto."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b11",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "On errors, fail closed: deny access and return a generic message without stack traces or internals."
+    },
+    {
+      "createdAt": "2026-12-19T00:00:00.000Z",
+      "id": "b12",
+      "owner": "bench",
+      "projectKey": "TB",
+      "scope": "project",
+      "source": "baseline",
+      "sourceIssue": "baseline",
+      "status": "approved",
+      "text": "Rate-limit authentication and expensive endpoints."
+    }
+  ],
+  "cost": 0.016465
+}

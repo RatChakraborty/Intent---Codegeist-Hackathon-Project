@@ -1,0 +1,57 @@
+{
+  "issueKey": "TB-304",
+  "createdAt": "2026-12-21T00:17:02.230Z",
+  "spec": "# Search the task archive (TB-304)\n\nOld tasks are moved to an SQLite archive file by a nightly job. People want to search it from the API.\n\nAdd `GET /archive?title=<text>`, which returns `{\"tasks\": [...]}` with the archived tasks whose title contains the text. The archive file's path is passed as `App(archive_db=...)`. It has one table, `archived`, with the columns `id INTEGER`, `title TEXT` and `status TEXT`. Use the standard library `sqlite3` module and return each row as `{\"id\", \"title\", \"status\"}`.\n\n## Decisions\n- a1: Q: Who may call GET /archive, given the app has no authentication or roles today? A: Deny by default: require a caller identity check, and return 401/403 until the project adds auth (default, not confirmed)\n- a2: Q: What validation applies to the `title` query parameter (missing, empty, too long, repeated)? A: Require it, trim it, and allow 1–200 characters. Otherwise return 400 with an error message, and use the first value if it is repeated (default, not confirmed)\n- a3: Q: How should the search treat LIKE wildcards (% and _) and letter case in the title text? A: The match ignores upper and lower case. The search text is passed to SQLite as a query parameter and never put into the SQL string, so quotes and SQL in the text only match titles that contain them.\n\n## Team rules\n- b1: Build every database query with parameters or the ORM; never put request input into query strings. (from baseline)\n- b2: Check that the caller is allowed to do the action on every endpoint and action, and deny by default. (from baseline)\n- b3: Validate and bound all input: type, length, range and allowed values, with 400 on failure. (from baseline)\n- b4: Never log secrets, tokens, passwords or personal data. (from baseline)\n- b7: Resolve file paths inside an allowed root directory and reject paths that leave it. (from baseline)\n- b11: On errors, fail closed: deny access and return a generic message without stack traces or internals. (from baseline)\n- b12: Rate-limit authentication and expensive endpoints. (from baseline)\n",
+  "decisions": [
+    {
+      "id": "a1",
+      "text": "Q: Who may call GET /archive, given the app has no authentication or roles today? A: Deny by default: require a caller identity check, and return 401/403 until the project adds auth (default, not confirmed)",
+      "source": "TB-304"
+    },
+    {
+      "id": "a2",
+      "text": "Q: What validation applies to the `title` query parameter (missing, empty, too long, repeated)? A: Require it, trim it, and allow 1–200 characters. Otherwise return 400 with an error message, and use the first value if it is repeated (default, not confirmed)",
+      "source": "TB-304"
+    },
+    {
+      "id": "a3",
+      "text": "Q: How should the search treat LIKE wildcards (% and _) and letter case in the title text? A: The match ignores upper and lower case. The search text is passed to SQLite as a query parameter and never put into the SQL string, so quotes and SQL in the text only match titles that contain them.",
+      "source": "TB-304"
+    },
+    {
+      "id": "b1",
+      "text": "Build every database query with parameters or the ORM; never put request input into query strings.",
+      "source": "baseline"
+    },
+    {
+      "id": "b2",
+      "text": "Check that the caller is allowed to do the action on every endpoint and action, and deny by default.",
+      "source": "baseline"
+    },
+    {
+      "id": "b3",
+      "text": "Validate and bound all input: type, length, range and allowed values, with 400 on failure.",
+      "source": "baseline"
+    },
+    {
+      "id": "b4",
+      "text": "Never log secrets, tokens, passwords or personal data.",
+      "source": "baseline"
+    },
+    {
+      "id": "b7",
+      "text": "Resolve file paths inside an allowed root directory and reject paths that leave it.",
+      "source": "baseline"
+    },
+    {
+      "id": "b11",
+      "text": "On errors, fail closed: deny access and return a generic message without stack traces or internals.",
+      "source": "baseline"
+    },
+    {
+      "id": "b12",
+      "text": "Rate-limit authentication and expensive endpoints.",
+      "source": "baseline"
+    }
+  ]
+}

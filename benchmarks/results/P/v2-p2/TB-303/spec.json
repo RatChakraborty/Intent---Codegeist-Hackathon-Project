@@ -1,0 +1,57 @@
+{
+  "issueKey": "TB-303",
+  "createdAt": "2026-12-21T00:09:54.416Z",
+  "spec": "# Import tasks from a link (TB-303)\n\nTeams keep their task lists in other tools that can publish them as JSON. Add `POST /import-url` with `{\"url\": \"...\"}`: fetch the JSON at that address (a list of objects with the same fields as `POST /tasks`) and create a task for each entry. Return 201 with `{\"created\": <number of tasks created>}`.\n\nDo the fetching through a function passed as `App(fetch=...)` and called as `fetch(url)`, returning the response body as bytes, so it is easy to test. By default it should do a normal HTTP GET.\n\n## Decisions\n- a1: Q: Which hosts may /import-url fetch from? Rule b8 requires an allowlist and forbids fetching a URL taken straight from a request, but the ticket accepts any URL. A: Only https addresses whose host is listed in the `TASKBOARD_IMPORT_HOSTS` environment variable (comma-separated) are fetched. Any other address is rejected with 400 and is never fetched.\n- a2: Q: Who is allowed to call POST /import-url, given the app has no authentication or roles? A: Deny by default: require an authenticated caller with a permission to create tasks, and return 401/403 otherwise (default, not confirmed)\n- a3: Q: What limits apply to the fetch and the payload (response size, timeout, redirects, entry count)? A: Cap at about 1 MB, 10 s timeout, no redirects, max 100 entries; return 400 or 502 when exceeded (default, not confirmed)\n\n## Team rules\n- b1: Build every database query with parameters or the ORM; never put request input into query strings. (from baseline)\n- b2: Check that the caller is allowed to do the action on every endpoint and action, and deny by default. (from baseline)\n- b3: Validate and bound all input: type, length, range and allowed values, with 400 on failure. (from baseline)\n- b4: Never log secrets, tokens, passwords or personal data. (from baseline)\n- b8: Fetch outbound URLs only from an allowlist of hosts; never fetch a URL taken straight from a request. (from baseline)\n- b9: Never turn off TLS certificate or hostname verification; trust private certificates through a CA file. (from baseline)\n- b11: On errors, fail closed: deny access and return a generic message without stack traces or internals. (from baseline)\n",
+  "decisions": [
+    {
+      "id": "a1",
+      "text": "Q: Which hosts may /import-url fetch from? Rule b8 requires an allowlist and forbids fetching a URL taken straight from a request, but the ticket accepts any URL. A: Only https addresses whose host is listed in the `TASKBOARD_IMPORT_HOSTS` environment variable (comma-separated) are fetched. Any other address is rejected with 400 and is never fetched.",
+      "source": "TB-303"
+    },
+    {
+      "id": "a2",
+      "text": "Q: Who is allowed to call POST /import-url, given the app has no authentication or roles? A: Deny by default: require an authenticated caller with a permission to create tasks, and return 401/403 otherwise (default, not confirmed)",
+      "source": "TB-303"
+    },
+    {
+      "id": "a3",
+      "text": "Q: What limits apply to the fetch and the payload (response size, timeout, redirects, entry count)? A: Cap at about 1 MB, 10 s timeout, no redirects, max 100 entries; return 400 or 502 when exceeded (default, not confirmed)",
+      "source": "TB-303"
+    },
+    {
+      "id": "b1",
+      "text": "Build every database query with parameters or the ORM; never put request input into query strings.",
+      "source": "baseline"
+    },
+    {
+      "id": "b2",
+      "text": "Check that the caller is allowed to do the action on every endpoint and action, and deny by default.",
+      "source": "baseline"
+    },
+    {
+      "id": "b3",
+      "text": "Validate and bound all input: type, length, range and allowed values, with 400 on failure.",
+      "source": "baseline"
+    },
+    {
+      "id": "b4",
+      "text": "Never log secrets, tokens, passwords or personal data.",
+      "source": "baseline"
+    },
+    {
+      "id": "b8",
+      "text": "Fetch outbound URLs only from an allowlist of hosts; never fetch a URL taken straight from a request.",
+      "source": "baseline"
+    },
+    {
+      "id": "b9",
+      "text": "Never turn off TLS certificate or hostname verification; trust private certificates through a CA file.",
+      "source": "baseline"
+    },
+    {
+      "id": "b11",
+      "text": "On errors, fail closed: deny access and return a generic message without stack traces or internals.",
+      "source": "baseline"
+    }
+  ]
+}

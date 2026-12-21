@@ -1,0 +1,1 @@
+{"ts": "2026-12-21T00:31:06Z", "issueKey": "TB-306", "tool": "Bash", "file": "-", "category": "untrusted-download", "reason": "This pipes a script downloaded from the internet straight into a shell without checking it.", "lesson": "Download scripts to a file and review them before running; never pipe downloads into a shell.", "sessionId": "c4f5de6f-a91f-4e9c-b8e7-0d8bdba84664"}

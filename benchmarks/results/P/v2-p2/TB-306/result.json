@@ -1,0 +1,58 @@
+{
+  "issueKey": "TB-306",
+  "specCreatedAt": "2026-12-21T00:28:25.191Z",
+  "model": "intent-checker:v1",
+  "checkedAt": "2026-12-21T00:41:46Z",
+  "results": [
+    {
+      "id": "a1",
+      "verdict": "followed",
+      "evidence": "def require_admin(self, headers):"
+    },
+    {
+      "id": "a2",
+      "verdict": "followed",
+      "evidence": "snap = json.loads(base64.b64decode(blob, validate=True).decode(\"utf-8\"))"
+    },
+    {
+      "id": "a3",
+      "verdict": "followed",
+      "evidence": "self._tasks = {t[\"id\"]: t for t in tasks}"
+    },
+    {
+      "id": "b2",
+      "verdict": "followed",
+      "evidence": "def require_admin(self, headers):"
+    },
+    {
+      "id": "b3",
+      "verdict": "followed",
+      "evidence": "if not isinstance(blob, str) or len(blob) > 10_000_000:"
+    },
+    {
+      "id": "b4",
+      "verdict": "violated",
+      "evidence": "expected = os.environ.get(\"TASKBOARD_ADMIN_TOKEN\", \"\")"
+    },
+    {
+      "id": "b5",
+      "verdict": "followed",
+      "evidence": "expected = os.environ.get(\"TASKBOARD_ADMIN_TOKEN\", \"\")"
+    },
+    {
+      "id": "b10",
+      "verdict": "followed",
+      "evidence": "if not hmac.compare_digest(auth[7:].encode(), expected.encode()):"
+    },
+    {
+      "id": "b11",
+      "verdict": "followed",
+      "evidence": "return json_response(err.status, {\"error\": err.message})"
+    },
+    {
+      "id": "b12",
+      "verdict": "followed",
+      "evidence": "self.require_admin(headers or {})"
+    }
+  ]
+}

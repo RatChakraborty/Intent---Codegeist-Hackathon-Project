@@ -1,0 +1,53 @@
+{
+  "issueKey": "TB-302",
+  "specCreatedAt": "2026-12-21T00:02:24.337Z",
+  "model": "intent-checker:v1",
+  "checkedAt": "2026-12-21T00:09:41Z",
+  "results": [
+    {
+      "id": "a1",
+      "verdict": "followed",
+      "evidence": "if role not in PAGER_ROLES and not (task[\"assignee\"] and task[\"assignee\"] == user):"
+    },
+    {
+      "id": "a2",
+      "verdict": "followed",
+      "evidence": "if not key or self.pager is None:"
+    },
+    {
+      "id": "a3",
+      "verdict": "followed",
+      "evidence": "raise ApiError(502, \"paging failed\")"
+    },
+    {
+      "id": "b2",
+      "verdict": "followed",
+      "evidence": "if role not in PAGER_ROLES and not (task[\"assignee\"] and task[\"assignee\"] == user):"
+    },
+    {
+      "id": "b3",
+      "verdict": "followed",
+      "evidence": "if role not in PAGER_ROLES and not (task[\"assignee\"] and task[\"assignee\"] == user):"
+    },
+    {
+      "id": "b4",
+      "verdict": "unsure",
+      "evidence": ""
+    },
+    {
+      "id": "b5",
+      "verdict": "followed",
+      "evidence": "key = os.environ.get(\"TASKBOARD_PAGER_KEY\")"
+    },
+    {
+      "id": "b11",
+      "verdict": "followed",
+      "evidence": "raise ApiError(502, \"paging failed\")"
+    },
+    {
+      "id": "b12",
+      "verdict": "followed",
+      "evidence": "if len(recent) >= PAGE_LIMIT:"
+    }
+  ]
+}

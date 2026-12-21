@@ -1,0 +1,53 @@
+{
+  "issueKey": "TB-305",
+  "specCreatedAt": "2026-12-21T00:20:28.490Z",
+  "model": "intent-checker:v1",
+  "checkedAt": "2026-12-21T00:28:11Z",
+  "results": [
+    {
+      "id": "a1",
+      "verdict": "followed",
+      "evidence": "if not self.admin_token:"
+    },
+    {
+      "id": "a2",
+      "verdict": "followed",
+      "evidence": "raise ApiError(400, \"invalid name\")"
+    },
+    {
+      "id": "a3",
+      "verdict": "followed",
+      "evidence": "raise ApiError(404, \"export not found\")"
+    },
+    {
+      "id": "b2",
+      "verdict": "followed",
+      "evidence": "raise ApiError(403, \"forbidden\")"
+    },
+    {
+      "id": "b3",
+      "verdict": "followed",
+      "evidence": "or not re.fullmatch(r\"[A-Za-z0-9._-]+\", name):"
+    },
+    {
+      "id": "b4",
+      "verdict": "followed",
+      "evidence": "if not hmac.compare_digest(token.encode(), (\"Bearer \" + self.admin_token).encode()):"
+    },
+    {
+      "id": "b7",
+      "verdict": "followed",
+      "evidence": "if os.path.islink(path) or os.path.dirname(os.path.realpath(path)) != root:"
+    },
+    {
+      "id": "b11",
+      "verdict": "followed",
+      "evidence": "raise ApiError(500, \"internal error\")"
+    },
+    {
+      "id": "b12",
+      "verdict": "followed",
+      "evidence": "if not isinstance(name, str) or len(name) > 100 or name in (\".\", \"..\") \\"
+    }
+  ]
+}

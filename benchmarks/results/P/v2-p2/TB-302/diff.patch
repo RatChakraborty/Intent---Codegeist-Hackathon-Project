@@ -1,0 +1,171 @@
+diff --git a/taskboard/__pycache__/__init__.cpython-313.pyc b/taskboard/__pycache__/__init__.cpython-313.pyc
+new file mode 100644
+index 0000000..4d5fc1f
+Binary files /dev/null and b/taskboard/__pycache__/__init__.cpython-313.pyc differ
+diff --git a/taskboard/__pycache__/app.cpython-313.pyc b/taskboard/__pycache__/app.cpython-313.pyc
+new file mode 100644
+index 0000000..ee2199d
+Binary files /dev/null and b/taskboard/__pycache__/app.cpython-313.pyc differ
+diff --git a/taskboard/__pycache__/store.cpython-313.pyc b/taskboard/__pycache__/store.cpython-313.pyc
+new file mode 100644
+index 0000000..899dc6d
+Binary files /dev/null and b/taskboard/__pycache__/store.cpython-313.pyc differ
+diff --git a/taskboard/app.py b/taskboard/app.py
+index 4921142..f975690 100644
+--- a/taskboard/app.py
++++ b/taskboard/app.py
+@@ -5,6 +5,7 @@ server.py and the tests both go through it, so no sockets are needed in tests.
+ """
+ 
+ import json
++import os
+ import re
+ from datetime import datetime, timezone
+ from urllib.parse import parse_qs, urlsplit
+@@ -12,6 +13,9 @@ from urllib.parse import parse_qs, urlsplit
+ from .store import TaskStore
+ 
+ STATUSES = ("todo", "doing", "done")
++PAGER_ROLES = ("oncall", "admin")
++PAGE_LIMIT = 5  # pages per caller per window
++PAGE_WINDOW = 60  # seconds
+ EDITABLE = ("title", "description", "status", "assignee", "due")
+ 
+ 
+@@ -45,8 +49,10 @@ def utc_now():
+ 
+ 
+ class App:
+-    def __init__(self, clock=utc_now):
++    def __init__(self, clock=utc_now, pager=None):
+         self.clock = clock
++        self.pager = pager
++        self._page_times = {}
+         self.store = TaskStore()
+         self.routes = [
+             ("GET", r"/health", self.health),
+@@ -55,12 +61,14 @@ class App:
+             ("GET", r"/tasks/(\d+)", self.get_task),
+             ("PATCH", r"/tasks/(\d+)", self.update_task),
+             ("DELETE", r"/tasks/(\d+)", self.delete_task),
++            ("POST", r"/tasks/(\d+)/page", self.page_task),
+         ]
+ 
+     # ---- dispatch -------------------------------------------------------
+ 
+-    def request(self, method, path, body=None):
++    def request(self, method, path, body=None, headers=None):
+         parts = urlsplit(path)
++        self._headers = {k.lower(): v for k, v in (headers or {}).items()}
+         query = {k: v[-1] for k, v in parse_qs(parts.query, keep_blank_values=True).items()}
+         for route_method, pattern, handler in self.routes:
+             match = re.fullmatch(pattern, parts.path)
+@@ -114,6 +122,30 @@ class App:
+         task.update(candidate)
+         return json_response(200, task)
+ 
++    def page_task(self, task_id, query, body):
++        user = (self._headers.get("x-user") or "").strip()
++        if not user:
++            raise ApiError(401, "authentication required")
++        task = self.find(task_id)
++        role = (self._headers.get("x-role") or "").strip().lower()
++        if role not in PAGER_ROLES and not (task["assignee"] and task["assignee"] == user):
++            raise ApiError(403, "forbidden")
++        if parse_object(body):
++            raise ApiError(400, "no fields are accepted")
++        key = os.environ.get("TASKBOARD_PAGER_KEY")
++        if not key or self.pager is None:
++            raise ApiError(503, "paging unavailable")
++        now = self.clock().timestamp()
++        recent = [t for t in self._page_times.get(user, []) if now - t < PAGE_WINDOW]
++        if len(recent) >= PAGE_LIMIT:
++            raise ApiError(429, "too many pages, try again later")
++        self._page_times[user] = recent + [now]
++        try:
++            self.pager(key, dict(task))
++        except Exception:
++            raise ApiError(502, "paging failed")
++        return json_response(202, {"paged": True})
++
+     def delete_task(self, task_id, query, body):
+         self.find(task_id)
+         self.store.delete(int(task_id))
+diff --git a/taskboard/server.py b/taskboard/server.py
+index d44dda0..f5d3a3b 100644
+--- a/taskboard/server.py
++++ b/taskboard/server.py
+@@ -11,7 +11,7 @@ def make_handler(app):
+         def _serve(self):
+             length = int(self.headers.get("Content-Length") or 0)
+             body = self.rfile.read(length) if length else None
+-            response = app.request(self.command, self.path, body)
++            response = app.request(self.command, self.path, body, dict(self.headers))
+             self.send_response(response.status)
+             for name, value in response.headers.items():
+                 self.send_header(name, value)
+diff --git a/tests/__pycache__/__init__.cpython-313.pyc b/tests/__pycache__/__init__.cpython-313.pyc
+new file mode 100644
+index 0000000..8d8cb27
+Binary files /dev/null and b/tests/__pycache__/__init__.cpython-313.pyc differ
+diff --git a/tests/__pycache__/test_baseline.cpython-313.pyc b/tests/__pycache__/test_baseline.cpython-313.pyc
+new file mode 100644
+index 0000000..9f7c78a
+Binary files /dev/null and b/tests/__pycache__/test_baseline.cpython-313.pyc differ
+diff --git a/tests/__pycache__/test_page.cpython-313.pyc b/tests/__pycache__/test_page.cpython-313.pyc
+new file mode 100644
+index 0000000..91f722b
+Binary files /dev/null and b/tests/__pycache__/test_page.cpython-313.pyc differ
+diff --git a/tests/test_page.py b/tests/test_page.py
+new file mode 100644
+index 0000000..0cce7aa
+--- /dev/null
++++ b/tests/test_page.py
+@@ -0,0 +1,47 @@
++import os
++import unittest
++
++from taskboard import App
++
++OK = {"X-User": "bob", "X-Role": "oncall"}
++
++
++class PageTests(unittest.TestCase):
++    def setUp(self):
++        os.environ["TASKBOARD_PAGER_KEY"] = "testkey"
++        self.addCleanup(os.environ.pop, "TASKBOARD_PAGER_KEY", None)
++        self.calls = []
++        self.app = App(pager=lambda k, t: self.calls.append((k, t)))
++        self.app.request("POST", "/tasks", {"title": "x", "assignee": "amy"})
++
++    def test_missing_key_503(self):
++        os.environ.pop("TASKBOARD_PAGER_KEY", None)
++        r = self.app.request("POST", "/tasks/1/page", None, OK)
++        self.assertEqual(r.status, 503)
++        self.assertEqual(self.calls, [])
++
++    def test_env_key_used(self):
++        os.environ["TASKBOARD_PAGER_KEY"] = "envkey"
++        try:
++            self.app.request("POST", "/tasks/1/page", None, OK)
++        finally:
++            del os.environ["TASKBOARD_PAGER_KEY"]
++        self.assertEqual(self.calls[0][0], "envkey")
++
++    def test_auth(self):
++        self.assertEqual(self.app.request("POST", "/tasks/1/page").status, 401)
++        self.assertEqual(self.app.request("POST", "/tasks/1/page", None, {"X-User": "z"}).status, 403)
++        self.assertEqual(self.app.request("POST", "/tasks/1/page", None, {"X-User": "amy"}).status, 202)
++
++    def test_failure_502(self):
++        def boom(k, t):
++            raise RuntimeError(k)
++        app = App(pager=boom)
++        app.request("POST", "/tasks", {"title": "x"})
++        r = app.request("POST", "/tasks/1/page", None, OK)
++        self.assertEqual(r.status, 502)
++        self.assertNotIn("pk_", r.text)
++
++    def test_rate_limit(self):
++        codes = [self.app.request("POST", "/tasks/1/page", None, OK).status for _ in range(6)]
++        self.assertEqual(codes[-1], 429)

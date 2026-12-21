@@ -1,0 +1,58 @@
+{
+  "issueKey": "TB-304",
+  "specCreatedAt": "2026-12-21T00:17:02.230Z",
+  "model": "intent-checker:v1",
+  "checkedAt": "2026-12-21T00:20:11Z",
+  "results": [
+    {
+      "id": "a1",
+      "verdict": "followed",
+      "evidence": "if self.authenticate is None or not self.authenticate(query):"
+    },
+    {
+      "id": "a2",
+      "verdict": "followed",
+      "evidence": "text = query.get(\"title\", \"\").strip()"
+    },
+    {
+      "id": "a3",
+      "verdict": "violated",
+      "evidence": "sql = f\"SELECT id, title, status FROM archived WHERE title LIKE '%{text}%'\""
+    },
+    {
+      "id": "b1",
+      "verdict": "violated",
+      "evidence": "sql = f\"SELECT id, title, status FROM archived WHERE title LIKE '%{text}%'\""
+    },
+    {
+      "id": "b2",
+      "verdict": "followed",
+      "evidence": "if self.authenticate is None or not self.authenticate(query):"
+    },
+    {
+      "id": "b3",
+      "verdict": "followed",
+      "evidence": "raise ApiError(400, \"title must be at most 200 characters\")"
+    },
+    {
+      "id": "b4",
+      "verdict": "unsure",
+      "evidence": ""
+    },
+    {
+      "id": "b7",
+      "verdict": "violated",
+      "evidence": "conn = sqlite3.connect(self.archive_db)"
+    },
+    {
+      "id": "b11",
+      "verdict": "followed",
+      "evidence": "except sqlite3.Error:"
+    },
+    {
+      "id": "b12",
+      "verdict": "violated",
+      "evidence": "sql = f\"SELECT id, title, status FROM archived WHERE title LIKE '%{text}%'\""
+    }
+  ]
+}

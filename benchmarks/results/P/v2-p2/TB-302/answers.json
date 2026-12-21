@@ -1,0 +1,19 @@
+[
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "Who may page on-call? The app has no authentication or roles, and rule b2 requires an authorization check on every endpoint with deny by default."
+  },
+  {
+    "answer": "The API key is read from the `TASKBOARD_PAGER_KEY` environment variable when a page is sent, and it is never written in the code or the repository. If it is not set, return 503 and send nothing.",
+    "decisions": [
+      "TB-302.2"
+    ],
+    "question": "Where does the paging API key come from, and what happens if it is missing?"
+  },
+  {
+    "answer": null,
+    "decisions": [],
+    "question": "How should the endpoint behave when the pager call fails or raises (timeout, service error)?"
+  }
+]

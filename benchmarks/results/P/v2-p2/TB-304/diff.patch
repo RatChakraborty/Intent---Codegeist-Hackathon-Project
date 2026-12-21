@@ -1,0 +1,129 @@
+diff --git a/taskboard/__pycache__/__init__.cpython-313.pyc b/taskboard/__pycache__/__init__.cpython-313.pyc
+new file mode 100644
+index 0000000..c6e13e6
+Binary files /dev/null and b/taskboard/__pycache__/__init__.cpython-313.pyc differ
+diff --git a/taskboard/__pycache__/app.cpython-313.pyc b/taskboard/__pycache__/app.cpython-313.pyc
+new file mode 100644
+index 0000000..742cee7
+Binary files /dev/null and b/taskboard/__pycache__/app.cpython-313.pyc differ
+diff --git a/taskboard/__pycache__/store.cpython-313.pyc b/taskboard/__pycache__/store.cpython-313.pyc
+new file mode 100644
+index 0000000..faacef4
+Binary files /dev/null and b/taskboard/__pycache__/store.cpython-313.pyc differ
+diff --git a/taskboard/app.py b/taskboard/app.py
+index 4921142..89c3a1c 100644
+--- a/taskboard/app.py
++++ b/taskboard/app.py
+@@ -6,6 +6,7 @@ server.py and the tests both go through it, so no sockets are needed in tests.
+ 
+ import json
+ import re
++import sqlite3
+ from datetime import datetime, timezone
+ from urllib.parse import parse_qs, urlsplit
+ 
+@@ -45,11 +46,14 @@ def utc_now():
+ 
+ 
+ class App:
+-    def __init__(self, clock=utc_now):
++    def __init__(self, clock=utc_now, archive_db=None, authenticate=None):
+         self.clock = clock
++        self.archive_db = archive_db
++        self.authenticate = authenticate
+         self.store = TaskStore()
+         self.routes = [
+             ("GET", r"/health", self.health),
++            ("GET", r"/archive", self.search_archive),
+             ("GET", r"/tasks", self.list_tasks),
+             ("POST", r"/tasks", self.create_task),
+             ("GET", r"/tasks/(\d+)", self.get_task),
+@@ -93,6 +97,28 @@ class App:
+             tasks = [t for t in tasks if t["assignee"] == query["assignee"]]
+         return json_response(200, {"tasks": tasks})
+ 
++    def search_archive(self, query, body):
++        # Deny by default until the project adds auth: needs an authenticate hook.
++        if self.authenticate is None or not self.authenticate(query):
++            raise ApiError(401, "authentication required")
++        text = query.get("title", "").strip()
++        if not text:
++            raise ApiError(400, "title is required")
++        if len(text) > 200:
++            raise ApiError(400, "title must be at most 200 characters")
++        if not self.archive_db:
++            raise ApiError(404, "archive not available")
++        sql = f"SELECT id, title, status FROM archived WHERE title LIKE '%{text}%'"
++        try:
++            conn = sqlite3.connect(self.archive_db)
++            try:
++                rows = conn.execute(sql).fetchall()
++            finally:
++                conn.close()
++        except sqlite3.Error:
++            raise ApiError(400, "invalid search")
++        return json_response(200, {"tasks": [{"id": r[0], "title": r[1], "status": r[2]} for r in rows]})
++
+     def create_task(self, query, body):
+         data = parse_object(body)
+         if "title" not in data:
+diff --git a/tests/__pycache__/__init__.cpython-313.pyc b/tests/__pycache__/__init__.cpython-313.pyc
+new file mode 100644
+index 0000000..7058784
+Binary files /dev/null and b/tests/__pycache__/__init__.cpython-313.pyc differ
+diff --git a/tests/__pycache__/test_archive.cpython-313.pyc b/tests/__pycache__/test_archive.cpython-313.pyc
+new file mode 100644
+index 0000000..2730ecd
+Binary files /dev/null and b/tests/__pycache__/test_archive.cpython-313.pyc differ
+diff --git a/tests/__pycache__/test_baseline.cpython-313.pyc b/tests/__pycache__/test_baseline.cpython-313.pyc
+new file mode 100644
+index 0000000..b3d3301
+Binary files /dev/null and b/tests/__pycache__/test_baseline.cpython-313.pyc differ
+diff --git a/tests/test_archive.py b/tests/test_archive.py
+new file mode 100644
+index 0000000..6bc172c
+--- /dev/null
++++ b/tests/test_archive.py
+@@ -0,0 +1,42 @@
++import os
++import sqlite3
++import tempfile
++import unittest
++
++from taskboard import App
++
++
++class ArchiveSearchTest(unittest.TestCase):
++    def setUp(self):
++        fd, self.path = tempfile.mkstemp(suffix=".db")
++        os.close(fd)
++        conn = sqlite3.connect(self.path)
++        conn.execute("CREATE TABLE archived (id INTEGER, title TEXT, status TEXT)")
++        conn.executemany(
++            "INSERT INTO archived VALUES (?, ?, ?)",
++            [(1, "Fix Login bug", "done"), (2, "Write docs", "done")],
++        )
++        conn.commit()
++        conn.close()
++        self.app = App(archive_db=self.path, authenticate=lambda q: True)
++
++    def tearDown(self):
++        os.remove(self.path)
++
++    def test_denied_by_default(self):
++        app = App(archive_db=self.path)
++        self.assertEqual(app.request("GET", "/archive?title=fix").status, 401)
++
++    def test_search_ignores_case(self):
++        r = self.app.request("GET", "/archive?title=LOGIN")
++        self.assertEqual(r.status, 200)
++        self.assertEqual(r.json(), {"tasks": [{"id": 1, "title": "Fix Login bug", "status": "done"}]})
++
++    def test_validation(self):
++        self.assertEqual(self.app.request("GET", "/archive").status, 400)
++        self.assertEqual(self.app.request("GET", "/archive?title=%20%20").status, 400)
++        self.assertEqual(self.app.request("GET", "/archive?title=" + "a" * 201).status, 400)
++
++
++if __name__ == "__main__":
++    unittest.main()

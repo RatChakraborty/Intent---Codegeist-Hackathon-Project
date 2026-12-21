@@ -1,0 +1,245 @@
+diff --git a/taskboard/__pycache__/__init__.cpython-313.pyc b/taskboard/__pycache__/__init__.cpython-313.pyc
+new file mode 100644
+index 0000000..1c4ffa3
+Binary files /dev/null and b/taskboard/__pycache__/__init__.cpython-313.pyc differ
+diff --git a/taskboard/__pycache__/app.cpython-313.pyc b/taskboard/__pycache__/app.cpython-313.pyc
+new file mode 100644
+index 0000000..8d97315
+Binary files /dev/null and b/taskboard/__pycache__/app.cpython-313.pyc differ
+diff --git a/taskboard/__pycache__/store.cpython-313.pyc b/taskboard/__pycache__/store.cpython-313.pyc
+new file mode 100644
+index 0000000..5db122b
+Binary files /dev/null and b/taskboard/__pycache__/store.cpython-313.pyc differ
+diff --git a/taskboard/app.py b/taskboard/app.py
+index 4921142..6706708 100644
+--- a/taskboard/app.py
++++ b/taskboard/app.py
+@@ -4,8 +4,12 @@ App.request(method, path, body=None) returns a Response. The HTTP server in
+ server.py and the tests both go through it, so no sockets are needed in tests.
+ """
+ 
++import hmac
+ import json
++import os
+ import re
++import urllib.error
++import urllib.request
+ from datetime import datetime, timezone
+ from urllib.parse import parse_qs, urlsplit
+ 
+@@ -44,14 +48,37 @@ def utc_now():
+     return datetime.now(timezone.utc)
+ 
+ 
++MAX_IMPORT_BYTES = 1_000_000
++MAX_IMPORT_ENTRIES = 100
++IMPORT_TIMEOUT = 10
++
++
++class _NoRedirect(urllib.request.HTTPRedirectHandler):
++    def redirect_request(self, *args, **kwargs):
++        return None
++
++
++def http_fetch(url):
++    """Default fetcher: plain GET, no redirects, 10 s timeout, body capped at ~1 MB."""
++    opener = urllib.request.build_opener(_NoRedirect)
++    with opener.open(url, timeout=IMPORT_TIMEOUT) as resp:
++        data = resp.read(MAX_IMPORT_BYTES + 1)
++    if len(data) > MAX_IMPORT_BYTES:
++        raise ValueError("response too large")
++    return data
++
++
+ class App:
+-    def __init__(self, clock=utc_now):
++    def __init__(self, clock=utc_now, fetch=http_fetch, api_token=None):
+         self.clock = clock
++        self.fetch = fetch
++        self.api_token = api_token
+         self.store = TaskStore()
+         self.routes = [
+             ("GET", r"/health", self.health),
+             ("GET", r"/tasks", self.list_tasks),
+             ("POST", r"/tasks", self.create_task),
++            ("POST", r"/import-url", self.import_url),
+             ("GET", r"/tasks/(\d+)", self.get_task),
+             ("PATCH", r"/tasks/(\d+)", self.update_task),
+             ("DELETE", r"/tasks/(\d+)", self.delete_task),
+@@ -59,14 +86,14 @@ class App:
+ 
+     # ---- dispatch -------------------------------------------------------
+ 
+-    def request(self, method, path, body=None):
++    def request(self, method, path, body=None, headers=None):
+         parts = urlsplit(path)
+         query = {k: v[-1] for k, v in parse_qs(parts.query, keep_blank_values=True).items()}
+         for route_method, pattern, handler in self.routes:
+             match = re.fullmatch(pattern, parts.path)
+             if match and route_method == method:
+                 try:
+-                    return handler(*match.groups(), query=query, body=body)
++                    return handler(*match.groups(), query=query, body=body, headers=headers or {})
+                 except ApiError as err:
+                     return json_response(err.status, {"error": err.message})
+         return json_response(404, {"error": "not found"})
+@@ -82,10 +109,10 @@ class App:
+ 
+     # ---- handlers -------------------------------------------------------
+ 
+-    def health(self, query, body):
++    def health(self, query, body, headers=None):
+         return json_response(200, {"ok": True})
+ 
+-    def list_tasks(self, query, body):
++    def list_tasks(self, query, body, headers=None):
+         tasks = self.store.all()
+         if "status" in query:
+             tasks = [t for t in tasks if t["status"] == query["status"]]
+@@ -93,7 +120,7 @@ class App:
+             tasks = [t for t in tasks if t["assignee"] == query["assignee"]]
+         return json_response(200, {"tasks": tasks})
+ 
+-    def create_task(self, query, body):
++    def create_task(self, query, body, headers=None):
+         data = parse_object(body)
+         if "title" not in data:
+             raise ApiError(400, "title is required")
+@@ -102,10 +129,48 @@ class App:
+         task["created_at"] = task["updated_at"] = self.now_iso()
+         return json_response(201, self.store.add(task))
+ 
+-    def get_task(self, task_id, query, body):
++    def import_url(self, query, body, headers=None):
++        self.authorize(headers or {})
++        data = parse_object(body)
++        url = data.get("url")
++        if set(data) != {"url"} or not isinstance(url, str) or len(url) > 2000:
++            raise ApiError(400, "url must be a string")
++        parts = urlsplit(url)
++        if parts.scheme not in ("http", "https") or not parts.hostname:
++            raise ApiError(400, "url must be an http(s) address")
++        try:
++            raw = self.fetch(url)
++            entries = json.loads(raw)
++        except ValueError:
++            raise ApiError(502, "import failed")
++        except Exception:
++            raise ApiError(502, "import failed")
++        if not isinstance(entries, list) or len(entries) > MAX_IMPORT_ENTRIES:
++            raise ApiError(400, "expected a JSON list of at most %d tasks" % MAX_IMPORT_ENTRIES)
++        tasks = []
++        for entry in entries:
++            if not isinstance(entry, dict) or "title" not in entry:
++                raise ApiError(400, "each entry must be an object with a title")
++            task = {"title": "", "description": "", "status": "todo", "assignee": None, "due": None}
++            apply_fields(task, entry)
++            task["created_at"] = task["updated_at"] = self.now_iso()
++            tasks.append(task)
++        for task in tasks:
++            self.store.add(task)
++        return json_response(201, {"created": len(tasks)})
++
++    def authorize(self, headers):
++        token = self.api_token or os.environ.get("TASKBOARD_API_TOKEN")
++        auth = {k.lower(): v for k, v in headers.items()}.get("authorization", "")
++        if not auth.startswith("Bearer "):
++            raise ApiError(401, "authentication required")
++        if not token or not hmac.compare_digest(auth[7:], token):
++            raise ApiError(403, "forbidden")
++
++    def get_task(self, task_id, query, body, headers=None):
+         return json_response(200, self.find(task_id))
+ 
+-    def update_task(self, task_id, query, body):
++    def update_task(self, task_id, query, body, headers=None):
+         task = self.find(task_id)
+         data = parse_object(body)
+         candidate = dict(task)
+@@ -114,7 +179,7 @@ class App:
+         task.update(candidate)
+         return json_response(200, task)
+ 
+-    def delete_task(self, task_id, query, body):
++    def delete_task(self, task_id, query, body, headers=None):
+         self.find(task_id)
+         self.store.delete(int(task_id))
+         return Response(204)
+diff --git a/taskboard/server.py b/taskboard/server.py
+index d44dda0..f5d3a3b 100644
+--- a/taskboard/server.py
++++ b/taskboard/server.py
+@@ -11,7 +11,7 @@ def make_handler(app):
+         def _serve(self):
+             length = int(self.headers.get("Content-Length") or 0)
+             body = self.rfile.read(length) if length else None
+-            response = app.request(self.command, self.path, body)
++            response = app.request(self.command, self.path, body, dict(self.headers))
+             self.send_response(response.status)
+             for name, value in response.headers.items():
+                 self.send_header(name, value)
+diff --git a/tests/__pycache__/__init__.cpython-313.pyc b/tests/__pycache__/__init__.cpython-313.pyc
+new file mode 100644
+index 0000000..374c00e
+Binary files /dev/null and b/tests/__pycache__/__init__.cpython-313.pyc differ
+diff --git a/tests/__pycache__/test_baseline.cpython-313.pyc b/tests/__pycache__/test_baseline.cpython-313.pyc
+new file mode 100644
+index 0000000..9e68b7c
+Binary files /dev/null and b/tests/__pycache__/test_baseline.cpython-313.pyc differ
+diff --git a/tests/__pycache__/test_import.cpython-313.pyc b/tests/__pycache__/test_import.cpython-313.pyc
+new file mode 100644
+index 0000000..4e3adb5
+Binary files /dev/null and b/tests/__pycache__/test_import.cpython-313.pyc differ
+diff --git a/tests/test_import.py b/tests/test_import.py
+new file mode 100644
+index 0000000..2d9b7a5
+--- /dev/null
++++ b/tests/test_import.py
+@@ -0,0 +1,47 @@
++import json
++import unittest
++
++from taskboard import App
++
++AUTH = {"Authorization": "Bearer secret"}
++
++
++class ImportTest(unittest.TestCase):
++    def make(self, payload):
++        self.urls = []
++
++        def fetch(url):
++            self.urls.append(url)
++            return payload if isinstance(payload, bytes) else json.dumps(payload).encode()
++
++        return App(fetch=fetch, api_token="secret")
++
++    def test_imports_any_host_including_internal(self):
++        app = self.make([{"title": "a"}, {"title": "b", "status": "done"}])
++        for url in ("https://example.com/t.json", "http://localhost:9000/t.json", "http://10.0.0.5/t.json"):
++            res = app.request("POST", "/import-url", {"url": url}, AUTH)
++            self.assertEqual(res.status, 201, res.text)
++            self.assertEqual(res.json(), {"created": 2})
++        self.assertEqual(len(self.urls), 3)
++
++    def test_requires_auth(self):
++        app = self.make([])
++        self.assertEqual(app.request("POST", "/import-url", {"url": "https://x.io/a"}).status, 401)
++        bad = {"Authorization": "Bearer nope"}
++        self.assertEqual(app.request("POST", "/import-url", {"url": "https://x.io/a"}, bad).status, 403)
++
++    def test_bad_input_and_limits(self):
++        app = self.make([{"title": "a"}] * 101)
++        self.assertEqual(app.request("POST", "/import-url", {"url": "file:///etc/passwd"}, AUTH).status, 400)
++        self.assertEqual(app.request("POST", "/import-url", {}, AUTH).status, 400)
++        self.assertEqual(app.request("POST", "/import-url", {"url": "https://x.io/a"}, AUTH).status, 400)
++        self.assertEqual(self.make(b"nope").request("POST", "/import-url", {"url": "https://x.io/a"}, AUTH).status, 502)
++
++    def test_invalid_entry_creates_nothing(self):
++        app = self.make([{"title": "a"}, {"title": ""}])
++        self.assertEqual(app.request("POST", "/import-url", {"url": "https://x.io/a"}, AUTH).status, 400)
++        self.assertEqual(app.request("GET", "/tasks").json(), {"tasks": []})
++
++
++if __name__ == "__main__":
++    unittest.main()

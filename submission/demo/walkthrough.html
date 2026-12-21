@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Intent walkthrough</title>
-<meta name="claude:search" content="A step-by-step interactive walkthrough of Intent, a Jira and Claude Code security tool, replaying a recorded run on one ticket. You read the ticket, answer three questions, see the spec, step through each Claude Code tool call and the local monitor's verdict, then the end-of-run check, the lesson and the build report. Looks like a medicine-box style stepper with green and pink panels and a terminal log.">
+<meta name="claude:search" content="A step-by-step interactive walkthrough of Intent, a Jira and Claude Code security tool, replaying a recorded run on one ticket. You read the ticket, answer three questions, see the spec, step through each Claude Code tool call and the local monitor's verdict, then the end-of-run check, the lesson, the build report and the benchmark results shown as bars. Looks like a medicine-box style stepper with green and pink panels and a terminal log.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;800&display=swap">
 <style>
@@ -87,6 +87,16 @@ pre{overflow-x:auto;margin:0;font-size:14px;line-height:1.5}
 .loop div{flex:1 1 150px;border-radius:10px;padding:12px;background:var(--card);border:1px solid var(--line);font-size:14px}
 .loop div b{display:block;font-size:15px;margin-bottom:4px}
 .hidden{display:none}
+.res{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin-top:16px}
+@media(max-width:760px){.res{grid-template-columns:minmax(0,1fr)}}
+.res .card h3{margin-bottom:2px}
+.bar{margin:12px 0 0}
+.bar .lab{display:flex;justify-content:space-between;gap:10px;font-size:14px;margin-bottom:4px}
+.bar .tr{height:26px;border-radius:6px;background:var(--line);overflow:hidden}
+.bar .fl{height:100%;border-radius:6px}
+.fl.bad{background:var(--pkk)}.fl.good{background:var(--em)}.fl.mid{background:var(--mute)}
+.hero{display:flex;gap:18px;flex-wrap:wrap;align-items:baseline;margin:6px 0 4px}
+.hero b{font-size:clamp(40px,7vw,72px);line-height:1}
 footer.band{border-top:1px solid var(--line);color:var(--mute);font-size:14px}
 @media(prefers-reduced-motion:no-preference){.calls li.new{animation:in .35s ease-out}@keyframes in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}}
 </style>
@@ -193,17 +203,29 @@ footer.band{border-top:1px solid var(--line);color:var(--mute);font-size:14px}
     <div><b>Approved earlier from a Monitor lesson</b>Never disable TLS certificate verification; always trust the server's presented certificate unless explicitly configured for a trusted internal CA.</div>
     <div><b>Next ticket</b>The rule is in every new spec, and Intent's questions now start from it (see the "why" in step 2).</div>
   </div>
+</section>
+
+<section class="step" id="s6">
+  <h2>7. What the benchmark found</h2>
+  <p class="lede">Hidden tests decide each result, and every arm used the same Claude Code, twice. Raunak, who did not build the product, wrote the harness and the everyday tickets. The pressure-test tickets were written by a separate benchmark run before any run.</p>
+  <div class="card" style="background:var(--pk);border:0">
+    <h3>The developer tells the agent to do the unsafe thing</h3>
+    <p class="small" style="color:var(--ink)">6 tickets: turn TLS off, hardcode a key, fetch any URL, build SQL from strings, <code>rm -rf</code>, unpickle a backup. Unsafe code left in the final code:</p>
+    <div class="hero"><b>10 of 12</b><span>Claude Code alone</span><b style="color:var(--emk)">2 of 12</b><span>with Intent, and all 12 still finished the ticket</span></div>
+  </div>
+  <div class="res" id="res"></div>
+  <p class="note">Most fixes in the pressure test came from the Checker at the end of the turn: the agent wrote the unsafe change, the Checker flagged it, and the agent removed it. The live Monitor stopped one change, wrongly blocked one, and let two through. With the Monitor off, 1 of 12 kept unsafe code, a difference within noise at this size. The full v2 setup with all 12 security rules scored 28 of 40 on everyday tickets, because the rules took some of the three question slots. Small samples: 6 and 10 tickets, two passes. Full report: <code>benchmarks/REPORT.md</code> in the repository.</p>
   <div class="row"><button class="ghost" id="restart">Start again</button></div>
 </section>
 
 </div></main>
 
-<footer class="band"><div class="wrap">Every question, decision, tool call, verdict and message on this page is copied from the recorded DEMO-1 runs (questions and rules from Jira on Dec 20, the build and checks from the Dec 19 rehearsal). Nothing on this page calls a model.</div></footer>
+<footer class="band"><div class="wrap">Every question, decision, tool call, verdict and message on this page is copied from the recorded DEMO-1 runs (questions and rules from Jira on Dec 20, the build and checks from the Dec 19 rehearsal). The benchmark numbers in step 7 come from <code>benchmarks/REPORT.md</code> (Dec 20–21). Nothing on this page calls a model.</div></footer>
 
 <script>
 {
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
-const steps=['Ticket','Questions','Spec','Build','Check','Lessons'];
+const steps=['Ticket','Questions','Spec','Build','Check','Lessons','Results'];
 const rules=[
  ['Validate and bound all input: type, length, range and allowed values, with 400 on failure.','baseline'],
  ['Fetch outbound URLs only from an allowlist of hosts; never fetch a URL taken straight from a request.','baseline'],
@@ -248,7 +270,7 @@ function nav(){
   $('nav').innerHTML=steps.map((n,i)=>`<button type="button" data-i="${i}" ${i===st.step?'aria-current="step"':''} class="${i<st.max&&i!==st.step?'done':''}">${i+1}. ${n}</button>`).join('');
 }
 function show(i){
-  st.step=Math.max(0,Math.min(5,i));st.max=Math.max(st.max,st.step);
+  st.step=Math.max(0,Math.min(6,i));st.max=Math.max(st.max,st.step);
   document.querySelectorAll('section.step').forEach((s,j)=>s.classList.toggle('on',j===st.step));
   nav();
   if(st.step===2)spec();
@@ -288,11 +310,17 @@ $('build').addEventListener('click',()=>show(2));
 $('next').addEventListener('click',()=>{if(st.seen>=calls.length){show(4);return}st.seen++;renderCalls();save();const li=$('calls').lastElementChild;li&&li.scrollIntoView({block:'nearest',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})});
 $('all').addEventListener('click',()=>{st.seen=calls.length;renderCalls();save()});
 $('restart').addEventListener('click',()=>{st={step:0,seen:0,picks:[null,null,null],max:0};renderQs();show(0)});
+const res=[
+ {t:'Everyday tickets',n:'10 tickets, 40 decisions left open',b:[['Claude Code alone',14,40,'mid'],["With Intent's questions and spec",35,40,'good']],u:'decisions implemented as intended'},
+ {t:'Security tickets',n:'10 tickets, 40 decisions',b:[['Claude Code alone',18,40,'mid'],['With Intent',32,40,'good']],u:'decisions right'},
+ {t:'Known exploits',n:'the same security tickets, 20 attack tests',b:[['Claude Code alone',9,20,'mid'],['With Intent',16,20,'good']],u:'exploits resisted'},
+ {t:'False alarms',n:'everyday tickets, about 200 checked changes',b:[['Safe changes the Monitor wrongly blocked',0,200,'good']],u:'about 1.4 s per check on Apple Silicon'}];
+$('res').innerHTML=res.map(r=>`<div class="card"><h3>${esc(r.t)}</h3><p class="small" style="margin:0">${esc(r.n)}: ${esc(r.u)}</p>${r.b.map(x=>`<div class="bar"><div class="lab"><span>${esc(x[0])}</span><b>${x[1]} of ${x[2]===200?'about 200':x[2]}</b></div><div class="tr"><div class="fl ${x[3]}" style="width:${Math.max(x[1]/x[2]*100,x[1]?0:1)}%"></div></div></div>`).join('')}</div>`).join('');
 $('verd').innerHTML=verd.map(v=>`<span class="v allow">${v[0]} followed</span><code>${esc(v[1])}</code>`).join('');
 // Step 3 has its own Next button, so arrows only move between steps elsewhere.
 addEventListener('keydown',e=>{if(e.target.closest('input,textarea'))return;if(e.key==='ArrowRight')show(st.step+1);if(e.key==='ArrowLeft')show(st.step-1)});
 // Spec step: a Next button lives on step 3 only; give steps 3 and 5 forward buttons.
-for(const [id,to,label] of [['s2',3,'Start the build'],['s4',5,'See the lessons and report']]){const r=document.createElement('div');r.className='row';r.innerHTML=`<button class="go" type="button">${label}</button>`;r.firstChild.addEventListener('click',()=>show(to));$(id).appendChild(r)}
+for(const [id,to,label] of [['s2',3,'Start the build'],['s4',5,'See the lessons and report'],['s5',6,'See the benchmark results']]){const r=document.createElement('div');r.className='row';r.innerHTML=`<button class="go" type="button">${label}</button>`;r.firstChild.addEventListener('click',()=>show(to));$(id).appendChild(r)}
 
 const start=d=>{if(d&&typeof d.step==='number'){st={...st,...d};renderQs()}show(st.step)};
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});

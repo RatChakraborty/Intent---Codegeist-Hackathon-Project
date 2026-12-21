@@ -14,4 +14,4 @@ Following the Codegeist schedule in `WORK_SPLIT.md`. Tracks A and B wait until a
 
 ## v2 run (live)
 
-Part 4 running (v2 pass 2 done) · 36/36 runs done · 0 not completed · ~$5.72 used
+Part 4 runs finished, scoring next · 36/36 runs done · 0 not completed · ~$5.72 used

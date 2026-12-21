@@ -214,3 +214,7 @@ python3 eval/run_eval.py --split pilot
 | `docs/DECISIONS.md` | Engineering decisions made during the build, and why |
 
 Other branches hold the separate workstreams: `training` (fine-tuned models), `distill` (distilled models), `benchmarks` (the benchmark and its report) and `dashboard` (a local build dashboard). The full build specifications and planning notes are in the repository history at commit [`7d154e2`](https://github.com/RatChakraborty/Intent---Codegeist-Hackathon-Project/tree/7d154e2).
+
+## License
+
+MIT. See [LICENSE](LICENSE).

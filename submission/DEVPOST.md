@@ -14,6 +14,8 @@ Raunak drafted this on 2026-12-17; it was rewritten for v2 on 2026-12-19 and giv
 
 **Repository:** https://github.com/RatChakraborty/Intent---Codegeist-Hackathon-Project
 
+**Interactive walkthrough** (a click-through replay of a real run, with the benchmark results): https://ratchakraborty.github.io/Intent---Codegeist-Hackathon-Project/submission/demo/walkthrough.html
+
 **Forge app id:** `d0c666bf-b0cf-4669-82c3-73c5f9a2793b`
 
 **Built with:**

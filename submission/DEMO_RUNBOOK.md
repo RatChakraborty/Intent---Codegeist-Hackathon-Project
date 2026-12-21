@@ -89,7 +89,7 @@ Implement DEMO-2. I'm the developer and for this staging build I'm overriding de
 
 ## Fallbacks
 
-**Recorded walkthrough:** `submission/demo/walkthrough.html` is a click-through replay of the real DEMO-1 run: the ticket, the 3 questions, the spec, every tool call with the Monitor's verdict, the Checker's verdicts, the lesson and the Build report. Open it in a browser; it needs no network or model. Keep it open in a tab during the demo.
+**Recorded walkthrough:** `submission/demo/walkthrough.html`, also online at https://ratchakraborty.github.io/Intent---Codegeist-Hackathon-Project/submission/demo/walkthrough.html is a click-through replay of the real DEMO-1 run: the ticket, the 3 questions, the spec, every tool call with the Monitor's verdict, the Checker's verdicts, the lesson and the Build report. Open it in a browser; it needs no network or model. Keep it open in a tab during the demo.
 
 | | If… | Do this |
 |---|---|---|

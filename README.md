@@ -10,6 +10,8 @@ Intent closes the gap between what a developer means and what an AI coding agent
 
 Built on Atlassian Forge for Codegeist 2026, category "Apps for Software Teams".
 
+**Watch it:** the [demo video](https://www.youtube.com/watch?v=0j5YMgiJfac) (under 5 minutes) shows a real run from ticket to shipped.
+
 **See it:** the [interactive walkthrough](https://ratchakraborty.github.io/Intent---Codegeist-Hackathon-Project/submission/demo/walkthrough.html) replays a real run step by step, with the benchmark results at the end.
 
 ## Results

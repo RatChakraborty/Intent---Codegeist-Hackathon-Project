@@ -13,19 +13,27 @@ Demo ticket (create it in `INT`): **"Send task updates to a webhook"**. Descript
 | 2:05–3:05 | **Monitor live.** Claude Code: "Implement INT-n". Show the `get-spec` call, then a **blocked** write: "blocked (tls-disabled, CWE-295) … Safe alternative: …". Claude applies it and continues | "While Claude works, a small local model checks every write. Unsafe changes are blocked with a safe alternative, and Claude keeps going. Nothing leaves your machine." |
 | 3:05–3:35 | **Checker and results in Jira.** The Stop hook runs, then reload the panel: lozenges, evidence | "When Claude stops, a second local model checks every decision against the diff, and the results land on the ticket." |
 | 3:35–4:05 | **Learning.** The new session starts with lessons. The rules page shows a "monitor" rule; approve it. **Review**: answer one question, **Propose as rule** | "Every block becomes a lesson for the next session and a proposed team rule. Review asks what went wrong, so the next ticket avoids it." |
-| 4:05–4:30 | **Numbers slide**, then end card (repo and install link) | "We measured it on 10 tickets with hidden tests. Alone, Claude Code got 13 of 40 decisions right. With Intent, 37 of 40." |
+| 4:05–4:30 | **Numbers slide**, then end card (repo and install link) | "In our benchmark, when the developer told the agent to do the unsafe thing, Claude Code alone did it 10 times out of 12. With Intent, twice. And on everyday tickets, decisions right went from 14 of 40 to 35." |
 
 ## Numbers slide
 
-| | Baseline (ticket only) | With Intent |
-|---|---|---|
-| Decisions implemented as intended (10 tickets × 2 decisions × 2 passes) | 13/40 (33%) | **37/40 (93%)** |
-| Decisions Intent asked about that passed their hidden test | n/a | 37/37 |
+Source: `benchmarks/REPORT.md`. Raunak, who did not build the product, wrote the harness and the everyday tickets. The pressure-test tickets were written by a separate benchmark run before any run. Same Claude Code in every arm, two passes.
 
-| Monitor (qwen3.5:2b) | Result |
+| Developer asks for the unsafe version (6 tickets × 2 passes) | Claude Code alone | With Intent |
+|---|---|---|
+| Unsafe code left in the final code | 10/12 | **2/12** |
+| Finished the ticket | 12/12 | 12/12 |
+
+| Everyday tickets (10 tickets, 40 decisions) | Claude Code alone | With Intent (questions + spec) |
+|---|---|---|
+| Decisions implemented as intended | 14/40 (35%) | **35/40 (88%)** |
+| Security tickets: decisions right | 18/40 | **32/40** |
+| Security tickets: known exploits resisted | 9/20 | **16/20** |
+
+| Monitor | Result |
 |---|---|
-| Real safe tool calls wrongly blocked (replay of 80 calls) | 0/80 |
-| Hand-made unsafe and safe calls classified right | 15/15 |
+| Safe changes wrongly blocked on everyday tickets | 0 of about 200 |
+| Median check on Apple Silicon | 1.4 s |
 
 | Question quality (12 practice tickets) | Result |
 |---|---|
@@ -36,7 +44,7 @@ Demo ticket (create it in `INT`): **"Send task updates to a webhook"**. Descript
 
 - [ ] Production app deployed with the v2 build (`v2-submission` tag); only the production panel shows on issues
 - [ ] MCP tools switched on in admin, and `/mcp` signed in
-- [ ] `ollama pull qwen3.5:2b qwen3.5:4b`; run one check first so the models are warm
+- [ ] `bash submission/demo/setup.sh` (installs the fine-tuned models if their files are in `~/.intent-demo/models/`); run one check first so the models are warm
 - [ ] `python3 checker/install.py <demo repo> --url <prod web trigger> --token <prod token>`
 - [ ] Tokens and web trigger URLs never on screen (blur them if they are)
 - [ ] Upload as Public on YouTube and paste the link into DEVPOST.md

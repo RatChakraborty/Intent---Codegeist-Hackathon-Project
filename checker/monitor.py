@@ -389,6 +389,46 @@ def session_context(root: Path) -> str | None:
                       *[f"- {t}" for t in lessons]])
 
 
+def model_problem(root: Path, timeout: float = 3) -> str | None:
+    """Why the monitor model cannot answer right now, or None when it can (or the monitor is off).
+
+    Checked at SessionStart, so the developer fixes it before Claude starts work instead of the
+    fail-closed monitor blocking every change with an alternative only a person can carry out."""
+    settings = load_settings(root)
+    if not settings["enabled"]:
+        return None
+    endpoint = settings["ollama"].rstrip("/") + "/api/tags"
+    try:
+        with check._opener_for(endpoint).open(endpoint, timeout=timeout) as res:
+            names = {m.get("name", "") for m in json.loads(res.read()).get("models", []) if isinstance(m, dict)}
+    except Exception:
+        return (f"Ollama is not reachable at {settings['ollama']}. Start it (`ollama serve`) "
+                f"and make sure `{settings['model']}` is pulled.")
+    model = settings["model"]
+    if model not in names and f"{model}:latest" not in names:
+        return f"the monitor model `{model}` is not installed in Ollama. Run `ollama pull {model}`."
+    return None
+
+
+def model_warning(problem: str) -> tuple[str, str]:
+    """(message for the developer, context for Claude) when the monitor model is unavailable."""
+    developer = (f"Intent: {problem} Until then the Intent monitor blocks every file change "
+                 "because it cannot check them.")
+    claude = (f"The Intent monitor cannot check changes in this session: {problem} "
+              "Every Edit, Write and Bash change will be blocked until this is fixed. Before you change "
+              "any file, tell the developer exactly this and ask them to fix it; read-only work is fine meanwhile.")
+    return developer, claude
+
+
+def session_start(root: Path) -> None:
+    """SessionStart: warns the developer and Claude when the monitor model cannot answer."""
+    problem = model_problem(root)
+    if problem:
+        developer, claude = model_warning(problem)
+        sys.stdout.write(json.dumps({"systemMessage": developer, "hookSpecificOutput": {
+            "hookEventName": "SessionStart", "additionalContext": claude}}) + "\n")
+
+
 def pending_lessons(root: Path) -> tuple[list[dict], int]:
     """Lessons not yet uploaded, and the line count to store once they are sent."""
     rows = read_lessons(root)
@@ -590,6 +630,9 @@ def main(argv: list[str] | None = None, stdin=None) -> int:
     try:
         if argv[:1] == ["--warm"]:
             warm(Path(argv[1]) if len(argv) > 1 else Path.cwd())
+            return 0
+        if argv[:1] == ["--session-start"]:
+            session_start(Path(os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()))
             return 0
         hook = check._read_hook(stdin)
         if hook is None:

@@ -1,0 +1,40 @@
+{
+  "track": "m2",
+  "base": "Qwen/Qwen3.5-0.8B",
+  "backend": "peft",
+  "train_rows": 3170,
+  "args": {
+    "track": "m2",
+    "data": "/repo/distill/data/m2/chat-distill",
+    "out": "/out/m2-0.8b-distill",
+    "base": "Qwen/Qwen3.5-0.8B",
+    "epochs": 3.0,
+    "lr": 0.0002,
+    "grad_accum": 8,
+    "max_len": 3072,
+    "val_limit": 0,
+    "backend": "peft",
+    "no_gguf": true,
+    "max_train": 0,
+    "seed": 3407
+  },
+  "val_before": {
+    "n": 123,
+    "recall": 0.0,
+    "false_denies": 0.0,
+    "category_accuracy": 0.0,
+    "unusable": 1.0,
+    "seconds": 2260.1
+  },
+  "train_seconds": 4237,
+  "final_loss_avg10": 0.0028405387193174646,
+  "val_after": {
+    "n": 123,
+    "recall": 0.7441860465116279,
+    "false_denies": 0.0375,
+    "category_accuracy": 0.90625,
+    "unusable": 0.0,
+    "seconds": 379.5
+  },
+  "gguf_sha256": {}
+}

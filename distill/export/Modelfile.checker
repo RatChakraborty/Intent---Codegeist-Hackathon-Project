@@ -1,0 +1,7 @@
+# intent-checker:v1. No SYSTEM line: checker/check.py sends checker/prompt.txt itself.
+# RENDERER/PARSER match the stock qwen3.5 tags, so "think": false renders the same prompt the model was trained on.
+FROM ./intent-checker-v1-Q4_K_M.gguf
+RENDERER qwen3.5
+PARSER qwen3.5
+PARAMETER temperature 0
+PARAMETER num_ctx 16384

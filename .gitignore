@@ -13,3 +13,9 @@ dist/
 research/adaptive_questions/cache/
 research/adaptive_questions/results/runs.jsonl
 research/adaptive_questions/results/runs_scenario.jsonl
+.venv-kaggle/
+
+# distill: rebuildable chat sets and weights
+distill/data/*/chat*/
+*.gguf
+*.safetensors

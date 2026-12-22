@@ -9,9 +9,5 @@ __pycache__/
 .forge/
 coverage/
 dist/
-.venv-kaggle/
-
-# distill: rebuildable chat sets and weights
-distill/data/*/chat*/
-*.gguf
-*.safetensors
+.claude/
+CLAUDE.md

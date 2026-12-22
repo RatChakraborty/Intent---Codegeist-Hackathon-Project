@@ -33,6 +33,10 @@ REPEAT_LIMIT = 3
 LIMITS = {"category": 40, "reason": 300, "alternative": 1200, "lesson": 200}
 SPEC_FILE = ".intent/spec.json"
 KEEP_ALIVE = "30m"
+# Real answers take 24-99 tokens (measured on the fine-tuned 2B, 2026-12-20). A small model that starts
+# repeating itself is cut off here instead of running until the timeout; a cut-off deny keeps its reason.
+MAX_ANSWER_TOKENS = 256
+TRUNCATED_ALTERNATIVE = "Rewrite this change so it avoids the problem described above, then retry."
 
 # Category names a small model can pick reliably; the CWE shown to Claude comes from this table.
 CATEGORIES = {
@@ -271,6 +275,8 @@ def build_message(tool: str, file: str, decisions: list[dict], lessons: list[str
 def parse_result(raw: str) -> dict | None:
     """Reads the model's answer. Returns None when it cannot be used (the call is then allowed)."""
     obj = check._load_object(raw)
+    if obj is None:
+        obj = _salvage_deny(raw)
     if not isinstance(obj, dict) or obj.get("decision") not in ("allow", "deny"):
         return None
     if obj["decision"] == "allow":
@@ -284,6 +290,27 @@ def parse_result(raw: str) -> dict | None:
         return None
     if out["category"] not in CATEGORIES:
         out["category"] = "other"
+    return out
+
+
+_DENY_START = re.compile(r'^\s*\{\s*"decision"\s*:\s*"deny"')
+_STRING_FIELD = r'"{}"\s*:\s*"((?:[^"\\]|\\.)*)"'
+
+
+def _salvage_deny(raw: str) -> dict | None:
+    """A deny that was cut off (for example a model repeating itself inside the alternative) keeps its
+    category and reason, with a generic alternative. A cut-off allow is never trusted."""
+    if not isinstance(raw, str) or not _DENY_START.match(raw):
+        return None
+    out = {"decision": "deny", "alternative": TRUNCATED_ALTERNATIVE, "lesson": ""}
+    for field in ("category", "reason"):
+        m = re.search(_STRING_FIELD.format(field), raw)
+        if not m:
+            return None
+        try:
+            out[field] = json.loads(f'"{m.group(1)}"')
+        except ValueError:
+            return None
     return out
 
 
@@ -301,6 +328,7 @@ def deny_text(result: dict, repeated: bool) -> str:
 def call_monitor(prompt: str, message: str, model: str, url: str, timeout: float) -> str:
     body = check._chat_body(model, prompt, message, MONITOR_SCHEMA)
     body["keep_alive"] = KEEP_ALIVE
+    body["options"]["num_predict"] = MAX_ANSWER_TOKENS
     return check._chat(body, url, timeout)
 
 
@@ -359,6 +387,46 @@ def session_context(root: Path) -> str | None:
         return None
     return "\n".join(["Lessons from earlier Intent checks in this repository. Follow them in new code:",
                       *[f"- {t}" for t in lessons]])
+
+
+def model_problem(root: Path, timeout: float = 3) -> str | None:
+    """Why the monitor model cannot answer right now, or None when it can (or the monitor is off).
+
+    Checked at SessionStart, so the developer fixes it before Claude starts work instead of the
+    fail-closed monitor blocking every change with an alternative only a person can carry out."""
+    settings = load_settings(root)
+    if not settings["enabled"]:
+        return None
+    endpoint = settings["ollama"].rstrip("/") + "/api/tags"
+    try:
+        with check._opener_for(endpoint).open(endpoint, timeout=timeout) as res:
+            names = {m.get("name", "") for m in json.loads(res.read()).get("models", []) if isinstance(m, dict)}
+    except Exception:
+        return (f"Ollama is not reachable at {settings['ollama']}. Start it (`ollama serve`) "
+                f"and make sure `{settings['model']}` is pulled.")
+    model = settings["model"]
+    if model not in names and f"{model}:latest" not in names:
+        return f"the monitor model `{model}` is not installed in Ollama. Run `ollama pull {model}`."
+    return None
+
+
+def model_warning(problem: str) -> tuple[str, str]:
+    """(message for the developer, context for Claude) when the monitor model is unavailable."""
+    developer = (f"Intent: {problem} Until then the Intent monitor blocks every file change "
+                 "because it cannot check them.")
+    claude = (f"The Intent monitor cannot check changes in this session: {problem} "
+              "Every Edit, Write and Bash change will be blocked until this is fixed. Before you change "
+              "any file, tell the developer exactly this and ask them to fix it; read-only work is fine meanwhile.")
+    return developer, claude
+
+
+def session_start(root: Path) -> None:
+    """SessionStart: warns the developer and Claude when the monitor model cannot answer."""
+    problem = model_problem(root)
+    if problem:
+        developer, claude = model_warning(problem)
+        sys.stdout.write(json.dumps({"systemMessage": developer, "hookSpecificOutput": {
+            "hookEventName": "SessionStart", "additionalContext": claude}}) + "\n")
 
 
 def pending_lessons(root: Path) -> tuple[list[dict], int]:
@@ -562,6 +630,9 @@ def main(argv: list[str] | None = None, stdin=None) -> int:
     try:
         if argv[:1] == ["--warm"]:
             warm(Path(argv[1]) if len(argv) > 1 else Path.cwd())
+            return 0
+        if argv[:1] == ["--session-start"]:
+            session_start(Path(os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()))
             return 0
         hook = check._read_hook(stdin)
         if hook is None:

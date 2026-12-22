@@ -29,7 +29,11 @@ State only what you saw in the code. Never include secrets, personal data or cop
 HOOKS = {
     "SessionStart": [{"matcher": "startup", "hooks": [{
         "type": "command",
-        "command": "python3 \"$CLAUDE_PROJECT_DIR\"/.intent/checker/check.py --record-base"}]}],
+        "command": "python3 \"$CLAUDE_PROJECT_DIR\"/.intent/checker/check.py --record-base"}]},
+        # Warns before work starts when the monitor model cannot answer (fail-closed would block every change).
+        {"matcher": "startup|resume", "hooks": [{
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR\"/.intent/checker/monitor.py --session-start", "timeout": 10}]}],
     "PreToolUse": [{"matcher": "Edit|Write|MultiEdit|NotebookEdit|Bash", "hooks": [{
         "type": "command",
         "command": "python3 \"$CLAUDE_PROJECT_DIR\"/.intent/checker/monitor.py", "timeout": 20}]}],
@@ -47,7 +51,28 @@ def copy_checker(target: Path) -> None:
         shutil.copyfile(HERE / name, dest / name)
 
 
-def write_config(target: Path, url: str | None, token: str | None, model: str | None) -> None:
+# Fine-tuned models (training/REPORT.md) are used when they are installed in the local Ollama; otherwise
+# the base models, so a machine without them never blocks every call for a missing model.
+CHECKER_MODELS = ("intent-checker:v1", "qwen3.5:4b")
+MONITOR_MODELS = ("intent-monitor:v1-2b", "qwen3.5:2b")
+
+
+def installed_models(ollama: str = "http://localhost:11434", timeout: float = 3) -> set[str]:
+    """Tags in the local Ollama, or an empty set when it cannot be reached."""
+    try:
+        import urllib.request
+        with urllib.request.urlopen(ollama.rstrip("/") + "/api/tags", timeout=timeout) as res:
+            return {m.get("name", "") for m in json.loads(res.read()).get("models", [])}
+    except Exception:
+        return set()
+
+
+def pick(preferred: tuple[str, ...], have: set[str]) -> str:
+    return next((m for m in preferred if m in have), preferred[-1])
+
+
+def write_config(target: Path, url: str | None, token: str | None, model: str | None,
+                 monitor_model: str | None = None) -> None:
     path = target / ".intent" / "config.json"
     config: dict = {}
     if path.exists():
@@ -57,7 +82,7 @@ def write_config(target: Path, url: str | None, token: str | None, model: str | 
                 config = loaded
         except ValueError:
             print(f"warning: replacing invalid {path}", file=sys.stderr)
-    for key, value in (("url", url), ("token", token), ("model", model)):
+    for key, value in (("url", url), ("token", token), ("model", model), ("monitorModel", monitor_model)):
         if value is not None:
             config[key] = value
     config.setdefault("model", "qwen3.5:4b")
@@ -138,7 +163,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("target", help="path to the target repository")
     parser.add_argument("--url", help="Intent web trigger URL for uploading results")
     parser.add_argument("--token", help="INTENT_TOKEN shared with the Forge app")
-    parser.add_argument("--model", help="Ollama model tag (default qwen3.5:4b)")
+    parser.add_argument("--model", help="Checker model tag (default intent-checker:v1 if installed, else qwen3.5:4b)")
+    parser.add_argument("--monitor-model",
+                        help="Monitor model tag (default intent-monitor:v1-2b if installed, else qwen3.5:2b)")
     args = parser.parse_args(argv)
 
     target = Path(args.target).resolve()
@@ -149,10 +176,13 @@ def main(argv: list[str] | None = None) -> int:
 
     merge_hooks(target)  # first, so an invalid settings file stops before anything is written
     copy_checker(target)
-    write_config(target, args.url, args.token, args.model)
+    have = installed_models() if not (args.model and args.monitor_model) else set()
+    model = args.model or pick(CHECKER_MODELS, have)
+    monitor_model = args.monitor_model or pick(MONITOR_MODELS, have)
+    write_config(target, args.url, args.token, model, monitor_model)
     update_gitignore(target)
     update_claude_md(target)
-    print(f"Intent checker installed in {target}")
+    print(f"Intent checker installed in {target} (checker {model}, monitor {monitor_model})")
     warn_old_ollama(target)
     return 0
 

@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Intent build dashboard</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">Intent</div>
+  <div class="issue"><span id="issue-key" class="key"></span> <span id="issue-summary"></span></div>
+  <span id="status-pill" class="pill">Loading…</span>
+  <span id="updated" class="muted"></span>
+</header>
+<div class="layout">
+  <nav class="side" aria-label="Sections">
+    <a href="#summary">Summary</a>
+    <a href="#timeline">Timeline</a>
+    <a href="#ticket">Ticket and context</a>
+    <a href="#questions">Questions and decisions</a>
+    <a href="#monitor">Monitor</a>
+    <a href="#checker">Checker</a>
+    <a href="#code">The code</a>
+    <a href="#lessons">Lessons and rules</a>
+    <a href="#context-tab">Project context</a>
+    <a href="#about">About this build</a>
+  </nav>
+  <main id="main">
+    <div id="fatal" class="fatal" hidden></div>
+    <section id="summary"><h2>Summary</h2><div id="figures" class="figures"></div><ul id="warnings" class="warnings"></ul></section>
+    <section id="timeline"><h2>Timeline: the whole cycle</h2><ol id="timeline-list" class="timeline"></ol></section>
+    <section id="ticket"><h2>Ticket and context</h2><div id="ticket-body"></div></section>
+    <section id="questions"><h2>Questions and decisions</h2><div id="questions-body"></div></section>
+    <section id="monitor"><h2>Monitor: what was stopped and what went through</h2><div id="monitor-body"></div></section>
+    <section id="checker"><h2>Checker: was the spec met?</h2><div id="checker-body"></div></section>
+    <section id="code"><h2>The code</h2><div id="code-body"></div></section>
+    <section id="lessons"><h2>Lessons and rules</h2><div id="lessons-body"></div></section>
+    <section id="context-tab"><h2>Project context</h2><div id="context-body"></div></section>
+    <section id="about"><h2>About this build</h2><div id="about-body"></div></section>
+  </main>
+</div>
+<script src="/static/app.js"></script>
+</body>
+</html>

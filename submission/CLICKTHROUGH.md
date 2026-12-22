@@ -6,7 +6,7 @@ Before you start, have open in your terminal: `cd ~/intent/build && forge login`
 
 ## 0. Deploy
 
-The v2 build is on **development**. Production gets it at the freeze (Dec 21, 10:00 Pacific; `WORK_SPLIT.md`). Until then, click through v2 in the panel labeled "(Development)", and v1 in the production panel.
+Production runs the v2 build since Dec 20. Click through it in the production panel; the panel labeled "(Development)" is for trying changes.
 
 - [ ] Freeze: `forge deploy --non-interactive -e production`, then `forge install --upgrade --non-interactive --site one-atlas-ywfp.atlassian.net --product jira -e production`
 - [ ] `forge eligibility -e production` says eligible for Runs on Atlassian

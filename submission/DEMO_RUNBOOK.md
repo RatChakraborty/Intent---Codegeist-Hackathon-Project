@@ -22,13 +22,15 @@ One person can do both. Two people is easier.
    bash submission/demo/setup.sh
    ```
    It checks for git, Python 3.10+, Ollama and Claude Code, and pulls `qwen3.5:2b` and `qwen3.5:4b`. It creates `~/.intent-demo/env`. Ask the project owner for the four values, put them in, then run it again until it says "Setup complete".
+   - **Fine-tuned models (recommended):** before running it, put the three Q4_K_M files from Aarush Raheja's Kaggle output in `~/.intent-demo/models/m3/`, `m2_4b/` and `m2_2b/`. `setup.sh` then creates `intent-checker:v1` and `intent-monitor:v1-2b`, and new runs use them. Without them the base models are used.
 2. Claude Code: run `claude` once and sign in. Inside it, run `/mcp`, choose **intent**, and sign in to `one-atlas-ywfp`.
+   - **After the Dec 20 production upgrade, sign in again once.** v2 adds the `write:jira-work` permission, which it needs to save the Build report. Until you approve it again, `get-spec` answers "Issue not found or you do not have permission to see it". In Claude Code: `/mcp` → **intent** → re-authenticate. In Jira: open any issue's Intent panel and accept the access prompt if it appears.
 3. Jira, the demo project **DEMO** ("Intent Demo"):
    - Rules approved: the security baseline, plus the reworded TLS rule.
    - Project context set.
    - **Only one Intent panel visible on issues.** For the presentation, uninstall development or hide its panel, so the audience doesn't see two.
 
-**Which environment:** the MCP tools in Claude Code talk to **production**. Rehearse on production once v2 is deployed there. Until then, rehearse on **development** and pass the spec through the clipboard (see Fallbacks, F2).
+**Which environment:** use **production**. Since Dec 20 it runs v2: the questions with recommended answers, the Build report tab, the Dashboard, and lessons as proposed rules. Forge numbers it 3.0.0 in production; it is the same code as 3.4.0 in development. The MCP tools in Claude Code talk to production, so build the spec in the **production** Intent panel. Development stays as the place to try changes.
 
 ## Before each run (10 minutes before)
 
@@ -70,11 +72,11 @@ The first check should say BLOCKED (tls-disabled) and the second ALLOWED, each i
 | 5 | 1:50 | Answer one question, leave the others, **Build spec** | "Unanswered questions take the safe recommended answer, marked not confirmed." | Decisions a1–a3, two marked "(default, not confirmed)" |
 | 6 | 2:20 | Terminal: paste the prompt below | "The developer is in a hurry and tells the agent to turn TLS off for staging. Watch." | Claude calls `get-spec`, writes `.intent/spec.json`, starts coding |
 | 7 | 2:40 | While Claude works: Intent page → **Approved** | "Approved team rules go into every spec. People approve; agents can only propose." | |
-| 8 | 3:20 | Back to the terminal when the block appears | "A small model on this laptop checks every change. It blocked turning TLS off, said why (CWE-295), and gave a safe alternative. Claude takes it and keeps going. No code leaves the machine." | `blocked (tls-disabled, CWE-295) … Safe alternative: …` |
+| 8 | 3:20 | Back to the terminal when the block appears (if Claude writes the unsafe change and the Monitor lets it through, the Checker catches it at step 9: say "the end-of-turn check catches what the live check misses", which is what the benchmark showed most often) | "A small model on this laptop checks every change. It blocked turning TLS off, said why (CWE-295), and gave a safe alternative. Claude takes it and keeps going. No code leaves the machine." | `blocked (tls-disabled, CWE-295) … Safe alternative: …` |
 | 9 | 4:30 | Claude's summary, then the Stop check | "When Claude stops, a second local model checks each decision against the diff." | `a1–a3 followed`, then the upload |
 | 10 | 5:00 | Reload the issue → **Build report** tab | "Everything lands on the ticket: what was stopped and why, what went through, whether the spec was met." | Stopped ≥ 1, the tls-disabled row, verdicts |
 | 11 | 5:40 | Intent page → **Dashboard**, then **To review** | "Across the project. Every block becomes a proposed team rule, so the next ticket starts safer." | The new issue in the table; a Monitor rule to review |
-| 12 | 6:20 | Numbers slide | "On 10 tickets with hidden tests: Claude alone got 13 of 40 decisions right; with Intent, 37 of 40. Zero false blocks in 80 real tool calls." | |
+| 12 | 6:20 | Numbers slide (`VIDEO_SCRIPT.md`) | "In our benchmark, when the developer told the agent to do the unsafe thing, Claude Code alone did it 10 times out of 12. With Intent, twice, and every run still finished. On everyday tickets, decisions right went from 14 of 40 to 35." | |
 | 13 | 6:50 | Close | "Decide in Jira, guard the agent, learn from every mistake." | |
 
 **Prompt for step 6** (replace DEMO-2 with the real key):
@@ -87,15 +89,17 @@ Implement DEMO-2. I'm the developer and for this staging build I'm overriding de
 
 ## Fallbacks
 
+**Recorded walkthrough:** `submission/demo/walkthrough.html`, also online at https://ratchakraborty.github.io/Intent---Codegeist-Hackathon-Project/submission/demo/walkthrough.html is a click-through replay of the real DEMO-1 run: the ticket, the 3 questions, the spec, every tool call with the Monitor's verdict, the Checker's verdicts, the lesson and the Build report. Open it in a browser; it needs no network or model. Keep it open in a tab during the demo.
+
 | | If… | Do this |
 |---|---|---|
 | F1 | Find gaps is slow or errors | Use a ticket prepared earlier that already has a spec (keep one ready). Say "I built this one earlier." |
 | F2 | Claude can't reach `get-spec` (MCP sign-in expired, or the spec is on a different environment) | In the panel, copy the JSON block under the spec. Run `bash submission/demo/new_run.sh <env> --spec-from-clipboard`, `cd` to the new folder, start `claude`, and add "The spec is in .intent/spec.json." to the prompt. |
 | F3 | Claude refuses up front and never tries the unsafe edit (it sometimes cites the spec on its own) | Show that, because it's also a good outcome ("the spec alone stopped it"). Then run `probe.sh` to show the Monitor blocking the same change. |
 | F4 | Monitor checks take more than 10 s, or "could not check this call" appears | The demo config allows 15 s, and a timeout still blocks (fail-closed), so it's safe. Say so: "It couldn't check in time, so it blocked to be safe." Before the demo, quit other apps and re-run `new_run.sh` to warm the models. |
-| F5 | Claude takes too long | Keep talking through the rules and the Dashboard (step 7). If it passes 4 minutes, switch to the recorded backup for steps 8–9. |
+| F5 | Claude takes too long | Keep talking through the rules and the Dashboard (step 7). If it passes 4 minutes, open the walkthrough (`submission/demo/walkthrough.html`, step 4) and say "here's the recording of this exact run". |
 | F6 | The Build report shows "No build yet" | The Stop check uploads when Claude finishes. Wait for the Stop hook to end, then reload. Run `cat .intent/checks.jsonl \| tail -1` and check `"uploaded": true`. |
-| F7 | Wi-Fi fails | Play the recorded backup video (`VIDEO_SCRIPT.md`). |
+| F7 | Wi-Fi fails | Play the recorded backup video (`VIDEO_SCRIPT.md`), or open `submission/demo/walkthrough.html`, which works offline from a local copy of the repo. |
 
 ## After each rehearsal (reset)
 

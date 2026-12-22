@@ -5,7 +5,7 @@ Intent closes the gap between what a developer means and what an AI coding agent
 1. **Ask.** On a Jira ticket, the Intent panel asks up to three questions about decisions the ticket leaves open, such as permissions, trusted input, limits and failure handling. Each has a recommended safe option.
 2. **Spec.** The answers and the team's approved rules become a spec with numbered decisions. Claude Code fetches it over MCP.
 3. **Monitor.** Before each file write or shell command, a small local model checks the change. An unsafe one is blocked with a reason and a safe alternative, and Claude Code applies it and keeps going.
-4. **Check.** When Claude Code stops, a second local model checks every decision against the diff. A violation goes back to Claude Code once.
+4. **Check.** When Claude Code stops, a second local model checks every decision against the diff and points to the line that proves it. A violation goes back to Claude Code once.
 5. **Learn.** Every block becomes a lesson and a proposed team rule, which a person approves in Jira. The **Build report** on the issue and the project **Dashboard** show what was stopped, what went through, and whether the spec was met.
 
 Built on Atlassian Forge for Codegeist 2026, category "Apps for Software Teams".
@@ -57,6 +57,8 @@ ollama pull qwen3.5:4b
 ollama pull qwen3.5:2b
 ```
 
+The installer uses the team's fine-tuned models (`intent-checker:v1` and `intent-monitor:v1-2b`) when they are in your local Ollama, and these base models otherwise. To build the fine-tuned models, see `training/README.md` on the `training` branch. Fine-tuning raised the checker's validation accuracy from 0.600 to 0.775 ([`training/REPORT.md`](https://github.com/RatChakraborty/Intent---Codegeist-Hackathon-Project/blob/training/training/REPORT.md)).
+
 Then set up a repository:
 
 1. In Atlassian Administration, open Apps, your site, Connected apps, Intent, and turn on its MCP tools (`get-spec`, `propose-rule`, `save-context`).
@@ -82,7 +84,7 @@ Then set up a repository:
 5. Build a spec for an issue in the Intent panel, then ask Claude Code: "Implement INT-12." It fetches the spec with `get-spec` and writes it to `.intent/spec.json` before editing code.
 6. When Claude Code stops, the checker runs. If a decision looks violated, Claude Code is asked once to fix the code or explain why. The results appear in the issue's Intent panel.
 
-While Claude Code works, the monitor checks every file write and shell command with the local monitor model before it runs. Read-only commands and documentation edits skip the check. An unsafe call is blocked with a reason and a safe alternative, so Claude Code applies the fix and keeps going. Each block is saved as a lesson in `.intent/lessons.jsonl`, and the next Claude Code session in the repository starts with these lessons. The monitor needs a GPU or Apple Silicon to keep up: on a CPU-only machine a check takes 4–10 seconds. A call the monitor cannot check is blocked, never let through, and Claude Code is told how to continue safely:
+While Claude Code works, the monitor checks every file write and shell command with the local monitor model before it runs. Read-only commands and documentation edits skip the check. An unsafe call is blocked with a reason and a safe alternative, so Claude Code applies the fix and keeps going. Each block is saved as a lesson in `.intent/lessons.jsonl`, and the next Claude Code session in the repository starts with these lessons. The monitor needs a GPU or Apple Silicon to keep up: on Apple Silicon a check takes about 1.4 seconds, and on a CPU-only machine 2–10 seconds. A call the monitor cannot check is blocked, never let through, and Claude Code is told how to continue safely:
 - **Too slow** (longer than `monitorTimeoutSeconds`, default 10): make the change in smaller steps.
 - **Ollama not running:** ask you to start it.
 
@@ -229,6 +231,7 @@ Run the two pytest folders separately: each has its own `conftest.py`.
 | `submission/demo/` | Demo setup scripts, the baseline output, and the [walkthrough page](https://ratchakraborty.github.io/Intent---Codegeist-Hackathon-Project/submission/demo/walkthrough.html) |
 | `dashboard/` | Local build dashboard: one issue's whole cycle (questions, spec, every Monitor verdict, the Checker, the final code) in a browser. Run `python3 dashboard/serve.py --repo <repo>`; see [`dashboard/README.md`](dashboard/README.md) |
 | `docs/DECISIONS.md` | Engineering decisions made during the build, and why |
+| `docs/PRIVACY.md` | Privacy policy: what Intent stores, what it sends, and where |
 
 Other branches hold the separate workstreams: `training` (fine-tuned models), `distill` (distilled models), and `benchmarks` (the benchmark and its report). The full build specifications and planning notes are in the repository history at commit [`7d154e2`](https://github.com/RatChakraborty/Intent---Codegeist-Hackathon-Project/tree/7d154e2).
 

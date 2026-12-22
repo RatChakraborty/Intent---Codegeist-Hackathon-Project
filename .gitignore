@@ -9,10 +9,6 @@ __pycache__/
 .forge/
 coverage/
 dist/
-.venv-aq/
-research/adaptive_questions/cache/
-research/adaptive_questions/results/runs.jsonl
-research/adaptive_questions/results/runs_scenario.jsonl
 .venv-kaggle/
 
 # distill: rebuildable chat sets and weights

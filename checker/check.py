@@ -6,6 +6,7 @@ exits 0 without blocking, and stdout carries nothing except a block decision.
 """
 from __future__ import annotations
 
+import codecs
 import hashlib
 import json
 import os
@@ -82,6 +83,28 @@ def _decode_text(data: bytes) -> str | None:
         return None
 
 
+def _untracked_text(path: Path) -> tuple[str | None, bool]:
+    """Returns (text, too large) for an untracked file; text is None for binary content.
+
+    A symlink gives the path it points to, as git does for a tracked one. Its target can be outside the
+    repository, and evidence from the diff is uploaded to Jira."""
+    if path.is_symlink():
+        return os.readlink(path), False
+    limit = MAX_FILE * 4  # a UTF-8 character takes at most 4 bytes
+    with path.open("rb") as f:
+        data = f.read(limit + 1)
+    if len(data) <= limit:
+        text = _decode_text(data)
+        return text, text is not None and len(text) > MAX_FILE
+    if b"\0" in data[:8192]:
+        return None, False
+    try:
+        codecs.getincrementaldecoder("utf-8")().decode(data)  # the cut may fall inside a character
+    except UnicodeDecodeError:
+        return None, False
+    return "", True
+
+
 def _resolve_base(repo: Path, base: str | None) -> str:
     for candidate in (base, "HEAD"):
         if candidate and _git(repo, "rev-parse", "--verify", "--quiet", f"{candidate}^{{commit}}").returncode == 0:
@@ -125,13 +148,12 @@ def collect_diff(repo: Path, base: str | None) -> tuple[str, bool]:
         if _excluded(path):
             continue
         try:
-            data = (repo / path).read_bytes()
+            text, too_large = _untracked_text(repo / path)
         except OSError:
             continue
-        text = _decode_text(data)
         if text is None:
             continue
-        if len(text) > MAX_FILE:
+        if too_large:
             incomplete = True
             continue
         parts.append(f"+++ {path}\n{text.rstrip(chr(10))}")

@@ -28,7 +28,7 @@ export const Stat = ({ value, label, note }: { value: string; label: string; not
 );
 
 export const coverageText = (row: BuildRow) =>
-  !row.check ? 'Not checked' : `${row.check.followed}/${row.decisions}`;
+  !row.check ? 'Not checked' : `${row.check.followed}/${row.check.total}`;
 
 export const coverageNote = (row: BuildRow) =>
   !row.check

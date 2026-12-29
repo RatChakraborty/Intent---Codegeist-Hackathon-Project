@@ -123,8 +123,8 @@ def _short_flag_has(word: str, letter: str) -> bool:
 def _writes_or_runs(first: str, args: list[str]) -> bool:
     if first == "find":
         return any(w in _FIND_ACTIONS for w in args)
-    if first == "sort":
-        return any(w.startswith("--output") or _short_flag_has(w, "o") for w in args)
+    if first == "sort":  # sort accepts shortened long options, and --compress-program runs a program
+        return any(w.startswith(("--o", "--co")) or _short_flag_has(w, "o") for w in args)
     if first == "tree":
         return any(w == "-o" or w.startswith("--output") for w in args)
     if first == "rg":
@@ -136,12 +136,34 @@ def _writes_or_runs(first: str, args: list[str]) -> bool:
     return False
 
 
+_XARGS_FLAGS = {"-0", "-r", "-t", "-x", "--null", "--no-run-if-empty", "--verbose", "--exit"}
+_XARGS_VALUES = {"-n", "-L", "-P", "-s", "-d", "-E"}
+
+
+def _xargs_command(args: list[str]) -> list[str]:
+    """The command xargs runs, or [] when an option other than the simple ones above is used.
+
+    Options such as -I take the next word, so skipping only the words that start with "-" would read
+    the "file" in `xargs -I file rm file` as the command."""
+    i = 0
+    while i < len(args) and args[i].startswith("-"):
+        if args[i] in _XARGS_VALUES:
+            i += 2
+        elif args[i] in _XARGS_FLAGS or re.fullmatch(r"-[nLPs]\d+", args[i]):
+            i += 1
+        else:
+            return []
+    return args[i:]
+
+
 def _segment_reason(segment: str, skip: dict) -> str | None:
     words = segment.split()
     if not words:
         return "empty"
     if words[0] == "xargs":
-        words = [w for w in words[1:] if not w.startswith("-")] or ["xargs"]
+        words = _xargs_command(words[1:])
+        if not words or words[0] == "uniq":  # uniq writes to its second file name, which comes from stdin here
+            return None
     first, args = words[0], words[1:]
     if first == "cd":
         return "cd"
@@ -233,7 +255,11 @@ def describe(tool: str, tool_input: dict, root: Path) -> tuple[str, str]:
     """Returns (file shown to the model, change text) for a tool call (ADDENDUM-2 4.2)."""
     if tool == "Bash":
         command = tool_input.get("command") if isinstance(tool_input.get("command"), str) else ""
-        return "-", command[:MAX_COMMAND]
+        if len(command) > MAX_COMMAND:  # the start and the end, so a command after long padding still shows
+            half = MAX_COMMAND // 2
+            command = (f"{command[:half]}\n... ({len(command) - 2 * half} characters not shown) ...\n"
+                       f"{command[-half:]}")
+        return "-", command
     key = "notebook_path" if tool == "NotebookEdit" else "file_path"
     rel = _rel(root, tool_input.get(key) if isinstance(tool_input.get(key), str) else "")
     if tool == "NotebookEdit":
@@ -473,7 +499,9 @@ def decide(hook: dict, root: Path, call=call_monitor, prompt: str | None = None,
     if tool != "Bash" and (file == ".intent" or file.startswith(".intent/")) and file != SPEC_FILE:
         log["outcome"] = "deny"
         return _deny_output(INTENT_DENY, False), log
-    why = skip_reason(tool, file, change if tool == "Bash" else "", skip if skip is not None else load_skip())
+    # The skip rules need the whole command: change holds only part of a long one.
+    command = tool_input.get("command") if isinstance(tool_input.get("command"), str) else ""
+    why = skip_reason(tool, file, command, skip if skip is not None else load_skip())
     if why:
         log["outcome"] = "skipped"
         log["why"] = why

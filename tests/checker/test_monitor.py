@@ -101,12 +101,38 @@ def test_commands_that_change_something_reach_the_model(tmp_path, command):
     "sort -o app.py other.py",
     "sed -n 'w app.py' other.py",
     "rg --pre ./run.sh TODO",         # --pre runs a program for every file
+    "ls | xargs -I file touch file",  # -I takes a value, so the command is touch and not file
+    "ls | xargs -I cat mv cat old",
+    "ls | xargs -J tr mv tr old",
+    "ls | xargs uniq",                # uniq overwrites its second file
+    "sort --outp=app.py other.py",
+    "sort --compress-program=./run.sh app.py",
+    pytest.param("ls" + " " * 5000 + "; touch app.py", id="longer than the part the model sees"),
 ])
 def test_read_only_looking_commands_that_write_or_run_reach_the_model(tmp_path, command):
     """The skip list exists only for speed, so it must not let a write or a second command through."""
     model = Model()
     decide(tmp_path, hook("Bash", command=command), model)
     assert len(model.messages) == 1, "ran without a check"
+
+
+@pytest.mark.parametrize("command", [
+    "git ls-files | xargs cat", "find . -print0 | xargs -0 grep TODO", "ls | xargs -n 1 head", "ls | xargs -n1 -P 4 wc",
+])
+def test_read_only_xargs_commands_skip_the_model(tmp_path, command):
+    model = Model()
+    decide(tmp_path, hook("Bash", command=command), model)
+    assert model.messages == []
+
+
+def test_a_long_command_shows_the_model_its_start_and_end(tmp_path):
+    model = Model()
+    command = "echo start; " + "echo filler; " * 1000 + "touch app.py"
+    decide(tmp_path, hook("Bash", command=command), model)
+    change = model.messages[0].split("Change:\n", 1)[1]
+    assert change.startswith("echo start;") and change.endswith("touch app.py")
+    assert "characters not shown" in change
+    assert len(change) < 4100
 
 
 @pytest.mark.parametrize("path", ["README.md", "docs/guide.rst", "notes.txt"])

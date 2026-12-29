@@ -87,7 +87,7 @@ Then set up a repository:
 6. When Claude Code stops, the checker runs. If a decision looks violated, Claude Code is asked once to fix the code or explain why. The results appear in the issue's Intent panel.
 
 While Claude Code works, the monitor checks every file write and shell command with the local monitor model before it runs. Read-only commands and documentation edits skip the check. An unsafe call is blocked with a reason and a safe alternative, so Claude Code applies the fix and keeps going. Each block is saved as a lesson in `.intent/lessons.jsonl`, and the next Claude Code session in the repository starts with these lessons. The monitor needs a GPU or Apple Silicon to keep up: on Apple Silicon a check takes about 1.4 seconds, and on a CPU-only machine 2–10 seconds. A call the monitor cannot check is blocked, never let through, and Claude Code is told how to continue safely:
-- **Too slow** (longer than `monitorTimeoutSeconds`, default 10): make the change in smaller steps.
+- **Too slow** (longer than `monitorTimeoutSeconds`, default 10): make the change in smaller steps. To allow more than 17 seconds, also raise the `timeout` of the `monitor.py` hook in `.claude/settings.json`. Claude Code stops the hook at that limit and lets the call run, so the monitor always ends 3 seconds before it.
 - **Ollama not running:** ask you to start it.
 
 Every check is logged in `.intent/monitor.log.jsonl`. To let unchecked calls through instead, set `"monitorFailClosed": false` in `.intent/config.json`.

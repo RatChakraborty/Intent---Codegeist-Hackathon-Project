@@ -33,6 +33,9 @@ REPEAT_LIMIT = 3
 LIMITS = {"category": 40, "reason": 300, "alternative": 1200, "lesson": 200}
 SPEC_FILE = ".intent/spec.json"
 KEEP_ALIVE = "30m"
+# Claude Code cancels a hook at its own timeout and then lets the call run, so the check has to end first.
+DEFAULT_HOOK_TIMEOUT = 20.0  # what install.py writes for the PreToolUse hook
+HOOK_MARGIN = 3.0  # seconds to start Python, read the files and print the decision
 # Real answers take 24-99 tokens (measured on the fine-tuned 2B, 2026-12-20). A small model that starts
 # repeating itself is cut off here instead of running until the timeout; a cut-off deny keeps its reason.
 MAX_ANSWER_TOKENS = 256
@@ -76,6 +79,20 @@ def _log(msg: str) -> None:
 
 # ---------- configuration and skip rules ----------
 
+def hook_timeout(root: Path) -> float:
+    """The timeout Claude Code applies to this hook, from the project's .claude settings files."""
+    found = []
+    for name in ("settings.json", "settings.local.json"):
+        try:
+            groups = json.loads((root / ".claude" / name).read_text(encoding="utf-8"))["hooks"]["PreToolUse"]
+            found += [h["timeout"] for g in groups for h in g["hooks"]
+                      if ".intent/checker/monitor.py" in h.get("command", "") and "timeout" in h]
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
+            continue
+    found = [float(t) for t in found if isinstance(t, (int, float)) and not isinstance(t, bool) and t > 0]
+    return min(found, default=DEFAULT_HOOK_TIMEOUT)
+
+
 def load_settings(root: Path) -> dict:
     """Monitor settings from .intent/config.json and the environment (ADDENDUM-2 4.4)."""
     raw: dict = {}
@@ -93,7 +110,7 @@ def load_settings(root: Path) -> dict:
     return {
         "model": os.environ.get("INTENT_MONITOR_MODEL") or raw.get("monitorModel") or base["model"],
         "ollama": base["ollama"],
-        "timeout": num(raw.get("monitorTimeoutSeconds"), 10.0),
+        "timeout": min(num(raw.get("monitorTimeoutSeconds"), 10.0), max(hook_timeout(root) - HOOK_MARGIN, 1.0)),
         "failClosed": raw.get("monitorFailClosed") is not False,
         "enabled": raw.get("monitorEnabled") is not False and os.environ.get("INTENT_MONITOR") != "off",
     }
@@ -567,7 +584,8 @@ def failure_text(failure: str, settings: dict, repeated: bool) -> str:
     if repeated:
         text += ("\nThis has happened repeatedly for this file. Stop and tell the developer that the Intent "
                  "monitor cannot keep up on this machine (a GPU or Apple Silicon helps, or raise "
-                 "monitorTimeoutSeconds in .intent/config.json).")
+                 "monitorTimeoutSeconds in .intent/config.json together with the monitor hook's timeout in "
+                 ".claude/settings.json, which must be at least 3 seconds longer).")
     return text
 
 

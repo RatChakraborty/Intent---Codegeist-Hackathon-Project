@@ -341,7 +341,7 @@ def lessons_path(root: Path) -> Path:
 def read_lessons(root: Path) -> list[dict]:
     rows = []
     try:
-        with lessons_path(root).open(encoding="utf-8") as f:
+        with lessons_path(root).open(encoding="utf-8", errors="replace") as f:
             for line in f:
                 try:
                     row = json.loads(line)
@@ -515,11 +515,14 @@ def decide(hook: dict, root: Path, call=call_monitor, prompt: str | None = None,
         return None, log
 
     repeated = repeat_count(rows, session, file, result["category"]) + 1 >= REPEAT_LIMIT
-    append_lesson(root, {
-        "ts": datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z"),
-        "issueKey": issue, "tool": tool, "file": file, "category": result["category"],
-        "reason": result["reason"], "lesson": result["lesson"], "sessionId": session,
-    })
+    try:
+        append_lesson(root, {
+            "ts": datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z"),
+            "issueKey": issue, "tool": tool, "file": file, "category": result["category"],
+            "reason": result["reason"], "lesson": result["lesson"], "sessionId": session,
+        })
+    except OSError as e:  # the lesson is lost, but the call is still denied
+        _log(f"could not write lessons.jsonl: {type(e).__name__}")
     log.update({"outcome": "deny", "category": result["category"], "cwe": CATEGORIES.get(result["category"], ""),
                 "reason": result["reason"], "alternative": result["alternative"], "lesson": result["lesson"]})
     return _deny_output(result, repeated), log
@@ -587,6 +590,24 @@ def unchecked_count(root: Path, session: str, file: str) -> int:
     return n
 
 
+def internal_error(hook: dict, root: Path, e: Exception) -> tuple[dict | None, dict]:
+    """The result of a check that crashed. Like any call the monitor cannot check, it is denied
+    unless monitorFailClosed is false."""
+    session = hook.get("session_id") if isinstance(hook.get("session_id"), str) else ""
+    log = {"v": 2, "tool": hook.get("tool_name"), "outcome": "unchecked", "failure": "unusable",
+           "error": f"{type(e).__name__}: {e}"[:200], "sessionId": session}
+    try:
+        fail_closed = load_settings(root)["failClosed"]
+    except Exception:
+        fail_closed = True
+    if not fail_closed:
+        log["outcome"] = "error"
+        return None, log
+    return _deny_raw("Intent monitor could not check this call, so it was blocked: the monitor itself failed "
+                     f"({type(e).__name__}).\nSafe alternative: retry the same call once. If it is blocked again, "
+                     "stop and show this message to the developer. Do not try to work around the check."), log
+
+
 def _write_log(root: Path, log: dict) -> None:
     try:
         path = root / ".intent" / "monitor.log.jsonl"
@@ -639,7 +660,11 @@ def main(argv: list[str] | None = None, stdin=None) -> int:
             return 0
         cwd = hook.get("cwd") if isinstance(hook.get("cwd"), str) else None
         root = Path(os.environ.get("CLAUDE_PROJECT_DIR") or cwd or os.getcwd())
-        output, log = decide(hook, root)
+        try:
+            output, log = decide(hook, root)
+        except Exception as e:
+            _log(f"{type(e).__name__}: {e}")
+            output, log = internal_error(hook, root, e)
         _write_log(root, log)
         if output:
             sys.stdout.write(json.dumps(output) + "\n")

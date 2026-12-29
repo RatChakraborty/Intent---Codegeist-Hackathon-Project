@@ -430,18 +430,25 @@ def block_reason(spec: dict, results: list[dict]) -> str | None:
 
 
 def upload(report: dict, url: str, token: str) -> bool:
+    status = upload_status(report, url, token)
+    return status is not None and 200 <= status < 300
+
+
+def upload_status(report: dict, url: str, token: str) -> int | None:
+    """Posts the report. Returns the HTTP status, or None when no answer came back."""
     try:
         req = urllib.request.Request(
             url, data=json.dumps(report).encode("utf-8"),
             headers={"Content-Type": "application/json", "x-intent-token": token}, method="POST",
         )
         with _opener_for(url).open(req, timeout=UPLOAD_TIMEOUT) as res:
-            return 200 <= res.status < 300
+            return res.status
     except urllib.error.HTTPError as e:
         _log(f"upload failed with status {e.code}")
+        return e.code
     except Exception as e:
         _log(f"upload failed: {type(e).__name__}")
-    return False
+    return None
 
 
 def _version_tuple(text: str) -> tuple[int, ...] | None:
@@ -580,6 +587,7 @@ def upload_lessons(root: Path, url: str, token: str, fallback_issue: str) -> Non
         return
     start = count - len(rows)  # line number of rows[0] in lessons.jsonl
     i = 0
+    rejected = False  # a batch before this one was turned down and nothing has been accepted since
     while i < len(rows):
         # A batch is a run of consecutive lessons for one issue, so that after each upload
         # everything before it has been sent and lessons.sent can move forward.
@@ -593,9 +601,18 @@ def upload_lessons(root: Path, url: str, token: str, fallback_issue: str) -> Non
                               "lesson": r["lesson"]})
             j += 1
         if batch and isinstance(issue, str) and issue:
-            if not upload({"kind": "lessons", "issueKey": issue, "lessons": batch}, url, token):
+            status = upload_status({"kind": "lessons", "issueKey": issue, "lessons": batch}, url, token)
+            if status in (400, 404):
+                # Jira will not take these lessons (404: the issue has no spec), so they must not hold back
+                # the ones after them. lessons.sent moves past them only when a later batch is accepted,
+                # because a wrong web trigger URL can also answer 404.
+                rejected = True
+            elif status is None or not 200 <= status < 300:
                 return  # the rest is tried again at the next Stop
-        monitor.mark_sent(root, start + j)
+            else:
+                rejected = False
+        if not rejected:
+            monitor.mark_sent(root, start + j)
         i = j
 
 

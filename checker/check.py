@@ -10,6 +10,7 @@ import hashlib
 import json
 import os
 import re
+import ssl
 import subprocess
 import sys
 import time
@@ -198,11 +199,28 @@ def parse_verdict(raw: str, diff: str) -> dict:
     return {"verdict": verdict, "evidence": evidence[:MAX_EVIDENCE]}
 
 
+SYSTEM_CA_FILE = "/etc/ssl/cert.pem"  # ships with macOS
+
+
+def _ssl_context() -> ssl.SSLContext:
+    """The default context. Python from python.org on macOS has no certificates until someone runs its
+    "Install Certificates" script, and then every upload fails, so use the system's file there."""
+    context = ssl.create_default_context()
+    paths = ssl.get_default_verify_paths()
+    if not (paths.cafile or paths.capath or context.cert_store_stats()["x509_ca"]) \
+            and os.path.exists(SYSTEM_CA_FILE):
+        context.load_verify_locations(SYSTEM_CA_FILE)
+    return context
+
+
 def _opener_for(url: str):
-    host = (urllib.parse.urlparse(url).hostname or "").lower()
-    if host in ("localhost", "127.0.0.1", "::1"):
-        return urllib.request.build_opener(urllib.request.ProxyHandler({}))
-    return urllib.request.build_opener()
+    parsed = urllib.parse.urlparse(url)
+    handlers: list = []
+    if parsed.scheme == "https":
+        handlers.append(urllib.request.HTTPSHandler(context=_ssl_context()))
+    if (parsed.hostname or "").lower() in ("localhost", "127.0.0.1", "::1"):
+        handlers.append(urllib.request.ProxyHandler({}))
+    return urllib.request.build_opener(*handlers)
 
 
 def _chat(body: dict, url: str, timeout: float) -> str:

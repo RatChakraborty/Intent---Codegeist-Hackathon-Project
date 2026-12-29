@@ -71,6 +71,30 @@ def pick(preferred: tuple[str, ...], have: set[str]) -> str:
     return next((m for m in preferred if m in have), preferred[-1])
 
 
+def saved_config(target: Path) -> dict:
+    """The config.json of an earlier install, or {} when there is none or it cannot be read."""
+    try:
+        config = json.loads((target / ".intent" / "config.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return config if isinstance(config, dict) else {}
+
+
+def choose_model(flag: str | None, saved, preferred: tuple[str, ...], have: set[str], option: str) -> str:
+    """The flag, then the model an earlier install saved, then the best installed one.
+
+    Running the installer again must not undo a model someone chose, or switch to one that is not
+    installed because Ollama was down at the time."""
+    if flag:
+        return flag
+    best = pick(preferred, have)
+    if not isinstance(saved, str) or not saved:
+        return best
+    if best != saved and best in have:
+        print(f"note: using {saved} from .intent/config.json; pass {option} {best} to switch")
+    return saved
+
+
 def write_config(target: Path, url: str | None, token: str | None, model: str | None,
                  monitor_model: str | None = None) -> None:
     path = target / ".intent" / "config.json"
@@ -163,9 +187,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("target", help="path to the target repository")
     parser.add_argument("--url", help="Intent web trigger URL for uploading results")
     parser.add_argument("--token", help="INTENT_TOKEN shared with the Forge app")
-    parser.add_argument("--model", help="Checker model tag (default intent-checker:v1 if installed, else qwen3.5:4b)")
+    parser.add_argument("--model", help="Checker model tag (default: the one already in config.json, "
+                                        "else intent-checker:v1 if installed, else qwen3.5:4b)")
     parser.add_argument("--monitor-model",
-                        help="Monitor model tag (default intent-monitor:v1-2b if installed, else qwen3.5:2b)")
+                        help="Monitor model tag (default: the one already in config.json, "
+                             "else intent-monitor:v1-2b if installed, else qwen3.5:2b)")
     args = parser.parse_args(argv)
 
     target = Path(args.target).resolve()
@@ -176,9 +202,11 @@ def main(argv: list[str] | None = None) -> int:
 
     merge_hooks(target)  # first, so an invalid settings file stops before anything is written
     copy_checker(target)
+    saved = saved_config(target)
     have = installed_models() if not (args.model and args.monitor_model) else set()
-    model = args.model or pick(CHECKER_MODELS, have)
-    monitor_model = args.monitor_model or pick(MONITOR_MODELS, have)
+    model = choose_model(args.model, saved.get("model"), CHECKER_MODELS, have, "--model")
+    monitor_model = choose_model(args.monitor_model, saved.get("monitorModel"), MONITOR_MODELS, have,
+                                 "--monitor-model")
     write_config(target, args.url, args.token, model, monitor_model)
     update_gitignore(target)
     update_claude_md(target)

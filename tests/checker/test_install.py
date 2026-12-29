@@ -133,6 +133,32 @@ def test_running_twice_with_existing_settings_is_identical(empty_repo):
     assert snapshot(t) == first
 
 
+def models_of(target: Path) -> tuple[str, str]:
+    cfg = json.loads((target / ".intent/config.json").read_text())
+    return cfg["model"], cfg["monitorModel"]
+
+
+def test_running_again_without_flags_does_not_change_the_models(empty_repo):
+    install(empty_repo, "--model", "my-checker:1", "--monitor-model", "intent-monitor:v1")
+    install(empty_repo)
+    assert models_of(empty_repo) == ("my-checker:1", "intent-monitor:v1")
+    install(empty_repo, "--model", "other:2")
+    assert models_of(empty_repo) == ("other:2", "intent-monitor:v1")
+
+
+def test_running_again_says_when_a_better_model_is_installed(empty_repo, monkeypatch, capsys):
+    import install as installer
+    monkeypatch.setattr(installer, "warn_old_ollama", lambda target: None)
+    monkeypatch.setattr(installer, "installed_models", lambda *a, **k: set())
+    assert installer.main([str(empty_repo)]) == 0
+    assert models_of(empty_repo) == ("qwen3.5:4b", "qwen3.5:2b")
+    assert "note:" not in capsys.readouterr().out
+    monkeypatch.setattr(installer, "installed_models", lambda *a, **k: {"intent-monitor:v1-2b", "qwen3.5:4b"})
+    assert installer.main([str(empty_repo)]) == 0
+    assert models_of(empty_repo) == ("qwen3.5:4b", "qwen3.5:2b")
+    assert "--monitor-model intent-monitor:v1-2b" in capsys.readouterr().out
+
+
 def test_existing_gitignore_entry_is_not_duplicated(empty_repo):
     t = empty_repo
     (t / ".gitignore").write_text(".intent/\nbuild/\n")

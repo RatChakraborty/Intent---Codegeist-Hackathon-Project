@@ -241,6 +241,17 @@ def call_model(prompt: str, decision: str, diff: str, model: str, url: str, time
 
 # ---------- line modes: numbered diff lines, the model answers with a line number ----------
 
+def _diff_lines(diff: str) -> list[str]:
+    """Splits a diff where git does, at newlines only.
+
+    str.splitlines also breaks at form feeds, U+2028 and other characters that can sit inside a line of
+    code. The extra lines do not fit the hunk's line counts, and the rest of the hunk would be dropped."""
+    lines = diff.split("\n")
+    if lines[-1] == "":
+        lines.pop()
+    return [line[:-1] if line.endswith("\r") else line for line in lines]
+
+
 def number_diff(diff: str) -> tuple[str, dict[int, str]]:
     """Numbers the content lines of a diff for the model.
 
@@ -261,7 +272,7 @@ def number_diff(diff: str) -> tuple[str, dict[int, str]]:
         lines[n] = line
         out.append(f"{n:>4} {line}")
 
-    for raw in diff.splitlines():
+    for raw in _diff_lines(diff):
         if state == "hunk":
             marker = raw[:1]
             if marker in (" ", "-", "+", "") and (old_left > 0 or new_left > 0):
@@ -279,7 +290,7 @@ def number_diff(diff: str) -> tuple[str, dict[int, str]]:
             if raw.startswith("\\"):
                 continue
             state = "between"
-        if raw.startswith("diff --git "):
+        if raw.startswith("diff --git ") and state != "untracked":  # collect_diff puts untracked files last
             state = "header"
             continue
         if state == "header":
@@ -290,14 +301,14 @@ def number_diff(diff: str) -> tuple[str, dict[int, str]]:
                 out.append(f"File: {path[2:] if path.startswith(('a/', 'b/')) else path}")
             if not raw.startswith("@@"):
                 continue
-        if raw.startswith("@@"):
+        if raw.startswith("@@") and state != "untracked":
             m = re.match(r"^@@ -\d+(?:,(\d+))? \+\d+(?:,(\d+))? @@", raw)
             if m:
                 old_left = int(m.group(1) if m.group(1) is not None else 1)
                 new_left = int(m.group(2) if m.group(2) is not None else 1)
                 state = "hunk"
             continue
-        if state == "between" and raw.startswith("+++ "):
+        if state in ("between", "untracked") and raw.startswith("+++ "):
             out.append(f"File: {raw[4:]}")
             state = "untracked"
             continue
@@ -763,9 +774,9 @@ def diff_stats(diff: str) -> dict:
     files, added, removed = set(), 0, 0
     raw = False  # inside an untracked file's content
     previous = ""
-    for line in diff.splitlines():
-        if line.startswith("diff --git"):
-            raw = False
+    for line in _diff_lines(diff):
+        if line.startswith("diff --git") and not raw:
+            pass  # a file header; its "+++ " line names the file
         elif line.startswith("+++ ") and not previous.startswith("--- "):
             files.add(line[4:].strip())
             raw = True

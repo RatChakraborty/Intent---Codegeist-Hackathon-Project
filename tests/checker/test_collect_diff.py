@@ -58,6 +58,20 @@ def test_untracked_file_is_appended_as_plus_path_then_contents(repo):
     assert "VALUE = 42" in after and "OTHER = 7" in after
 
 
+def test_project_in_a_subfolder_of_the_repository(repo):
+    repo.write("services/api/app.py", "LIMIT = 1\n")
+    repo.write("services/api/.claude/settings.json", "{}\n")
+    repo.commit("api")
+    repo.write("services/api/app.py", "LIMIT = 2\n")
+    repo.write("services/api/.claude/settings.json", '{"model": "x"}\n')
+    repo.write("services/api/new.py", "NEW = 1\n")
+    repo.write("app.py", "OUTSIDE = 1\n")
+    diff, incomplete = check.collect_diff(repo.path / "services" / "api", None)
+    assert "+LIMIT = 2" in diff and "+++ b/app.py" in diff and "+++ new.py" in diff
+    assert "OUTSIDE" not in diff and "settings.json" not in diff
+    assert incomplete is False
+
+
 def test_ignored_untracked_files_are_left_out(repo):
     repo.write(".gitignore", "build/\n*.log\n")
     repo.commit("ignore")

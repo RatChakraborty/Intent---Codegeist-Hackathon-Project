@@ -256,6 +256,20 @@ def test_uploaded_report_satisfies_contract_and_carries_token(ready, model_stub,
     assert result(ready) == rep
 
 
+def test_secrets_in_evidence_are_redacted_only_in_the_upload(repo, model_stub, upload_stub):
+    key = "sk_" + "live_" + "a1B2c3D4e5F6"  # split so secret scanners ignore this file
+    write_spec(repo.path)
+    repo.write("pay.py", f'API_KEY = "{key}"\n')
+    model_stub.verdicts["Max upload size"] = ("violated", f'API_KEY = "{key}"')
+    p = run(repo.path, model_stub.url, project_dir=repo.path,
+            extra_env={"INTENT_URL": upload_stub.url, "INTENT_TOKEN": "tok"})
+    [sent] = [r["body"] for r in upload_stub.requests]
+    assert key not in json.dumps(sent)
+    assert next(r for r in sent["results"] if r["id"] == "a1")["evidence"] == 'API_KEY = "[redacted]"'
+    assert key in json.loads(p.stdout)["reason"]  # Claude still sees which line to fix
+    assert key in json.dumps(result(repo))
+
+
 def test_config_file_is_used_and_env_overrides(ready, model_stub, upload_stub):
     cfg = {"url": f"http://127.0.0.1:{free_port()}/wrong", "token": "file-token", "model": "file-model", "ollama": f"http://127.0.0.1:{free_port()}"}
     (ready.path / ".intent" / "config.json").write_text(json.dumps(cfg))

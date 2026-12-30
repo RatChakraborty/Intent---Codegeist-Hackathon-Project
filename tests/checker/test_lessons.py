@@ -72,6 +72,15 @@ def test_upload_body(repo, upload_stub):
     assert upload_stub.requests[0]["headers"]["x-intent-token"] == "tok"
 
 
+def test_secrets_in_a_lesson_are_redacted_before_upload(repo, upload_stub):
+    key = "AKIA" + "ABCDEFGHIJKLMNOP"
+    put_lessons(repo, [row(1, reason=f"The key {key} is in the code.", lesson=f"Never hardcode {key}.")])
+    run_check(repo, url=upload_stub.url)
+    [body] = uploads(upload_stub)
+    assert body["lessons"] == [{"category": "xss", "reason": "The key [redacted] is in the code.",
+                                "lesson": "Never hardcode [redacted]."}]
+
+
 def test_uploads_hold_at_most_ten_lessons(repo, upload_stub):
     put_lessons(repo, [row(i) for i in range(23)])
     run_check(repo, url=upload_stub.url)

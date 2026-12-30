@@ -589,8 +589,8 @@ def upload_lessons(root: Path, url: str, token: str, fallback_issue: str) -> Non
                 and (rows[j].get("issueKey") or fallback_issue) == issue:
             r = rows[j]
             if r.get("lesson"):
-                batch.append({"category": r.get("category", ""), "reason": r.get("reason", ""),
-                              "lesson": r["lesson"]})
+                batch.append({"category": r.get("category", ""), "reason": redact(str(r.get("reason", ""))),
+                              "lesson": redact(str(r["lesson"]))})
             j += 1
         if batch and isinstance(issue, str) and issue:
             if not upload({"kind": "lessons", "issueKey": issue, "lessons": batch}, url, token):
@@ -612,7 +612,7 @@ _SECRET_PATTERNS = [
 
 
 def redact(text: str) -> str:
-    """Removes secrets the model may have quoted in a reason, before anything leaves the machine."""
+    """Removes secrets from a line of code or a model's reason, before anything leaves the machine."""
     for p in _SECRET_PATTERNS:
         text = p.sub("[redacted]", text)
     return text
@@ -740,7 +740,10 @@ def _run(argv: list[str], stdin) -> int:
     if not any(r["evidence"].startswith(ERROR_PREFIX) for r in results):
         (intent / "last").write_text(digest + "\n", encoding="utf-8")
 
-    uploaded = upload(report, config["url"], config["token"]) if config["url"] and config["token"] else None
+    # Evidence is a line of the developer's code, so it can hold the very secret a decision forbids.
+    # result.json and the message to Claude stay on this machine and show the line as it is.
+    outgoing = {**report, "results": [{**r, "evidence": redact(r["evidence"])} for r in results]}
+    uploaded = upload(outgoing, config["url"], config["token"]) if config["url"] and config["token"] else None
 
     reason = block_reason(spec, results)
     blocked = bool(reason and can_block)

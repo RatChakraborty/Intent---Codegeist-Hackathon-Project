@@ -116,7 +116,10 @@ export type BuildRow = {
   specCreatedAt: string;
   decisions: number;
   unconfirmed: number;
-  check: { checkedAt: string; model: string; followed: number; violated: number; unsure: number; current: boolean } | null;
+  /** total is how many decisions the counts are out of: the spec's when current, else the older report's. */
+  check: {
+    checkedAt: string; model: string; followed: number; violated: number; unsure: number; total: number; current: boolean;
+  } | null;
   monitor: { stopped: number; wentThrough: number; quickPassed: number; lastAt: string } | null;
   lessonRules: { proposed: number; approved: number; disabled: number };
 };
@@ -139,7 +142,15 @@ export function buildRow(spec: IntentSpec, report: CheckReport | undefined, moni
     decisions: spec.decisions.length,
     unconfirmed: spec.decisions.filter((d) => d.text.endsWith('(default, not confirmed)')).length,
     check: report
-      ? { checkedAt: report.checkedAt, model: report.model, followed: tally('followed'), violated: tally('violated'), unsure: tally('unsure'), current }
+      ? {
+          checkedAt: report.checkedAt,
+          model: report.model,
+          followed: tally('followed'),
+          violated: tally('violated'),
+          unsure: tally('unsure'),
+          total: current ? spec.decisions.length : report.results.length,
+          current,
+        }
       : null,
     monitor: monitor
       ? {
@@ -154,5 +165,16 @@ export function buildRow(spec: IntentSpec, report: CheckReport | undefined, moni
       approved: mine.filter((r) => r.status === 'approved').length,
       disabled: mine.filter((r) => r.status === 'disabled').length,
     },
+  };
+}
+
+/** Decisions followed across the project, from checks that match the issue's current spec. */
+export function projectCoverage(rows: BuildRow[]): { followed: number; total: number; outOfDate: number } {
+  const checks = rows.flatMap((r) => (r.check ? [r.check] : []));
+  const current = checks.filter((c) => c.current);
+  return {
+    followed: current.reduce((n, c) => n + c.followed, 0),
+    total: current.reduce((n, c) => n + c.total, 0),
+    outOfDate: checks.length - current.length,
   };
 }

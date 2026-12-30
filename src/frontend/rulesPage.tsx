@@ -21,7 +21,7 @@ import ForgeReconciler, {
 } from '@forge/react';
 import { invoke } from '@forge/bridge';
 import type { ProjectContext, Rule } from '../core/types';
-import type { BuildRow } from '../core/build';
+import { projectCoverage, type BuildRow } from '../core/build';
 import { Stat, coverageText } from './buildReport';
 
 const MAX_CONTEXT = 8000;
@@ -260,8 +260,7 @@ const DashboardTab = ({ toReview }: { toReview: number }) => {
 
   const rows = data.rows;
   const checked = rows.filter((r) => r.check);
-  const followed = checked.reduce((n, r) => n + (r.check?.followed ?? 0), 0);
-  const checkedDecisions = checked.reduce((n, r) => n + r.decisions, 0);
+  const { followed, total, outOfDate } = projectCoverage(rows);
   const stopped = rows.reduce((n, r) => n + (r.monitor?.stopped ?? 0), 0);
   const through = rows.reduce((n, r) => n + (r.monitor?.wentThrough ?? 0), 0);
 
@@ -342,9 +341,10 @@ const DashboardTab = ({ toReview }: { toReview: number }) => {
         <Inline space="space.150" shouldWrap>
           <Stat value={String(rows.length)} label="Issues with a spec" note={`${checked.length} checked after the build`} />
           <Stat
-            value={checkedDecisions ? `${followed}/${checkedDecisions}` : '—'}
+            value={total ? `${followed}/${total}` : '—'}
             label="Decisions followed"
-            note={checkedDecisions ? 'Across checked issues (advisory)' : 'No checks reported yet'}
+            note={outOfDate ? `Leaves out ${outOfDate} out-of-date check${outOfDate === 1 ? '' : 's'} (advisory)`
+              : total ? 'Across checked issues (advisory)' : 'No checks reported yet'}
           />
           <Stat value={String(stopped)} label="Changes stopped" note={`${through} checked and allowed`} />
           <Stat value={String(toReview)} label="Rules to review" note="In the To review tab" />

@@ -390,6 +390,34 @@ def test_hook_denies_when_ollama_is_down(tmp_path):
     assert "Ollama" in deny_reason(json.loads(r.stdout))
 
 
+def test_a_deny_stands_when_the_lesson_cannot_be_written(tmp_path, answering):
+    (tmp_path / ".intent" / "lessons.jsonl").mkdir(parents=True)  # stands in for a full or read-only disk
+    r = run_hook(tmp_path, answering(DENY).url, write())
+    assert r.returncode == 0
+    assert "sql-injection" in deny_reason(json.loads(r.stdout))
+
+
+def test_a_damaged_lessons_file_does_not_stop_the_check(tmp_path, answering):
+    (tmp_path / ".intent").mkdir()
+    (tmp_path / ".intent" / "lessons.jsonl").write_bytes(b'{"lesson": "caf\xe9"}\n')
+    assert "sql-injection" in deny_reason(json.loads(run_hook(tmp_path, answering(DENY).url, write()).stdout))
+    assert run_hook(tmp_path, answering(ALLOW).url, write()).stdout == ""
+
+
+@pytest.mark.parametrize("fail_closed", [True, False])
+def test_a_crash_inside_the_check_follows_the_fail_closed_setting(tmp_path, answering, fail_closed):
+    (tmp_path / ".intent").mkdir()
+    (tmp_path / ".intent" / "config.json").write_text(json.dumps({"monitorFailClosed": fail_closed}))
+    r = run_hook(tmp_path, answering(ALLOW).url, write(path="a\0b.py"))  # a path Python refuses to open
+    assert r.returncode == 0
+    row = json.loads((tmp_path / ".intent" / "monitor.log.jsonl").read_text().splitlines()[-1])
+    if fail_closed:
+        assert "monitor itself failed" in deny_reason(json.loads(r.stdout))
+        assert row["outcome"] == "unchecked"
+    else:
+        assert (r.stdout, row["outcome"]) == ("", "error")
+
+
 def test_third_unchecked_call_says_the_monitor_cannot_keep_up(tmp_path, answering):
     url = answering("not json").url
     said = ["cannot keep up on this machine" in deny_reason(json.loads(run_hook(tmp_path, url, write()).stdout))

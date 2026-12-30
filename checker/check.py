@@ -96,13 +96,16 @@ def _resolve_base(repo: Path, base: str | None) -> str:
 
 
 def collect_diff(repo: Path, base: str | None) -> tuple[str, bool]:
-    """Returns (diff, incomplete) of tracked changes since base plus untracked, non-ignored files."""
+    """Returns (diff, incomplete) of tracked changes since base plus untracked, non-ignored files.
+
+    When repo is a folder inside a larger git repository, both cover only that folder. --relative gives
+    paths from the folder, as git ls-files does; without it they start at the top of the repository."""
     repo = Path(repo)
     ref = _resolve_base(repo, base)
     incomplete = False
     parts: list[str] = []
 
-    numstat = _git(repo, "diff", "--no-renames", "--numstat", "-z", ref)
+    numstat = _git(repo, "diff", "--relative", "--no-renames", "--numstat", "-z", ref)
     if numstat.returncode != 0:
         raise RuntimeError("git diff failed")
     for entry in numstat.stdout.split(b"\0"):
@@ -115,7 +118,7 @@ def collect_diff(repo: Path, base: str | None) -> tuple[str, bool]:
         path = raw_path.decode("utf-8", "replace")
         if added == b"-" or _excluded(path):  # "-" marks a binary file
             continue
-        out = _git(repo, "diff", "--no-renames", ref, "--", f":(literal){path}")
+        out = _git(repo, "diff", "--relative", "--no-renames", ref, "--", f":(literal){path}")
         text = out.stdout.decode("utf-8", "replace")
         if len(text) > MAX_FILE:
             incomplete = True

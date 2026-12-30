@@ -13,6 +13,18 @@ def test_unstaged_change_against_head(repo):
     assert incomplete is False
 
 
+@pytest.mark.parametrize("key, value", [
+    ("color.ui", "always"), ("color.diff", "always"), ("diff.external", "echo"),
+    ("diff.noprefix", "true"), ("diff.mnemonicPrefix", "true"),
+])
+def test_git_settings_do_not_change_the_diff(repo, key, value):
+    repo.write("app.py", "def handler():\n    return 2\n")
+    plain = check.collect_diff(repo.path, None)
+    repo.git("config", key, value)
+    assert check.collect_diff(repo.path, None) == plain
+    assert "+    return 2" in check.number_diff(plain[0])[0]
+
+
 def test_staged_change(repo):
     repo.write("app.py", "def handler():\n    return 'staged'\n")
     repo.git("add", "app.py")

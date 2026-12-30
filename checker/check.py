@@ -57,7 +57,13 @@ def _log(msg: str) -> None:
     print(f"intent checker: {msg}", file=sys.stderr)
 
 
+# The developer's git settings (colors, difftastic, no prefixes) must not change the diff the Checker parses.
+_PLAIN_DIFF = ("--no-color", "--no-ext-diff", "--no-textconv", "--src-prefix=a/", "--dst-prefix=b/")
+
+
 def _git(repo: Path, *args: str) -> subprocess.CompletedProcess:
+    if args[:1] == ("diff",):
+        args = ("diff", *_PLAIN_DIFF, *args[1:])
     return subprocess.run(
         ["git", "-c", "core.quotepath=off", *args],
         cwd=str(repo), capture_output=True, timeout=60,

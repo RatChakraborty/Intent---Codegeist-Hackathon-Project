@@ -371,6 +371,32 @@ def test_settings_from_config(tmp_path, monkeypatch):
     assert (s["model"], s["timeout"], s["failClosed"], s["enabled"]) == ("intent-monitor:v1", 3, False, False)
 
 
+@pytest.mark.parametrize("hook_seconds, wanted, used", [
+    (None, 30, 17),  # no settings file: the 20 seconds install.py writes
+    (20, 30, 17),
+    (20, 12, 12),
+    (60, 30, 30),
+    (2, 10, 1),
+    ("soon", 30, 17),
+])
+def test_the_check_ends_before_claude_code_cancels_the_hook(tmp_path, hook_seconds, wanted, used):
+    (tmp_path / ".intent").mkdir()
+    (tmp_path / ".intent" / "config.json").write_text(json.dumps({"monitorTimeoutSeconds": wanted}))
+    if hook_seconds is not None:
+        command = 'python3 "$CLAUDE_PROJECT_DIR"/.intent/checker/monitor.py'
+        (tmp_path / ".claude").mkdir()
+        (tmp_path / ".claude" / "settings.json").write_text(json.dumps({"hooks": {"PreToolUse": [
+            {"matcher": "Bash", "hooks": [{"type": "command", "command": "echo other", "timeout": 5}]},
+            {"matcher": "Edit", "hooks": [{"type": "command", "command": command, "timeout": hook_seconds}]}]}}))
+    assert monitor.load_settings(tmp_path)["timeout"] == used
+
+
+def test_default_hook_timeout_matches_the_installer():
+    import install
+    [group] = install.HOOKS["PreToolUse"]
+    assert group["hooks"][0]["timeout"] == monitor.DEFAULT_HOOK_TIMEOUT
+
+
 # ---------------------------------------------------------------- the hook as Claude Code runs it
 def run_hook(root, ollama, stdin):
     env = {k: v for k, v in os.environ.items() if not k.startswith("INTENT_")}

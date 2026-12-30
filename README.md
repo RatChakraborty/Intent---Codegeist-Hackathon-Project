@@ -81,7 +81,7 @@ Then set up a repository:
    python3 checker/install.py /path/to/your-repo --url "<web trigger URL>" --token "<INTENT_TOKEN>"
    ```
 
-   This copies the checker to `.intent/checker/`, writes `.intent/config.json`, adds `.intent/` to `.gitignore`, merges the SessionStart, PreToolUse (monitor) and Stop hooks into `.claude/settings.json`, and adds instructions to `CLAUDE.md`. Running it again is safe.
+   This copies the checker to `.intent/checker/`, writes `.intent/config.json`, adds `.intent/` to `.gitignore`, merges the SessionStart, PreToolUse (monitor) and Stop hooks into `.claude/settings.json`, and adds instructions to `CLAUDE.md`. Running it again is safe: it updates the checker files and leaves the models in `.intent/config.json` as they are unless you pass `--model` or `--monitor-model`.
 4. Start Claude Code in that repository and ask it to update the project context, for example: "Update the Intent project context for Jira project INT." Claude Code reads the code and calls `save-context`. Check the result on the project's Intent page.
 5. Build a spec for an issue in the Intent panel, then ask Claude Code: "Implement INT-12." It fetches the spec with `get-spec` and writes it to `.intent/spec.json` before editing code.
 6. When Claude Code stops, the checker runs. If a decision looks violated, Claude Code is asked once to fix the code or explain why. The results appear in the issue's Intent panel.

@@ -170,6 +170,27 @@ def test_AMBIGUOUS_binary_file_alone_does_not_set_incomplete(repo):
     assert incomplete is False
 
 
+def test_untracked_symlink_shows_its_target_path_and_not_the_content(repo, tmp_path):
+    outside = tmp_path / "credentials"
+    outside.write_text("PRIVATE_VALUE\n")
+    (repo.path / "link").symlink_to(outside)
+    (repo.path / "dangling").symlink_to("missing.txt")
+    diff, incomplete = check.collect_diff(repo.path, None)
+    assert "PRIVATE_VALUE" not in diff
+    assert f"+++ link\n{outside}\n" in diff and "+++ dangling\nmissing.txt\n" in diff
+    assert incomplete is False
+
+
+@pytest.mark.parametrize("content, incomplete", [
+    ("\u3042" * 100_000, True),  # 300,000 bytes, cut inside a character
+    (b"\0" + b"a" * 300_000, False),
+    (b"\xe9" * 300_000, False),  # not UTF-8, so it counts as binary at any size
+], ids=["utf-8", "nul bytes", "latin-1"])
+def test_large_untracked_files_are_not_shown(repo, content, incomplete):
+    repo.write("big.dat", content)
+    assert check.collect_diff(repo.path, None) == ("", incomplete)
+
+
 def test_untracked_file_over_50000_characters_is_skipped_and_sets_incomplete(repo):
     repo.write("huge.py", "# HUGE_MARKER\n" + "x = 1\n" * 9000)  # > 50,000 characters
     assert (repo.path / "huge.py").stat().st_size > 50_000

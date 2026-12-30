@@ -215,6 +215,8 @@ python3 -m pytest -q dashboard/tests
 
 Run the two pytest folders separately: each has its own `conftest.py`.
 
+GitHub Actions runs the typecheck and all three suites on each pull request and on `main` ([`.github/workflows/tests.yml`](.github/workflows/tests.yml)). It needs no secrets and never deploys.
+
 ## Repository layout
 
 | Path | What it is |

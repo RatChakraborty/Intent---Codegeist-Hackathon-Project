@@ -113,6 +113,8 @@ Use Ollama 0.31.2 or newer. Older versions can ignore the answer format, and the
 
 ## For maintainers: build and deploy
 
+The Forge CLI needs Node 22.23.4 or newer, 24.22.1 or newer, or 26.12.1 or newer, and refuses to start on older ones. The tests and typecheck also run on older Node 22 releases. With nvm, run `nvm install` in this folder to get the version in `.nvmrc`.
+
 ```bash
 npm install
 npm run typecheck

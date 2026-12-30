@@ -141,6 +141,34 @@ def test_a_batch_that_arrived_is_not_sent_again_when_a_later_one_fails(repo):
     assert sorted(accepted) == sorted(f"Lesson number {i}." for i in range(12))
 
 
+@pytest.mark.parametrize("status", [400, 404])
+def test_a_rejected_batch_does_not_hold_back_later_lessons(repo, status):
+    put_lessons(repo, [row(1, "OLD-1"), row(2, "INT-2")])
+    stub = Stub(lambda path, headers, body: (status if body["issueKey"] == "OLD-1" else 200, {}))
+    try:
+        run_check(repo, url=stub.url)
+        assert texts(uploads(stub)) == ["Lesson number 1.", "Lesson number 2."]
+        run_check(repo, url=stub.url)
+        assert len(uploads(stub)) == 2  # nothing is sent twice
+    finally:
+        stub.close()
+
+
+def test_lessons_wait_when_every_batch_is_rejected(repo):
+    """A wrong web trigger URL answers 404 for everything. The lessons are sent once it is fixed."""
+    put_lessons(repo, [row(1, "INT-1"), row(2, "INT-2")])
+    status = [404]
+    stub = Stub(lambda path, headers, body: (status[0], {}))
+    try:
+        run_check(repo, url=stub.url)
+        status[0] = 200
+        stub.requests.clear()
+        run_check(repo, url=stub.url)
+        assert texts(uploads(stub)) == ["Lesson number 1.", "Lesson number 2."]
+    finally:
+        stub.close()
+
+
 def test_nothing_is_sent_without_a_web_trigger_url(repo):
     put_lessons(repo, [row(1)])
     assert run_check(repo).stdout == ""
